@@ -1,0 +1,17 @@
+# editStoreFacts
+
+[usecases/store.md#editStoreFacts](../../usecases/store.md#editstorefacts)
+
+| ID | 前提条件 | 操作 | 期待結果 |
+|---|---|---|---|
+| TC-store-editStoreFacts-01 | 掲載中の店 S（店名「港珈琲」、住所「東京都台東区谷中1-2-3」、`category: "other"`、`version: 2`）。`PlaceDirectory.geocode("東京都台東区根津2-3-4")` は (35.718, 139.763) を返す | 管理者が `editStoreFacts(admin, S.id, version: 2, name: "港珈琲 根津店", address: "東京都台東区根津2-3-4", category: "cafe")` | `Updated`。`StoreRepository.findById(S.id)` は掲載中のまま、店名「港珈琲 根津店」、住所「東京都台東区根津2-3-4」、位置 (35.718, 139.763)、`category: "cafe"`、`version` は 3 |
+| TC-store-editStoreFacts-02 | 掲載中の店 S（住所「東京都台東区谷中1-2-3」、位置 (35.720, 139.766)、`version: 2`）。`PlaceDirectory.geocode` は呼ばれれば (35.000, 139.000) を返す | 管理者が `editStoreFacts(admin, S.id, version: 2, name: "港珈琲", address: "東京都台東区谷中1-2-3", category: "cafe")` | `Updated`。S の位置は (35.720, 139.766) のまま |
+| TC-store-editStoreFacts-03 | 店名のない住所待ちの店 S（`version: 1`）。`geocode` は位置を返す | 管理者が `editStoreFacts(admin, S.id, version: 1, name: "港珈琲", address: "東京都台東区谷中1-2-3", category: "cafe")` | `Updated`。S は確認待ちの店で、店名「港珈琲」と、その住所と位置の場所を持つ（`Store.editFacts`） |
+| TC-store-editStoreFacts-04 | 場所 P を持つ登録しないの店 S（`version: 3`）。`geocode` は位置を返す | 管理者が `editStoreFacts(admin, S.id, version: 3, name: "港珈琲", address: "東京都台東区根津2-3-4", category: "cafe")` | `Updated`。S は登録しないのまま、場所は新しい住所と位置に置き換わる |
+| TC-store-editStoreFacts-05 | 店の人 X（`OwnerIdentity` は `instagram` の `1001`）が本人確認した掲載中の店 S（`version: 4`）。`geocode` は位置を返す | X が `editStoreFacts(owner X, S.id, version: 4, name: "港珈琲", address: "東京都台東区根津2-3-4", category: "cafe")` | `Updated`。S は新しい店名・場所・カテゴリーを持つ |
+| TC-store-editStoreFacts-06 | 店の人 X（`OwnerIdentity` は `instagram` の `1001`）が本人確認した掲載中の店 S（`version: 4`） | 店の人 Y（`OwnerIdentity` は `instagram` の `2002`）が `editStoreFacts(owner Y, S.id, version: 4, name: "別の店", address: "東京都台東区根津2-3-4", category: "bar")` | `Forbidden`。S は変わらない（`Store.canManage`） |
+| TC-store-editStoreFacts-07 | 掲載中の店 S（`version: 2`） | 管理者が `editStoreFacts(admin, S.id, version: 2, name: "   ", address: "東京都台東区谷中1-2-3", category: "cafe")` | `InvalidName`。S は変わらない |
+| TC-store-editStoreFacts-08 | 掲載中の店 S（`version: 2`） | 管理者が `editStoreFacts(admin, S.id, version: 2, name: "港珈琲", address: "", category: "cafe")` | `InvalidAddress`。S は変わらない |
+| TC-store-editStoreFacts-09 | 掲載中の店 S（住所「東京都台東区谷中1-2-3」、`version: 2`）。`PlaceDirectory.geocode("どこにもない町1-1")` は `null` を返す | 管理者が `editStoreFacts(admin, S.id, version: 2, name: "港珈琲", address: "どこにもない町1-1", category: "cafe")` | `AddressNotFound`。S は変わらない（`version` は 2） |
+| TC-store-editStoreFacts-10 | 掲載中の店 S（`version: 3`）。`geocode` は位置を返す | 管理者が `editStoreFacts(admin, S.id, version: 2, name: "港珈琲", address: "東京都台東区根津2-3-4", category: "cafe")` | `VersionConflict`。S は変わらない（`version` は 3） |
+| TC-store-editStoreFacts-11 | ID Z の店がない | 管理者が `editStoreFacts(admin, Z, version: 1, name: "港珈琲", address: "東京都台東区谷中1-2-3", category: "cafe")` | `NotFound` |

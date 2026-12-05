@@ -1,0 +1,36 @@
+# PlaceDirectory
+
+定義: [domains/store.md#PlaceDirectory](../../domains/store.md#placedirectory)。アダプターとテスト用の偽物の両方が通す。前提条件は検索サービスに載っている場所の状態で書き、アダプターでは用意した場所、偽物では設定した状態で組む。P1 は検索サービスの場所（名前 "Cafe Luna"、住所 "東京都渋谷区神南1-1-1"、位置 (35.6640, 139.6990)、カフェ、サイト https://cafe-luna.example の登録あり）
+
+| ID | 前提条件 | 操作 | 期待結果 |
+|---|---|---|---|
+| TC-ports-placeDirectory-01 | P1 があり、"Cafe Luna" という名前の場所はほかにない | `lookup({ name: "Cafe Luna", address: "東京都渋谷区神南1-1-1", text: null, near: null })` | ok で `PlaceMatch` を返す。`name` が "Cafe Luna"、`place.address` が "東京都渋谷区神南1-1-1"、`place.location` が (35.6640, 139.6990)、`placeRef` が 1 文字以上、`categoryHint` が `"cafe"`、`links` が https://cafe-luna.example を含む |
+| TC-ports-placeDirectory-02 | TC-ports-placeDirectory-01 と同じ | `lookup({ name: "Cafe Luna", address: null, text: null, near: null })` | ok で P1 の `PlaceMatch` を返す |
+| TC-ports-placeDirectory-03 | TC-ports-placeDirectory-01 と同じ。"東京都渋谷区神南1-1-1" にある場所は P1 だけ | `lookup({ name: null, address: "東京都渋谷区神南1-1-1", text: null, near: null })` | ok で P1 の `PlaceMatch` を返す |
+| TC-ports-placeDirectory-04 | 場所 P2（名前 "Sol Books"、サイトやSNSのURLの登録なし）があり、"Sol Books" という名前の場所はほかにない | `lookup({ name: "Sol Books", address: null, text: null, near: null })` | ok で `PlaceMatch` を返し、`links` が `[]` |
+| TC-ports-placeDirectory-05 | 名前 "Cafe Star" の場所が、別の住所に 2 つある | `lookup({ name: "Cafe Star", address: null, text: null, near: null })` | ok で null を返す |
+| TC-ports-placeDirectory-06 | 名前・住所が手がかりに合う場所がない | `lookup({ name: "存在しない店", address: "存在しない住所", text: null, near: null })` | ok で null を返す |
+| TC-ports-placeDirectory-07 | TC-ports-placeDirectory-01 と同じ | `lookup({ name: null, address: null, text: "Cafe Luna 東京都渋谷区神南1-1-1", near: (35.6640, 139.6990) })` | ok で null を返す |
+| TC-ports-placeDirectory-08 | 検索サービスに届かない | `lookup({ name: "Cafe Luna", address: null, text: null, near: null })` | `DirectoryUnavailable` を返す |
+| TC-ports-placeDirectory-09 | 検索サービスが制限で検索を断る | `lookup({ name: "Cafe Luna", address: null, text: null, near: null })` | `DirectoryUnavailable` を返す |
+| TC-ports-placeDirectory-10 | 住所 "東京都渋谷区神南1-1-1" の位置が (35.6640, 139.6990) | `geocode("東京都渋谷区神南1-1-1")` | ok で (35.6640, 139.6990) を返す |
+| TC-ports-placeDirectory-11 | 住所 "存在しない県存在しない市" が検索サービスで見つからない | `geocode("存在しない県存在しない市")` | ok で null を返す |
+| TC-ports-placeDirectory-12 | 検索サービスに届かない | `geocode("東京都渋谷区神南1-1-1")` | `DirectoryUnavailable` を返す |
+| TC-ports-placeDirectory-13 | 検索サービスが制限で検索を断る | `geocode("東京都渋谷区神南1-1-1")` | `DirectoryUnavailable` を返す |
+| TC-ports-placeDirectory-14 | "渋谷" に合う地名（渋谷区、(35.6640, 139.6982)）と駅（渋谷駅、(35.6580, 139.7016)）の 2 件だけがある | `searchLocations("渋谷", 10)` | ok で 2 件を返す。`kind: "area"` の候補（`label` 渋谷区、その位置）と `kind: "station"` の候補（`label` 渋谷駅、その位置）を含む |
+| TC-ports-placeDirectory-15 | "zzqqxx" に合う地名・駅がない | `searchLocations("zzqqxx", 10)` | ok で `[]` を返す |
+| TC-ports-placeDirectory-16 | "代官山" に合う地名・駅が 1 件だけある | `searchLocations("代官山", 10)` | ok で 1 件を返す |
+| TC-ports-placeDirectory-17 | "新宿" に合う地名・駅がちょうど 10 件ある | `searchLocations("新宿", 10)` | ok で 10 件を返す |
+| TC-ports-placeDirectory-18 | "新宿" に合う地名・駅が 11 件以上ある | `searchLocations("新宿", 10)` | ok で 10 件を返す |
+| TC-ports-placeDirectory-19 | "新宿" に合う地名・駅が 11 件以上ある | `searchLocations("新宿", 5)` | ok で 5 件を返す |
+| TC-ports-placeDirectory-20 | 検索サービスに届かない | `searchLocations("渋谷", 5)` | `DirectoryUnavailable` を返す |
+| TC-ports-placeDirectory-21 | 検索サービスが制限で検索を断る | `searchLocations("渋谷", 5)` | `DirectoryUnavailable` を返す |
+| TC-ports-placeDirectory-22 | 円 A1 = 中心 (35.6640, 139.6990)・半径 1000 の中に場所が 3 件あり、A1 の外 2km の位置に場所が 1 件ある | `searchArea(A1, null)` | ok で A1 の中の 3 件の `PlaceMatch` を返し、`nextPageToken` が null。どの `place.location` も A1 の中 |
+| TC-ports-placeDirectory-23 | A1 の中に場所がない | `searchArea(A1, null)` | ok で `places` が `[]`、`nextPageToken` が null |
+| TC-ports-placeDirectory-24 | A1 の中に場所が 1 件だけある | `searchArea(A1, null)` | ok で `places` が 1 件、`nextPageToken` が null |
+| TC-ports-placeDirectory-25 | A1 の中に場所がちょうど 20 件ある | `searchArea(A1, null)` | ok で `places` が 20 件、`nextPageToken` が null |
+| TC-ports-placeDirectory-26 | A1 の中に場所が 21 件ある | `searchArea(A1, null)` の後、返った `nextPageToken` で `searchArea(A1, nextPageToken)` | 1 回目は 20 件と null でない `nextPageToken`。2 回目は 1 件と `nextPageToken` null。2 回の `placeRef` は重ならず、合わせて 21 件すべてになる |
+| TC-ports-placeDirectory-27 | 検索サービスに届かない | `searchArea(A1, null)` | `DirectoryUnavailable` を返す |
+| TC-ports-placeDirectory-28 | 検索サービスが制限で検索を断る | `searchArea(A1, null)` | `DirectoryUnavailable` を返す |
+| TC-ports-placeDirectory-29 | 場所の種類がどのカテゴリーにも当たらない場所 P3（名前 "渋谷区役所"）があり、その名前の場所はほかにない | `lookup({ name: "渋谷区役所", address: null, text: null, near: null })` | ok で `PlaceMatch` を返し、`categoryHint` が null |
+| TC-ports-placeDirectory-30 | "渋谷" に合う地名・駅がある | `searchLocations("渋谷", 11)` | 例外を投げる |
