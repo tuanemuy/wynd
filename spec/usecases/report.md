@@ -6,17 +6,16 @@
 
 ### 概要
 
-だれでも、公開する店の誤りを報告する。
+だれでも、店の誤りを報告する。
 
 ### 入出力
 
-- 入力: `storeId: StoreId`, `kind: ReportKind`, `note: string | null`
-- 出力: 結果の種類 `Accepted`、`InvalidNote`、`NotPublic`、`NotFound`
+- 入力: `storeId: StoreId`, `kind: ReportKind`
+- 出力: 結果の種類 `Accepted`、`NotReportable`、`NotFound`
 
 ### 使用するドメインの振る舞い・ポート
 
-- `ReportNote` の生成
-- `StoreLocator.current`（報告は今の店の ID で受ける）, `Store.isPublic`
+- `StoreLocator.current`（報告は今の店の ID で受ける）, `Store.isReportable`
 - `Report.submit`
 - `ReportRepository.insert`
 - `IdGenerator.newId`, `Clock.now`
@@ -34,7 +33,7 @@
 ### 入出力
 
 - 入力: `admin: AdminActor`, `cursor: string | null`
-- 出力: 報告の列（ID・店の ID・種類・補足・受けた日時）と、続きのカーソル
+- 出力: 未処理の報告の列（報告の店を開ける）と、続きのカーソル
 
 ### 使用するドメインの振る舞い・ポート
 
@@ -53,11 +52,12 @@
 ### 入出力
 
 - 入力: `admin: AdminActor`, `storeId: StoreId`
-- 出力: 報告の列（ID・種類・補足・受けた日時）
+- 出力: 店の報告の列
 
 ### 使用するドメインの振る舞い・ポート
 
-- `StoreRepository.listMergedInto`（まとめた店をたどり、その店にまとまったすべての店の ID を集める）
+- `StoreLocator.current`
+- `StoreRepository.listMergedInto`
 - `ReportRepository.listOpenByStores`
 
 ### トランザクション境界
@@ -79,11 +79,12 @@
 
 - `ReportRepository.findById`, `ReportRepository.save`
 - `Report.resolve`
-- `Clock.now`
 
 ### トランザクション境界
 
-- UnitOfWork: 不要。読んだ報告の `version` を渡して `ReportRepository.save` の楽観ロックで確定する。`VersionConflict` が返ったら報告を読み直して閉じ直す
+- UnitOfWork: 必要（`UnitOfWork<ReportTx>`）
+- スコープ: 報告の読み取りと、閉じた報告の保存（`reports.save`、読んだ `version` を渡す）
+- ロールバックが起きる条件: なし（ほかの書き込みとの競合は `UnitOfWork` が順に並べる）
 
 ## dismissReport
 
@@ -100,8 +101,9 @@
 
 - `ReportRepository.findById`, `ReportRepository.save`
 - `Report.dismiss`
-- `Clock.now`
 
 ### トランザクション境界
 
-- UnitOfWork: 不要。読んだ報告の `version` を渡して `ReportRepository.save` の楽観ロックで確定する。`VersionConflict` が返ったら報告を読み直して閉じ直す
+- UnitOfWork: 必要（`UnitOfWork<ReportTx>`）
+- スコープ: 報告の読み取りと、閉じた報告の保存（`reports.save`、読んだ `version` を渡す）
+- ロールバックが起きる条件: なし（ほかの書き込みとの競合は `UnitOfWork` が順に並べる）

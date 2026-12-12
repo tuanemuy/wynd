@@ -18,11 +18,9 @@
 ### 使用するドメインの振る舞い・ポート
 
 - `TokenGenerator.hash`
-- `SessionRepository.find`
-- `Session.isActive`
+- `UserSessionRepository.find`
 - `UserRepository.findById`
 - `User.adminActor`
-- `Clock.now`
 
 ### トランザクション境界
 
@@ -41,8 +39,8 @@
 
 ### 使用するドメインの振る舞い・ポート
 
-- `User.createGuest`, `Session.issueForUser`
-- `UserRepository.insert`, `SessionRepository.insert`
+- `User.createGuest`, `UserSession.issue`
+- `UserRepository.insert`, `UserSessionRepository.insert`
 - `TokenGenerator.generate`, `IdGenerator.newId`, `Clock.now`
 
 ### トランザクション境界
@@ -90,19 +88,16 @@
 - `LoginLink.use`
 - `UserRepository.findById`, `UserRepository.findByEmail`, `UserRepository.insert`, `UserRepository.update`, `UserRepository.delete`
 - `LoginResolution.decide`, `User.createMember`, `User.promote`
-- `SaveRepository.listByUser`, `SaveRepository.insert`, `SaveRepository.update`, `SaveRepository.delete`
-- `SaveConsolidation.planUserMerge`
-- `Session.issueForUser`
-- `SessionRepository.insert`, `SessionRepository.delete`, `SessionRepository.deleteByUser`
+- `UserAttachments.moveTo`
+- `UserSession.issue`
+- `UserSessionRepository.insert`, `UserSessionRepository.delete`, `UserSessionRepository.deleteByUser`
 - `IdGenerator.newId`, `Clock.now`
-
-ログイン先は `LoginResolution.decide` が決める。`mergeGuest` のときは、匿名の利用者の保存を `planUserMerge` でまとめ、匿名の利用者とそのセッションを消す。
 
 ### トランザクション境界
 
 - UnitOfWork: 必要（`UnitOfWork<AccountTx>`）
-- スコープ: リンクの使用（`loginLinks.markUsed`）、アカウントの作成か昇格、保存のまとめ、匿名の利用者の削除、端末の今のセッションの削除と新しいセッションの作成
-- ロールバックが起きる条件: `markUsed` が `AlreadyUsed` を返した（`LinkUsed` を返す）、`NotFound` を返した（`LinkNotFound` を返す）、`users.insert` / `users.update` が `EmailConflict` を返した（同じアドレスのアカウントが同時に作られた。スコープを最初からやり直す。やり直しは 1 回まで）
+- スコープ: リンクの使用（`loginLinks.markUsed`）、アカウントの作成か昇格、記録の移し替え（`attachments.moveTo`）、端末の今のセッションの削除、匿名の利用者の削除（セッションを消した後）、新しいセッションの作成
+- ロールバックが起きる条件: `markUsed` が `AlreadyUsed` か `NotFound` を返した
 
 ## logout
 
@@ -118,11 +113,11 @@
 ### 使用するドメインの振る舞い・ポート
 
 - `TokenGenerator.hash`
-- `SessionRepository.delete`
+- `UserSessionRepository.delete`
 
 ### トランザクション境界
 
-- UnitOfWork: 不要。`SessionRepository.delete` 1 回で確定する
+- UnitOfWork: 不要。`UserSessionRepository.delete` 1 回で確定する
 
 ## beginOwnerSignIn
 
@@ -148,25 +143,24 @@
 
 ### 概要
 
-店の人がSNSでのログインから戻ってきたときに、店の人のセッションを作る。本人確認の対象のアカウントでなければ作らない。
+店の人がSNSでのログインから戻ってきたときに、店の人のセッションを作る。
 
 ### 入出力
 
-- 入力: `provider: OwnerProvider`, `code: string | null`（ログインの結果のコード。店の人が許可しなかったときは `null`）, `state: string`（戻ってきたURLの値）, `expectedState: string | null`（端末に持たせた値）
+- 入力: `provider: OwnerProvider`, `callback: { kind: "code"; code: string } | { kind: "error"; error: string }`（SNSのログインから戻ってきた値）, `state: string`（戻ってきたURLの値）, `expectedState: string | null`（端末に持たせた値）
 - 出力: 結果の種類 `SignedIn`（店の人のトークン、`OwnerActor`）、`NotEligible`、`SignInDenied`、`ProviderUnavailable`
 
 ### 使用するドメインの振る舞い・ポート
 
-- `OwnerIdentityProvider.exchange`（`code` があり、`state` が `expectedState` と同じときだけ呼ぶ）
-- `Session.issueForOwner`, `Session.ownerActor`
-- `SessionRepository.insert`
+- `OwnerIdentityProvider.exchange`（`state` が `expectedState` と同じときだけ呼ぶ）
+- `OwnerSession.issue`
+- `OwnerSessionRepository.insert`
 - `TokenGenerator.generate`, `Clock.now`
 
-ログインできたら、呼び出し側が `verifyOwnerStore`（[store.md](./store.md)）を呼ぶ。
 
 ### トランザクション境界
 
-- UnitOfWork: 不要。セッション 1 件を `SessionRepository.insert` 1 回で確定する
+- UnitOfWork: 不要。セッション 1 件を `OwnerSessionRepository.insert` 1 回で確定する
 
 ## resolveOwner
 
@@ -182,8 +176,8 @@
 ### 使用するドメインの振る舞い・ポート
 
 - `TokenGenerator.hash`
-- `SessionRepository.find`
-- `Session.isActive`, `Session.ownerActor`
+- `OwnerSessionRepository.find`
+- `OwnerSession.isActive`
 - `Clock.now`
 
 ### トランザクション境界
@@ -194,7 +188,7 @@
 
 ### 概要
 
-期限の切れたセッションと、期限の切れたログイン用のリンク・使用済みのリンクを消すジョブ。1 時間ごとに動く。
+期限の切れた店の人のセッションと、期限の切れたログイン用のリンク・使用済みのリンクを消すジョブ。1 時間ごとに動く。
 
 ### 入出力
 
@@ -203,7 +197,7 @@
 
 ### 使用するドメインの振る舞い・ポート
 
-- `SessionRepository.deleteExpired`（`limit: 1000`、0 件になるまで繰り返す）
+- `OwnerSessionRepository.deleteExpired`（`limit: 1000`、0 件になるまで繰り返す）
 - `LoginLinkRepository.deleteStale`（`limit: 1000`、0 件になるまで繰り返す）
 - `Clock.now`
 

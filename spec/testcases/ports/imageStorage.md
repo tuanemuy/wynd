@@ -31,3 +31,4 @@
 | TC-ports-imageStorage-25 | `put` で K1・K2 をこの順に置き、`delete(K1)` で消し、その後の時刻を T とする | `listKeys(T, null, 500)` | `keys` が `[K2]` |
 | TC-ports-imageStorage-26 | 画像なし | `put(PNG のバイト列 B1, "image/jpeg")` | `InvalidImage` を返す |
 | TC-ports-imageStorage-27 | `put` で K1 を置き、その後の時刻を T とする | `listKeys(T, null, 0)` | 例外を投げる |
+| TC-ports-imageStorage-28 | `put` で K1〜K4 をこの順に置き、その後の時刻を T とする | `listKeys(T, null, 2)` で `[K1, K2]` と `nextCursor` c を得た後、`delete(K2)` をしてから `listKeys(T, c, 2)` | 2 回目の `keys` が `[K3, K4]`、`nextCursor` が null |

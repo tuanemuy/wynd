@@ -1,6 +1,6 @@
 # PreviewRenderer
 
-定義: [domains/store.md#PreviewRenderer](../../domains/store.md#previewrenderer)。アダプターとテスト用の偽物の両方が通す。C1 は `PreviewContent`（`storeId` 1、`version` 1、`name` "Cafe Luna"、`category` `"cafe"`、`location` (35.6640, 139.6990)、`photoKey` null）。P・Pj・Pw は同じ写真の PNG・JPEG・WebP のバイト列、C1p は C1 の `photoKey` を写真の `ImageKey` にしたもの
+定義: [domains/store.md#PreviewRenderer](../../domains/store.md#previewrenderer)。アダプターとテスト用の偽物の両方が通す。C1 は `PreviewContent`（`storeId` 1、`revision` "r1"、`name` "Cafe Luna"、`category` `"cafe"`、`location` (35.6640, 139.6990)、`photoKey` null）。P・Pj・Pw は同じ写真の PNG・JPEG・WebP のバイト列、C1p は C1 の `photoKey` を写真の `ImageKey` にしたもの。C1 の `name`・`category`・`location`・`photoKey` のどれかを変えたもの（C1p を含む）は、`revision` も C1 と違う値にする
 
 | ID | 前提条件 | 操作 | 期待結果 |
 |---|---|---|---|

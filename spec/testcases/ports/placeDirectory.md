@@ -34,3 +34,5 @@
 | TC-ports-placeDirectory-28 | 検索サービスが制限で検索を断る | `searchArea(A1, null)` | `DirectoryUnavailable` を返す |
 | TC-ports-placeDirectory-29 | 場所の種類がどのカテゴリーにも当たらない場所 P3（名前 "渋谷区役所"）があり、その名前の場所はほかにない | `lookup({ name: "渋谷区役所", address: null, text: null, near: null })` | ok で `PlaceMatch` を返し、`categoryHint` が null |
 | TC-ports-placeDirectory-30 | "渋谷" に合う地名・駅がある | `searchLocations("渋谷", 11)` | 例外を投げる |
+| TC-ports-placeDirectory-31 | A1 の中に場所が 21 件ある | `searchArea(A1, null)` で `nextPageToken` t を得て、その 5 分後に `searchArea(A1, t)` | 2 回目が ok で 1 件と `nextPageToken` null を返す |
+| TC-ports-placeDirectory-32 | A1 の中に場所が 21 件あり、`searchArea(A1, null)` で得た `nextPageToken` t を、検索サービスがもう受け付けない | `searchArea(A1, t)` | `DirectoryUnavailable` を返す |

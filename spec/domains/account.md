@@ -6,13 +6,14 @@
 
 | 英語名 | 日本語名 | 定義 |
 | --- | --- | --- |
-| User | 利用者 | 保存を記録する人。匿名の利用者かアカウントのどちらか |
+| User | 利用者 | シナリオの利用者のうち、記録（保存・訪問・メモ）を持つ人。初めて保存したときに作る。匿名の利用者かアカウントのどちらか |
 | Guest | 匿名の利用者 | 端末で初めて保存したときに作る、メールアドレスを持たない利用者 |
 | Member | アカウント | メールアドレスを持つ利用者。端末をまたいで記録を引き継ぐ |
 | Admin | 管理者 | 管理者の権限を持つアカウント |
 | Login link | ログイン用のリンク | メールで送る、一度だけ使えるログインのためのリンク |
-| Session | セッション | 端末のログインの状態。利用者のセッションと、店の人のセッションがある |
-| Owner sign-in | 店の人のログイン | 店の人が店のSNSアカウントでログインすること。ログインできるのは、`OwnerIdentityProvider` が本人確認の対象と判定したアカウントだけ |
+| User session | 利用者のセッション | 端末で記録の持ち主として操作できる状態。期限を持たない |
+| Owner session | 店の人のセッション | 端末でSNSでログインした店の人として操作できる状態。期限で切れる |
+| Owner sign-in | 店の人のログイン | 店の人が店のSNSアカウントでログインすること。ログインできるのは、プロアカウント（共有カーネル）だけ |
 
 ## 値オブジェクト
 
@@ -30,7 +31,7 @@
 
 ### OwnerSignInResult
 
-- フィールド: `identity: OwnerIdentity`, `handle: string`（小文字）, `eligible: boolean`（本人確認の対象のアカウントか。`OwnerIdentityProvider` が判定する）
+- フィールド: `identity: OwnerIdentity`, `handle: string`（小文字）, `professional: boolean`（共有カーネルの定義でプロアカウントか）
 - 等価性: 全フィールドが同じ
 
 ## エンティティ
@@ -62,14 +63,32 @@ type User =
 
 匿名の利用者は `promote` でアカウントになるか、ログインのときに記録をアカウントへまとめて消える。アカウントは消えない。
 
-### Session（集約ルート）
+### UserSession（集約ルート）
 
 ```ts
-type Session = {
+type UserSession = {
   tokenHash: TokenHash
-  subject:
-    | { kind: "user"; userId: UserId }
-    | { kind: "owner"; owner: OwnerActor }
+  userId: UserId
+  createdAt: Instant
+}
+```
+
+#### 振る舞い
+
+| 振る舞い | 引数 | 戻り値 | 処理 |
+| --- | --- | --- | --- |
+| `issue` | `tokenHash: TokenHash`, `userId: UserId`, `now: Instant` | `UserSession` | 利用者のセッションを作る。期限を持たない |
+
+#### ライフサイクル
+
+発行して、ログアウトしたときに消す。メールのリンクでログインしたときは、その端末の今のセッションと、記録をアカウントへまとめた匿名の利用者のセッションを消す。
+
+### OwnerSession（集約ルート）
+
+```ts
+type OwnerSession = {
+  tokenHash: TokenHash
+  owner: OwnerActor
   createdAt: Instant
   expiresAt: Instant
 }
@@ -79,10 +98,8 @@ type Session = {
 
 | 振る舞い | 引数 | 戻り値 | 処理 |
 | --- | --- | --- | --- |
-| `issueForUser` | `tokenHash: TokenHash`, `userId: UserId`, `now: Instant` | `Session` | `expiresAt` を `now` の 365 日後にする |
-| `issueForOwner` | `tokenHash: TokenHash`, `result: OwnerSignInResult`, `now: Instant` | `Result<Session, NotEligible>` | `eligible` が `false` なら `NotEligible`。`OwnerActor`（`identity`, `handle`）を持つセッションを作り、`expiresAt` を `now` の 12 時間後にする |
-| `isActive` | `session: Session`, `now: Instant` | `boolean` | `now < expiresAt` |
-| `ownerActor` | `session: Session` | `OwnerActor \| null` | 店の人のセッションなら `OwnerActor` を返す |
+| `issue` | `tokenHash: TokenHash`, `result: OwnerSignInResult`, `now: Instant` | `Result<OwnerSession, NotEligible>` | 店の人の資格はプロアカウントであること。`result.professional` が `false` なら `NotEligible`。`OwnerActor`（`identity`, `handle`）を持つセッションを作り、`expiresAt` を `now` の 12 時間後にする |
+| `isActive` | `session: OwnerSession`, `now: Instant` | `boolean` | `now < expiresAt`。セッションの期限切れの判定はここだけが定める |
 
 #### 不変条件
 
@@ -90,7 +107,7 @@ type Session = {
 
 #### ライフサイクル
 
-発行して、期限が来るか、ログアウトか、記録をアカウントへまとめたときに消す。期限の切れたセッションは `cleanUpAccountTokens` が消す。
+発行して、期限が来たら使えなくなる。期限の切れたセッションは `cleanUpAccountTokens` が消す。
 
 ### LoginLink（集約ルート）
 
@@ -109,7 +126,8 @@ type LoginLink = {
 | 振る舞い | 引数 | 戻り値 | 処理 |
 | --- | --- | --- | --- |
 | `issue` | `tokenHash: TokenHash`, `email: Email`, `now: Instant` | `LoginLink` | `expiresAt` を `now` の 15 分後にする |
-| `use` | `link: LoginLink`, `now: Instant` | `Result<LoginLink, LinkExpired \| LinkUsed>` | 使用済みなら `LinkUsed`、`now >= expiresAt` なら `LinkExpired`。それ以外は `used`（`usedAt: now`）にする |
+| `isExpired` | `link: LoginLink`, `now: Instant` | `boolean` | `now >= expiresAt`。リンクの期限切れの判定はここだけが定める |
+| `use` | `link: LoginLink`, `now: Instant` | `Result<LoginLink, LinkExpired \| LinkUsed>` | 使用済みなら `LinkUsed`、`isExpired` なら `LinkExpired`。それ以外は `used`（`usedAt: now`）にする |
 
 #### ライフサイクル
 
@@ -150,20 +168,31 @@ pending ──期限──▶（use が LinkExpired を返す）
 - `delete` は消したら `true`、なければ `false`。その利用者の保存とセッションを消すのは呼び出し側
 - 可視性: 書き込みはすぐに読み取りに反映する
 
-### SessionRepository
+### UserSessionRepository
 
 | メソッド | 引数 | 戻り値 |
 | --- | --- | --- |
-| `find` | `tokenHash: TokenHash` | `Session \| null` |
-| `insert` | `session: Session` | `void` |
+| `find` | `tokenHash: TokenHash` | `UserSession \| null` |
+| `insert` | `session: UserSession` | `void` |
 | `delete` | `tokenHash: TokenHash` | `void` |
 | `deleteByUser` | `userId: UserId` | `number` |
-| `deleteExpired` | `now: Instant`, `limit: number` | `number` |
 
-- `find` は期限が切れていても返す。有効かは `Session.isActive` で判定する
 - `delete` はないセッションでも成功する
 - `deleteByUser` はその利用者のセッションをすべて消し、消した数を返す
-- `deleteExpired` は `expiresAt <= now` のセッションを `limit` 件まで（1〜1000）消し、消した数を返す
+- `tokenHash` の重複は呼び出し側が担保する（`TokenGenerator` が衝突しないトークンを作る）
+- `userId` の利用者があることは呼び出し側が担保する。利用者を消すときは、先にその利用者のセッションを消す。アダプターは利用者への参照の制約を持ってよい
+- 可視性: 書き込みはすぐに読み取りに反映する
+
+### OwnerSessionRepository
+
+| メソッド | 引数 | 戻り値 |
+| --- | --- | --- |
+| `find` | `tokenHash: TokenHash` | `OwnerSession \| null` |
+| `insert` | `session: OwnerSession` | `void` |
+| `deleteExpired` | `now: Instant`, `limit: number` | `number` |
+
+- `find` は期限が切れていても返す。有効かは `OwnerSession.isActive` で判定する
+- `deleteExpired` は、`OwnerSession.isActive(session, now)` が `false` のセッションを `limit` 件まで（1〜1000）消し、消した数を返す
 - `tokenHash` の重複は呼び出し側が担保する（`TokenGenerator` が衝突しないトークンを作る）
 - 可視性: 書き込みはすぐに読み取りに反映する
 
@@ -178,7 +207,7 @@ pending ──期限──▶（use が LinkExpired を返す）
 
 - `insert` の `tokenHash` の重複は呼び出し側が担保する（`TokenGenerator` が衝突しないトークンを作る）
 - `markUsed` は、使用済みにしたリンク（`LoginLink.use` の戻り値）を受け取り、保存済みのリンクが `pending` のときだけ置き換える。すでに `used` なら `AlreadyUsed`、その `tokenHash` のリンクがなければ `NotFound` を返して何も書かない。同時に呼ばれても成功するのは 1 回だけ
-- `deleteStale` は、`expiresAt <= now` のリンクと使用済みのリンクを `limit` 件まで（1〜1000）消し、消した数を返す
+- `deleteStale` は、`LoginLink.isExpired(link, now)` のリンクと使用済みのリンクを `limit` 件まで（1〜1000）消し、消した数を返す
 - 可視性: 書き込みはすぐに読み取りに反映する
 
 ### TokenGenerator
@@ -192,16 +221,16 @@ pending ──期限──▶（use が LinkExpired を返す）
 
 ### OwnerIdentityProvider
 
-店の人のログインに使うSNSの窓口。`provider` ごとにアダプターを置く。今は `"instagram"` だけ。
+店の人のログインに使うSNSの窓口。`OwnerProvider` の値ごとにアダプターを置く。
 
-本人確認の対象（`eligible`）は provider ごとにこのポートが判定する。`"instagram"` では、プロアカウント（ビジネス・クリエイター）なら `true`。
+`exchange` の結果の `professional` は、共有カーネルの定義でログインしたアカウントがプロアカウントかを返す。
 
 - `authorizationUrl(provider: OwnerProvider, state: string): string` — そのSNSのログインと連携の許可の画面のURL。ログインの結果は `state` を付けて戻る
-- `exchange(provider: OwnerProvider, code: string): Result<OwnerSignInResult, SignInDenied | ProviderUnavailable>` — ログインの結果のコードから、アカウントを得る。コードが無効（使用済み・期限切れ・別の連携のもの）なら `SignInDenied`、SNSに届かなければ `ProviderUnavailable`
+- `exchange(provider: OwnerProvider, callback: { kind: "code"; code: string } | { kind: "error"; error: string }): Result<OwnerSignInResult, NotProfessional | SignInDenied | ProviderUnavailable>` — SNSのログインから戻ってきた値から、アカウントを得る。`error` が、SNSがプロアカウントでないことを理由にログインを断ったことを示せば `NotProfessional`、それ以外の `error`（店の人がやめた・許可しなかった）と無効なコード（使用済み・期限切れ・別の連携のもの）は `SignInDenied`、SNSに届かなければ `ProviderUnavailable`。どの `error` がどれに当たるかはSNSごとのアダプターが決める
 
 ## トランザクション境界
 
-複数の集約をあわせて書くときは `UnitOfWork<AccountTx>` を使う。`AccountTx = { users: UserRepository; sessions: SessionRepository; loginLinks: LoginLinkRepository; saves: SaveRepository }`。1 つの集約だけの書き込みは、そのリポジトリの 1 回の呼び出しで原子性を保つ。どのユースケースが `UnitOfWork` を使うかは [usecases/account.md](../usecases/account.md) が定める。
+複数の集約をあわせて書くときは `UnitOfWork<AccountTx>` を使う。`AccountTx = { users: UserRepository; sessions: UserSessionRepository; loginLinks: LoginLinkRepository; attachments: UserAttachments }`。1 つの集約だけの書き込みは、そのリポジトリの 1 回の呼び出しで原子性を保つ。どのユースケースが `UnitOfWork` を使うかは [usecases/account.md](../usecases/account.md) が定める。
 
 ## ユースケース（概要）
 

@@ -8,59 +8,58 @@
 
 ### 概要
 
-利用者が、公開する店を保存する。
+利用者が店を保存する。
 
 ### 入出力
 
 - 入力: `userId: UserId`, `storeId: StoreId`
-- 出力: 結果の種類 `Saved`（保存した今の店の ID）、`AlreadySaved`、`NotPublic`、`NotFound`
+- 出力: 結果の種類 `Saved`（保存した今の店の ID）、`AlreadySaved`、`NotSavable`、`NotFound`、`UnknownUser`
 
 ### 使用するドメインの振る舞い・ポート
 
 - `StoreLocator.current`
-- `Store.isPublic`
 - `Save.create`
-- `SaveRepository.insert`
+- `SaveRecorder.add`
 - `Clock.now`
 
 ### トランザクション境界
 
-- UnitOfWork: 不要。保存 1 件を `SaveRepository.insert` 1 回で確定する。一意性はポートが担保する
+- UnitOfWork: 必要（`UnitOfWork<BookmarkTx>`）
+- スコープ: 今の店の読み取り（`StoreLocator.current` をスコープの `StoreRepository` で）と、`SaveRecorder.add`
+- ロールバックが起きる条件: `SaveRecorder.add` が `UnknownUser`・`NotSavable`・`AlreadySaved` を返した
 
 ## saveStoreByUrl
 
 ### 概要
 
-利用者が、店のSNSかサイトのURLで店を保存する。URLを持つ店がなければ、自動で情報を埋めて店を作り、登録の条件で扱いを決める。URLを持つ店が確認待ちなら、保存した人の数で登録を見直す。
+利用者が、店のSNSかサイトのURLで店を保存する。URLの店がなければ、自動で情報を埋めて店を作る。
 
 ### 入出力
 
 - 入力: `userId: UserId`, `url: string`, `name: string | null`, `address: string | null`, `near: GeoPoint | null`（利用者が見ている範囲の中心）
-- 出力: 結果の種類 `Saved`（店の ID、新しく作った店か）、`AlreadySaved`（店の ID）、`InvalidUrl`、`Conflict`（やり直しても確定できなかった）
+- 出力: 結果の種類 `Saved`（店の ID、新しく作った店か、`Store.isPublic` の店か）、`AlreadySaved`（店の ID、`Store.isPublic` の店か）、`NotSavable`、`InvalidUrl`、`UnknownUser`
 
 ### 使用するドメインの振る舞い・ポート
 
 - `StoreLink.parse`
-- `StoreIntake.resolve`（`hints.place: null`、`hints.extraLinks: []`）
-- `Store.createFromIntake`（`origin: "userSave"`）, `Store.reconsider`
+- `StoreIntake.resolve`（`hints.place: null`、`hints.extraLinks: []`）, `StoreIntake.accept`（`origin: "userSave"`）
 - `Save.create`
-- `StoreRepository.save`, `StoreRepository.findById`
-- `SaveRepository.find`, `SaveRepository.insert`, `SaveRepository.countByStore`
-- `IdGenerator.newId`, `Clock.now`
+- `SaveRecorder.add`
+- `Clock.now`
+- `Store.isPublic`
 
 ### トランザクション境界
 
 - UnitOfWork: 必要（`UnitOfWork<BookmarkTx>`）
-- `StoreIntake.resolve` はスコープの前に呼ぶ（外部のサービスを呼ぶため）
-- URLを持つ店がなかったとき: 店の作成（`stores.save`、`expectedVersion: null`）と保存の作成（`saves.insert`）を 1 つのスコープで確定する。`LinkConflict` が返ったらロールバックし、その店があるものとしてやり直す
-- URLを持つ店があったとき: 保存の作成と、`countByStore` で数え直したうえでの `Store.reconsider` の結果の保存を 1 つのスコープで確定する。店が確認待ちのときだけ、`reconsider` が店を変えなくても `stores.save`（読んだ `version` を渡す）で `version` を進める。確認待ちでない店は書かない。同じ店を同時に保存した 2 人のうち後の書き込みは `VersionConflict` になり、数え直してやり直すので、2 人目の保存で登録の見直しを取りこぼさない。やり直しは 3 回まで
-- ロールバックが起きる条件: `stores.save` が `LinkConflict` / `VersionConflict` を返した、`saves.insert` が `AlreadySaved` を返した
+- `StoreIntake.resolve` はスコープの前に呼ぶ
+- スコープ: `StoreIntake.accept` による店の確定と、その店への `SaveRecorder.add`
+- ロールバックが起きる条件: `SaveRecorder.add` が `UnknownUser`・`NotSavable`・`AlreadySaved` を返した
 
 ## unsaveStore
 
 ### 概要
 
-利用者が保存を外す。「行った」とメモも消える。
+利用者が保存を外す。
 
 ### 入出力
 
@@ -69,53 +68,62 @@
 
 ### 使用するドメインの振る舞い・ポート
 
+- `StoreLocator.current`
 - `SaveRepository.delete`
 
 ### トランザクション境界
 
-- UnitOfWork: 不要。`SaveRepository.delete` 1 回で確定する
+- UnitOfWork: 必要（`UnitOfWork<BookmarkTx>`）
+- スコープ: 今の店の読み取り（`StoreLocator.current` をスコープの `StoreRepository` で）と、`saves.delete`
+- ロールバックが起きる条件: なし
 
-## markVisited
+## recordVisit
 
 ### 概要
 
-利用者が「行った」を記録する。保存していない公開する店なら、保存と「行った」を同時に記録する。
+利用者が店で「行った」を選び、訪問を 1 件記録する。保存していない店なら、保存して記録する。
 
 ### 入出力
 
 - 入力: `userId: UserId`, `storeId: StoreId`
-- 出力: 結果の種類 `Visited`（保存も同時にしたか）、`NotPublic`、`NotFound`
+- 出力: 結果の種類 `Visited`（訪問の ID、新しく保存したか）、`NotSavable`、`NotFound`、`UnknownUser`
 
 ### 使用するドメインの振る舞い・ポート
 
-- `StoreLocator.current`（保存は今の店の ID で探す）, `Store.isPublic`（保存がないとき）
-- `SaveRepository.find`, `SaveRepository.update`, `SaveRepository.insert`
-- `Save.create`, `Save.markVisited`
-- `Clock.now`
-
-### トランザクション境界
-
-- UnitOfWork: 不要。保存 1 件を `SaveRepository.update` か `SaveRepository.insert` の 1 回で確定する。`insert` が `AlreadySaved` を返したら、保存を読み直して `update` する
-
-## unmarkVisited
-
-### 概要
-
-利用者が「行った」を取り消す。保存は残る。
-
-### 入出力
-
-- 入力: `userId: UserId`, `storeId: StoreId`
-- 出力: 結果の種類 `Unvisited`、`NotSaved`
-
-### 使用するドメインの振る舞い・ポート
-
+- `StoreLocator.current`（保存は今の店の ID で探す）
 - `SaveRepository.find`, `SaveRepository.update`
-- `Save.unmarkVisited`
+- `Save.create`, `Save.recordVisit`
+- `SaveRecorder.add`
+- `IdGenerator.newId`, `Clock.now`
 
 ### トランザクション境界
 
-- UnitOfWork: 不要。`SaveRepository.update` 1 回で確定する
+- UnitOfWork: 必要（`UnitOfWork<BookmarkTx>`）
+- スコープ: 今の店と保存の読み取り、保存があれば訪問を足した保存の `saves.update`、なければ訪問を持つ新しい保存の `SaveRecorder.add`
+- ロールバックが起きる条件: `SaveRecorder.add` が `UnknownUser`・`NotSavable` を返した
+
+## deleteVisit
+
+### 概要
+
+利用者が訪問履歴から訪問を 1 件消す。保存は残る。
+
+### 入出力
+
+- 入力: `userId: UserId`, `storeId: StoreId`, `visitId: VisitId`
+- 出力: 結果の種類 `Deleted`、`VisitNotFound`、`NotSaved`
+
+### 使用するドメインの振る舞い・ポート
+
+- `StoreLocator.current`
+- `SaveRepository.find`, `SaveRepository.update`
+- `Save.removeVisit`
+
+### トランザクション境界
+
+- UnitOfWork: 必要（`UnitOfWork<BookmarkTx>`）
+- スコープ: 今の店の読み取り（`StoreLocator.current` をスコープの `StoreRepository` で）、保存の読み取り（`saves.find`）と、変えた保存の `saves.update`
+- ロールバックが起きる条件: なし
 
 ## setMemo
 
@@ -125,18 +133,21 @@
 
 ### 入出力
 
-- 入力: `userId: UserId`, `storeId: StoreId`, `memo: string`（空ならメモを消す）
+- 入力: `userId: UserId`, `storeId: StoreId`, `memo: string`
 - 出力: 結果の種類 `Updated`、`InvalidMemo`、`NotSaved`
 
 ### 使用するドメインの振る舞い・ポート
 
+- `StoreLocator.current`
 - `Memo` の生成
 - `SaveRepository.find`, `SaveRepository.update`
 - `Save.setMemo`
 
 ### トランザクション境界
 
-- UnitOfWork: 不要。`SaveRepository.update` 1 回で確定する
+- UnitOfWork: 必要（`UnitOfWork<BookmarkTx>`）
+- スコープ: 今の店の読み取り（`StoreLocator.current` をスコープの `StoreRepository` で）、保存の読み取り（`saves.find`）と、変えた保存の `saves.update`
+- ロールバックが起きる条件: なし
 
 ## listMySaves
 
@@ -147,13 +158,35 @@
 ### 入出力
 
 - 入力: `userId: UserId`, `categories: Category[] | null`
-- 出力: 保存した日の新しい順の、保存と店の要約の組の列。店の要約は店の状態（`listed`・`closed`・`withdrawn`・`awaiting`（確認待ちか住所待ち）・`rejected` のどれか）を持つ
+- 出力: 保存した日の新しい順の、保存（訪問の数を含む）と店の要約の組の列。店の要約は、保存の一覧と地図に出す店の情報と、`Store.savedStatus` の店の状態を持つ
 
 ### 使用するドメインの振る舞い・ポート
 
 - `SaveRepository.listByUser`
 - `StoreRepository.findManyByIds`
+- `Store.savedStatus`
 - `ImageStorage.publicUrl`
+
+### トランザクション境界
+
+- UnitOfWork: 不要（書き込みなし）
+
+## listMyVisits
+
+### 概要
+
+利用者の訪問履歴を、店の情報と合わせて返す。
+
+### 入出力
+
+- 入力: `userId: UserId`
+- 出力: 行った日時の新しい順の、訪問と店の要約（店の ID・店名・最初のリンク・`Store.isPublic` の店か）の組の列
+
+### 使用するドメインの振る舞い・ポート
+
+- `SaveRepository.listByUser`
+- `StoreRepository.findManyByIds`
+- `Store.isPublic`
 
 ### トランザクション境界
 
@@ -163,18 +196,18 @@
 
 ### 概要
 
-利用者の 1 つの店の保存を、店の情報と合わせて返す。公開していない店の「自分の記録」にも使う。
+利用者の 1 つの店の保存を返す。店のページで、保存しているかと記録を出すのに使う。
 
 ### 入出力
 
 - 入力: `userId: UserId`, `storeId: StoreId`
-- 出力: 結果の種類 `Saved`（保存と、店のリンク・住所を含む店の要約）、`NotSaved`
+- 出力: 結果の種類 `Saved`（保存と、`Store.savedStatus` の店の状態）、`NotSaved`
 
 ### 使用するドメインの振る舞い・ポート
 
 - `StoreLocator.current`
 - `SaveRepository.find`（今の店の ID で）
-- `ImageStorage.publicUrl`
+- `Store.savedStatus`
 
 ### トランザクション境界
 
@@ -189,37 +222,13 @@
 ### 入出力
 
 - 入力: `storeId: StoreId`
-- 出力: `SaveCounts`
+- 出力: 結果の種類 `Counts`（`SaveCounts`）、`NotFound`
 
 ### 使用するドメインの振る舞い・ポート
 
+- `StoreLocator.current`
 - `SaveRepository.countByStore`
 
 ### トランザクション境界
 
 - UnitOfWork: 不要（書き込みなし）
-
-## mergeStores
-
-### 概要
-
-管理者が、重複の店を正しい店にまとめる。重複の店のリンクと保存を正しい店に移し、正しい店が確認待ちなら保存した人の数で登録を見直す。
-
-### 入出力
-
-- 入力: `admin: AdminActor`, `sourceId: StoreId`, `sourceVersion: number`, `targetId: StoreId`, `targetVersion: number`
-- 出力: 結果の種類 `Merged`、`NotMergeable`、`VersionConflict`、`NotFound`
-
-### 使用するドメインの振る舞い・ポート
-
-- `StoreRepository.findById`, `StoreRepository.save`
-- `Store.mergeInto`, `Store.reconsider`
-- `SaveRepository.listByStore`, `SaveRepository.insert`, `SaveRepository.update`, `SaveRepository.delete`, `SaveRepository.countByStore`
-- `SaveConsolidation.planStoreMerge`
-- `Clock.now`
-
-### トランザクション境界
-
-- UnitOfWork: 必要（`UnitOfWork<BookmarkTx>`）
-- スコープ: 2 つの店の読み取り、まとめた店の保存（`stores.save` を重複の店、正しい店の順に呼ぶ。重複の店を先に保存してリンクを外してから、正しい店にリンクを足す）、2 つの店の保存の読み取りと計画の `insert`・`update`・`delete`、`countByStore` で数え直したうえでの `Store.reconsider` の結果の保存
-- ロールバックが起きる条件: どちらかの `stores.save` が `VersionConflict` か `LinkConflict` を返した、計画の書き込みが失敗した
