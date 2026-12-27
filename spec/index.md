@@ -13,6 +13,7 @@
   - [店の本人確認と管理](./scenario/owner.md)
   - [管理](./scenario/admin.md)
 - [ページ構成](./pages/index.md)
+- [デザイン](./design/index.md)
 
 ## 技術設計
 

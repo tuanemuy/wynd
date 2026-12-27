@@ -2,18 +2,18 @@
 
 wynd は Web（PWA）として提供する。店のページはログインなしで開ける。共有メニューの送り先になれる端末では、PWA を共有メニューの送り先にし、受け取ったURLで「URLで保存」を開く。
 
-| 画面 | 使う人 | シナリオ |
-| --- | --- | --- |
-| [周辺](#周辺) | 利用者 | [explore.md](../scenario/explore.md) |
-| [保存](#保存) | 利用者 | [save.md](../scenario/save.md) |
-| [訪問履歴](#訪問履歴) | 利用者 | [save.md](../scenario/save.md) |
-| [店のページ](#店のページ) | 利用者 | [store.md](../scenario/store.md)、[save.md](../scenario/save.md) |
-| [URLで保存](#urlで保存) | 利用者 | [save.md](../scenario/save.md) |
-| [アカウント](#アカウント) | 利用者 | [account.md](../scenario/account.md) |
-| [店の管理](#店の管理) | 店の人 | [owner.md](../scenario/owner.md) |
-| [確認の一覧](#確認の一覧) | 管理者 | [admin.md](../scenario/admin.md) |
-| [店の確認](#店の確認) | 管理者 | [admin.md](../scenario/admin.md) |
-| [自動調査](#自動調査) | 管理者 | [admin.md](../scenario/admin.md) |
+| 画面 | 使う人 | シナリオ | デザイン |
+| --- | --- | --- | --- |
+| [周辺](#周辺) | 利用者 | [explore.md](../scenario/explore.md) | [Figma](../design/index.md#周辺) |
+| [保存](#保存) | 利用者 | [save.md](../scenario/save.md) | [Figma](../design/index.md#保存) |
+| [訪問履歴](#訪問履歴) | 利用者 | [save.md](../scenario/save.md) | [Figma](../design/index.md#訪問履歴) |
+| [店のページ](#店のページ) | 利用者 | [store.md](../scenario/store.md)、[save.md](../scenario/save.md) | [Figma](../design/index.md#店のページ) |
+| [URLで保存](#urlで保存) | 利用者 | [save.md](../scenario/save.md) | [Figma](../design/index.md#urlで保存) |
+| [アカウント](#アカウント) | 利用者 | [account.md](../scenario/account.md) | [Figma](../design/index.md#アカウント) |
+| [店の管理](#店の管理) | 店の人 | [owner.md](../scenario/owner.md) | [Figma](../design/index.md#店の管理) |
+| [確認の一覧](#確認の一覧) | 管理者 | [admin.md](../scenario/admin.md) | [Figma](../design/index.md#確認の一覧) |
+| [店の確認](#店の確認) | 管理者 | [admin.md](../scenario/admin.md) | [Figma](../design/index.md#店の確認) |
+| [自動調査](#自動調査) | 管理者 | [admin.md](../scenario/admin.md) | [Figma](../design/index.md#自動調査) |
 
 周辺・保存・アカウントは、どの利用者の画面からも行き来できる。店の管理は、アカウントと店のページから開ける。
 
