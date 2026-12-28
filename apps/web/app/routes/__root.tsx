@@ -2,14 +2,17 @@ import { getContainer } from "@repo/core/application/di/containerStore";
 import { content } from "@repo/core/config";
 import {
   createRootRoute,
+  type ErrorComponentProps,
   HeadContent,
   Link,
   Outlet,
   Scripts,
+  useRouter,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import type { ReactNode } from "react";
+import { buttonClass } from "@/components/ui/Button";
 import { Page } from "@/components/ui/Page";
 import { sanitizeRouteError } from "@/presentation/errorDisplay";
 import { buildHead } from "@/presentation/head";
@@ -43,17 +46,29 @@ export const Route = createRootRoute({
   },
   shellComponent: RootDocument,
   component: Outlet,
-  errorComponent: ({ error }) => (
-    <Message title="表示できませんでした">
-      <p role="alert">{sanitizeRouteError(error)}</p>
-    </Message>
-  ),
+  errorComponent: RootFailure,
   notFoundComponent: () => (
     <Message title="ページが見つかりません">
       <p>URLが間違っているか、ページがなくなっています。</p>
     </Message>
   ),
 });
+
+function RootFailure({ error }: ErrorComponentProps) {
+  const router = useRouter();
+  return (
+    <Message title="表示できませんでした">
+      <p role="alert">{sanitizeRouteError(error)}</p>
+      <button
+        type="button"
+        onClick={() => router.invalidate()}
+        className={buttonClass("primary")}
+      >
+        再読み込み
+      </button>
+    </Message>
+  );
+}
 
 function Message({ title, children }: { title: string; children: ReactNode }) {
   return (

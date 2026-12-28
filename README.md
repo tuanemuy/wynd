@@ -10,7 +10,7 @@
 
 - **TanStack Start + React 19 / RSC** — file-based routes, server components for reading, server functions for writing.
 - **Hexagonal architecture + DDD** — `packages/core` holds the domain, the usecases and the adapters, and doesn't know the web app.
-- **Cloudflare Workers + D1** — one Worker and one database. A unit of work validates its reads at commit, so usecases that run at the same time end as if they had run one after another.
+- **Cloudflare Workers + D1 + R2** — one Worker, one database and one bucket for images. A unit of work validates its reads at commit, so usecases that run at the same time end as if they had run one after another.
 - **TypeScript / Biome / Vitest / fast-check / Playwright** — see [`docs/test.md`](docs/test.md).
 
 ```
@@ -19,7 +19,7 @@ packages/
    └─ src/
       ├─ domain/      # one directory per domain, and shared/
       ├─ application/ # usecases, container (di/), application errors
-      ├─ adapters/    # port implementations (d1/, system/)
+      ├─ adapters/    # port implementations (d1/, r2/, system/)
       └─ lib/         # primitives shared by every layer (Result, CodedError)
 apps/
 └─ web/               # @repo/web — the TanStack Start app + its configs

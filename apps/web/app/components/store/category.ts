@@ -24,5 +24,11 @@ export const CATEGORY_DISPLAY: Readonly<
   other: { label: "その他", icon: ShopIcon },
 };
 
+/** "カフェ・スイーツ · 木屋町三条", or the category alone. */
+export const summaryOf = (category: Category, area: string | null): string =>
+  [CATEGORY_DISPLAY[category].label, area]
+    .filter((part) => part !== null)
+    .join(" · ");
+
 export const isCategory = (value: string): value is Category =>
   Object.hasOwn(CATEGORY_DISPLAY, value);

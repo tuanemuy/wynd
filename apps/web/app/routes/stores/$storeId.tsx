@@ -7,7 +7,7 @@ import {
 import { createServerFn } from "@tanstack/react-start";
 import { renderServerComponent } from "@tanstack/react-start/rsc";
 import { areaOf } from "@/components/store/area";
-import { CATEGORY_DISPLAY } from "@/components/store/category";
+import { summaryOf } from "@/components/store/category";
 import { MovedStore } from "@/components/store/MovedStore";
 import { StorePageFrame } from "@/components/store/StorePageFrame";
 import { type SharedStore, StoreShare } from "@/components/store/StoreShare";
@@ -79,7 +79,7 @@ export const Route = createFileRoute("/stores/$storeId")({
     const { name, category, area } = loaderData.shared;
     return buildHead(config, {
       title: `${name} | ${config.siteName}`,
-      description: `${CATEGORY_DISPLAY[category].label} · ${area}`,
+      description: summaryOf(category, area),
       path: pathOf(params.storeId),
     });
   },

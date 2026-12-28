@@ -1,8 +1,8 @@
 "use client";
 
 import type { Category } from "@repo/core/domain/store/valueObject";
-import { useState } from "react";
-import { CATEGORY_DISPLAY } from "@/components/store/category";
+import { useRef, useState } from "react";
+import { summaryOf } from "@/components/store/category";
 import { StoreIcon } from "@/components/store/StoreIcon";
 import { buttonClass } from "@/components/ui/Button";
 import { circleButtonClass } from "@/components/ui/CircleButton";
@@ -13,7 +13,7 @@ import { Toast } from "@/components/ui/Toast";
 export type SharedStore = Readonly<{
   name: string;
   category: Category;
-  area: string;
+  area: string | null;
   iconUrl: string | null;
   photoUrl: string | null;
   closed: boolean;
@@ -33,6 +33,7 @@ export function StoreShare({
 }) {
   const [open, setOpen] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const isSharing = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const openSheet = () => {
@@ -42,6 +43,9 @@ export function StoreShare({
   };
 
   const share = async () => {
+    // The browser refuses a second menu while the first is open.
+    if (isSharing.current) return;
+    isSharing.current = true;
     setFailure(null);
     try {
       await navigator.share({ title: store.name, url });
@@ -53,6 +57,7 @@ export function StoreShare({
           "共有メニューを開けませんでした。リンクをコピーしてください。",
         );
     }
+    isSharing.current = false;
   };
 
   const copy = async () => {
@@ -131,7 +136,7 @@ function SharedStoreCard({ store }: { store: SharedStore }) {
           {store.name}
         </p>
         <p className="mt-0.5 truncate text-meta font-normal text-muted">
-          {CATEGORY_DISPLAY[store.category].label} · {store.area}
+          {summaryOf(store.category, store.area)}
         </p>
       </div>
     </div>

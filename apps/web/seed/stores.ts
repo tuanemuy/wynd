@@ -69,7 +69,7 @@ const social = (
   key: `${kind}:${handle}` as LinkKey,
 });
 const instagram = (handle: string) =>
-  social("instagram", `https://www.instagram.com/${handle}/`, handle);
+  social("instagram", `https://instagram.com/${handle}`, handle);
 const website = (host: string): StoreLink => ({
   kind: "website",
   url: `https://${host}`,
@@ -173,24 +173,24 @@ const town: readonly Store[] = [
     links: [
       social(
         "threads",
-        "https://www.threads.com/@records.example",
+        "https://threads.net/@records.example",
         "records.example",
       ),
       social(
         "facebook",
-        "https://www.facebook.com/records.example",
+        "https://facebook.com/records.example",
         "records.example",
       ),
       social("x", "https://x.com/records_example", "records_example"),
       social(
         "tiktok",
-        "https://www.tiktok.com/@records.example",
+        "https://tiktok.com/@records.example",
         "records.example",
       ),
       social(
         "youtube",
-        "https://www.youtube.com/@records.example",
-        "@records.example",
+        "https://youtube.com/@records.example",
+        "records.example",
       ),
       website("records.example"),
     ],

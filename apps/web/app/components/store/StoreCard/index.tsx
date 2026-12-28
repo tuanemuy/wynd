@@ -1,7 +1,7 @@
 import type { NearbyStore } from "@repo/core/application/store/findStoresNearby";
 import { Link } from "@tanstack/react-router";
 import { areaOf } from "@/components/store/area";
-import { CATEGORY_DISPLAY } from "@/components/store/category";
+import { CATEGORY_DISPLAY, summaryOf } from "@/components/store/category";
 import { displayDistance } from "@/components/store/distance";
 import { StoreIcon } from "@/components/store/StoreIcon";
 
@@ -108,7 +108,7 @@ function PlainCard({ store }: { store: NearbyStore }) {
         <StoreLink store={store} className="text-card" />
         <div className="mt-1.5 flex justify-between gap-4 text-meta font-normal text-muted">
           <span className="truncate">
-            {CATEGORY_DISPLAY[store.category].label} · {areaOf(store.address)}
+            {summaryOf(store.category, areaOf(store.address))}
           </span>
           <Distance meters={store.distanceMeters} />
         </div>

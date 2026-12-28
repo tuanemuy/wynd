@@ -190,6 +190,30 @@ test("the loading shows, and a failure keeps the range for another try", async (
   expect(page.url()).toBe(opened);
 });
 
+test("going back to the stores without a connection fails with the range kept", async ({
+  page,
+}) => {
+  await standAt(page, TOWN);
+  // The nearby screen has not been shown in this document.
+  await page.goto("/stores/seed-mizune");
+  await page.getByRole("link", { name: "周辺へ" }).click();
+  await expect(stores(page)).toHaveCount(5);
+  await page.waitForLoadState("networkidle");
+  const opened = page.url();
+  await page.getByRole("link", { name: "紙と活字" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "紙と活字" }),
+  ).toBeVisible();
+
+  await page.context().setOffline(true);
+  await page.getByRole("button", { name: "戻る" }).click();
+  await expect(page.getByRole("alert")).toContainText("Couldn’t load places");
+  await expect(page).toHaveURL(opened);
+  await page.context().setOffline(false);
+  await page.getByRole("button", { name: "再読み込み" }).click();
+  await expect(stores(page)).toHaveCount(5);
+});
+
 for (const width of WIDTHS) {
   test(`the nearby screen fits a ${width}px wide screen`, async ({ page }) => {
     await page.setViewportSize({ width, height: HEIGHT });

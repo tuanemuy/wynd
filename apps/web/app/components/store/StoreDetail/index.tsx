@@ -1,7 +1,7 @@
 import type { PublicStoreView } from "@repo/core/application/store/getPublicStore";
 import type { SaveCounts } from "@repo/core/domain/bookmark/valueObject";
 import { areaOf } from "@/components/store/area";
-import { CATEGORY_DISPLAY } from "@/components/store/category";
+import { summaryOf } from "@/components/store/category";
 import { StoreIcon } from "@/components/store/StoreIcon";
 import {
   BookmarkIcon,
@@ -44,7 +44,7 @@ export function StoreDetail({
             ) : null}
           </div>
           <p className="mt-1.5 text-meta font-normal text-muted [word-spacing:2.5px]">
-            {CATEGORY_DISPLAY[store.category].label} · {areaOf(store.address)}
+            {summaryOf(store.category, areaOf(store.address))}
           </p>
           {store.closed ? (
             <p className="mt-2.5 text-body">

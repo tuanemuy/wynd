@@ -29,6 +29,11 @@ export default defineConfig({
       // makes the plugin silently fall back to the default CF entry.
       server: { entry: "server.cloudflare.ts" },
       rsc: { enabled: true },
+      // No route is split. A split part is fetched when it is needed, and what
+      // shows a failure must not need the connection that just failed. A heavy
+      // part is imported lazily by the component that shows it, which also says
+      // what to do without it.
+      router: { codeSplittingOptions: { defaultBehavior: [] } },
     }),
     rsc(),
     serverFnDiscovery({ srcDirectory: "app" }),

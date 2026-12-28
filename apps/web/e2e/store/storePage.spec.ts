@@ -44,19 +44,19 @@ test("the links open the accounts, the site and the search of Google Maps", asyn
     found.map((link) => link.getAttribute("href")),
   );
   expect(hrefs).toEqual([
-    "https://www.instagram.com/records.example/",
-    "https://www.threads.com/@records.example",
-    "https://www.facebook.com/records.example",
+    "https://instagram.com/records.example",
+    "https://threads.net/@records.example",
+    "https://facebook.com/records.example",
     "https://x.com/records_example",
-    "https://www.tiktok.com/@records.example",
-    "https://www.youtube.com/@records.example",
+    "https://tiktok.com/@records.example",
+    "https://youtube.com/@records.example",
     "https://records.example",
     `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("六角レコード 京都府京都市中京区六角通3-4")}`,
   ]);
 
   await page
     .context()
-    .route("https://www.instagram.com/**", (route) =>
+    .route("https://instagram.com/**", (route) =>
       route.fulfill({ body: "Instagram" }),
     );
   const opened = page.context().waitForEvent("page");
@@ -154,6 +154,37 @@ test("the loading shows, and a failure can be tried again", async ({
   await expect(page.getByRole("alert")).toContainText("Couldn’t load places");
 
   await page.unroute(SERVER_FUNCTIONS);
+  await page.getByRole("button", { name: "再読み込み" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "喫茶 水音" }),
+  ).toBeVisible();
+});
+
+test("a store chosen without a connection fails on its page, and opens once it is back", async ({
+  page,
+}) => {
+  await standAt(page, TOWN);
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.context().setOffline(true);
+
+  // Twice, because a failed part is not asked for in the same way again.
+  for (const name of ["喫茶 水音", "紙と活字"]) {
+    await page.getByRole("link", { name }).click();
+    await expect(page.getByRole("alert")).toContainText("Couldn’t load places");
+    await page.getByRole("button", { name: "再読み込み" }).click();
+    await expect(page.getByRole("alert")).toContainText("Couldn’t load places");
+    await page.getByRole("button", { name: "戻る" }).click();
+    await expect(page.getByRole("alert")).toContainText("Couldn’t load places");
+    await page.context().setOffline(false);
+    await page.getByRole("button", { name: "再読み込み" }).click();
+    await expect(page.getByRole("article")).toHaveCount(5);
+    await page.waitForLoadState("networkidle");
+    await page.context().setOffline(true);
+  }
+
+  await page.getByRole("link", { name: "喫茶 水音" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.context().setOffline(false);
   await page.getByRole("button", { name: "再読み込み" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "喫茶 水音" }),

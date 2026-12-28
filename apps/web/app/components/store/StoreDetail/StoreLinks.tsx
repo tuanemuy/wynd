@@ -39,7 +39,7 @@ export function StoreLinks({ store }: { store: PublicStoreView }) {
               label={label}
               detail={
                 handle === null ? null : (
-                  <span className="font-latin">{handleText(handle)}</span>
+                  <span className="font-latin">@{handle}</span>
                 )
               }
               icon={<LinkIcon />}
@@ -60,9 +60,6 @@ export function StoreLinks({ store }: { store: PublicStoreView }) {
     </ul>
   );
 }
-
-const handleText = (handle: string) =>
-  handle.startsWith("@") ? handle : `@${handle}`;
 
 function LinkRow({
   href,

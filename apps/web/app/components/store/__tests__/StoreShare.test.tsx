@@ -50,6 +50,30 @@ it("goes back to the page when the user leaves the share menu", async () => {
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+it("opens one share menu when it is asked for twice", async () => {
+  let finish = () => {};
+  const share = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockRejectedValue(new DOMException("open", "InvalidStateError"));
+  open({ share });
+  fireEvent.click(button("共有メニューを開く"));
+  fireEvent.click(button("共有メニューを開く"));
+  expect(share).toHaveBeenCalledTimes(1);
+  finish();
+  await waitFor(() => expect(isOpen()).toBe(false));
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  fireEvent.click(button("お店を共有"));
+  fireEvent.click(button("共有メニューを開く"));
+  expect(share).toHaveBeenCalledTimes(2);
+});
+
 it("says so when the share menu does not open", async () => {
   open({
     share: async () => {
