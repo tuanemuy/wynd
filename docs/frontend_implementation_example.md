@@ -270,7 +270,7 @@ Both run `getContainer()` and the **dynamic import** of the usecase module (see 
 
 ### Server functions called only from client components
 
-No registration step is needed: `apps/web/vite/serverFnDiscovery.ts` (wired into every `vite.config.*.ts`) handles it. In RSC mode the production server-fn manifest is frozen while the `rsc` environment builds, before the build has seen modules reachable only through a `"use client"` component — so a server function imported solely from a client component would be missing in production and fail with `Server function info not found`, while dev (which resolves ids lazily) keeps working ([TanStack/router#7943](https://github.com/TanStack/router/issues/7943)). The plugin feeds every `createServerFn` module to the compiler in time, and a second plugin fails the build if the client bundle still references an id the manifest lacks. Remove both once the upstream issue is fixed.
+No registration step is needed: `apps/web/vite/serverFnDiscovery.ts` (wired into `vite.config.cloudflare.ts`) handles it. In RSC mode the production server-fn manifest is frozen while the `rsc` environment builds, before the build has seen modules reachable only through a `"use client"` component — so a server function imported solely from a client component would be missing in production and fail with `Server function info not found`, while dev (which resolves ids lazily) keeps working ([TanStack/router#7943](https://github.com/TanStack/router/issues/7943)). The plugin feeds every `createServerFn` module to the compiler in time, and a second plugin fails the build if the client bundle still references an id the manifest lacks. Remove both once the upstream issue is fixed.
 
 ### Declare the server function itself **inline** at the call site
 
@@ -1047,10 +1047,7 @@ By default, browsers receive the page shell first and the rest as it becomes rea
 entry.fetch(request, { ssr: { streaming: { render: false } } });
 ```
 
-Consider it in these cases:
-
-- A client that runs no JavaScript and is not detected as a bot has to show the content. With the default, the content is in the HTML but stays hidden and the skeleton remains.
-- The app runs on AWS and the skeleton flash matters. `server.aws.ts` buffers the whole response, so the shell never arrives early and the skeleton only flashes before the content.
+Consider it when a client that runs no JavaScript and is not detected as a bot has to show the content. With the default, the content is in the HTML but stays hidden and the skeleton remains.
 
 ## Summary: must-haves for the current `@tanstack/react-start`
 

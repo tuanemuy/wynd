@@ -22,7 +22,7 @@ Tests are classified along two axes: **layer × purpose**. By separating a fast 
 ### Integration (`pnpm test:integration`)
 
 - **Targets**: the Drizzle SQLite adapter implementation, adapter × application integration, concurrent / OCC (optimistic concurrency control) scenarios, and outbox poll / dispatch behavior.
-- **Dependencies**: real SQLite through two pools. Cloudflare tests use an in-memory Miniflare D1 binding; Node tests create isolated temporary libSQL databases and close each client during teardown.
+- **Dependencies**: real SQLite, through an in-memory Miniflare D1 binding.
 - **Aim**: realistically verify batch rollback, write contention (`SQLITE_BUSY`), `OptimisticLockFailure`, and the outbox's `claimPending` / `finalize`.
 - **Speed**: roughly 10× unit. Day to day you run `pnpm test:unit`, and run `pnpm test:integration` when you touch an adapter or before a PR.
 - **Naming**: `**/__tests__/<target>.integration.test.ts` (e.g. `todo.integration.test.ts`, `todoRepository.integration.test.ts`, `outboxRepository.integration.test.ts`).
@@ -37,7 +37,7 @@ Tests are classified along two axes: **layer × purpose**. By separating a fast 
 
 ### E2E (`pnpm test:e2e`)
 
-- **Targets**: the mutation and streaming promises in the Frontend section of `AGENTS.md`, checked in Chromium against the default runtime (Cloudflare D1).
+- **Targets**: the mutation and streaming promises in the Frontend section of `AGENTS.md`, checked in Chromium against the Cloudflare D1 build.
 - **Dependencies**: Playwright Test. The script builds the app, migrates a fresh local D1 under `apps/web/.wrangler/e2e`, and serves the build output with `wrangler dev`. Install the browser once with `pnpm --filter @repo/web exec playwright install chromium`.
 - **Naming**: `apps/web/e2e/<feature>/<target>.spec.ts`. See the "E2E policy" section for what belongs here.
 
@@ -56,7 +56,6 @@ Fakes for repositories, the UoW, and the Clock are intentionally not kept.
 ## Real DB test (integration) policy
 
 - `pnpm test:integration:cf` runs D1/application/Cloudflare-worker tests against a **Workers isolate + Miniflare D1 binding** via `@cloudflare/vitest-plugin`. `vitest.config.integration.ts` handles the pool configuration, and `packages/core/src/adapters/d1/__tests__/setup.ts` handles applying migrations and the `beforeEach` TRUNCATE. The plugin's miniflare needs Node 22.19 or newer, above the `engines` floor the app runs on.
-- `pnpm test:integration:node` runs the libSQL adapter, the Node worker runner, and the AWS / GCP consumer tests through `vitest.config.integration.node.ts`; each test owns an isolated temporary database.
 - `setupTestContainer()` (`packages/core/src/application/__tests__/helpers.ts`) returns a production-equivalent, D1-backed container from `env.DB`. Cross-test state cleanup is handled by the global setup, so the helper is just a factory + getter.
 - File names are `*.integration.test.ts`. The `unit` project in `vitest.config.ts` excludes this pattern.
 - When writing tests that are conscious of concurrent / OCC, use patterns such as firing `run` simultaneously with `Promise.all` and observing `OptimisticLockFailure`. In D1's deferred-batch UoW, a race branches such that one side hits a CHECK violation on `_occ_guard` and the other gets an empty batch, so keep assertions loose enough to pass under either failure shape for stability.
@@ -84,9 +83,9 @@ Fakes for repositories, the UoW, and the Clock are intentionally not kept.
 
 ## Timeout / flakiness
 
-- The configs currently use Vitest's default timeouts. Unit tests finish in a few hundred milliseconds; if an integration test needs a longer ceiling, set it in the runtime-specific integration config rather than slowing the unit suite.
+- The configs currently use Vitest's default timeouts. Unit tests finish in a few hundred milliseconds; if an integration test needs a longer ceiling, set it in the integration config rather than slowing the unit suite.
 - The exception is `vitest.config.integration.ts`, which raises the timeout to 120 s, for property tests with a large run count.
-- No adapter retries. On libSQL, a write that waits on a lock held by another connection blocks the event loop for `busy_timeout` (5 s by default) before it fails with `SQLITE_BUSY`; a test that exercises that path passes a short `busyTimeoutMs` to `createTestContainer`.
+- No adapter retries.
 
 ## Commands
 

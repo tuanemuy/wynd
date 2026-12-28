@@ -22,8 +22,7 @@ packages/core/src/
 ├── application/
 │   ├── di/types.ts                SharedDeps, RequestContainer, WorkerContainer, AppConfig
 │   ├── di/containerStore.ts       ContainerStore, installContainerStore, getInstalledStore, getContainer (shared)
-│   ├── di/serverCloudflare.ts     createRequestContainer, createWorkerContainer, readRequestServerConfig (CF runtime)
-│   ├── di/serverNode.ts           createNodeRequestContainer, createNodeWorkerContainer, readNodeServerEnv (Node runtime)
+│   ├── di/serverCloudflare.ts     createRequestContainer, createWorkerContainer, readRequestServerConfig
 │   ├── ports/
 │   │   ├── clock.ts
 │   │   ├── idGenerator.ts
@@ -355,7 +354,7 @@ Consolidate the path that reads request-side env into `readRequestServerConfig()
 
 The test-only `TestContainer = RequestContainer & WorkerContainer & { db }` flattens the fields of both scopes into a single fat shape — a convenience type for co-locating usecase invocation and worker-pipeline verification within a test. Production code never holds this intersection directly; it always receives either `RequestContainer` or `WorkerContainer`.
 
-Lock contention such as `SQLITE_BUSY` is an adapter concern: the UoW flushes through a single `db.batch()`, so writes within one process never contend, and nothing is retried at the application layer (see `docs/runtime_node.md` for the libSQL details).
+Lock contention such as `SQLITE_BUSY` is an adapter concern: the UoW flushes through a single `db.batch()`, so writes within one process never contend, and nothing is retried at the application layer.
 
 ## Adapter Layer
 
@@ -417,7 +416,7 @@ await processOutboxEvents(container, async (events) => {
 As stated in the AGENTS.md key concepts, the Outbox operates with **at-least-once delivery / no ordering**. Write the consumer on that premise. The "why" of the principle is in AGENTS.md; here we expand on "what the implementation must guard against".
 
 - **At-least-once (the same event arrives two or more times)** — the relay worker operates in the order "dispatch succeeds → update the outbox row's `processed_at`". If dispatch goes through but the process dies just before the update, the same event is re-dispatched in the next round. Write the consumer so that **processing the same event N times produces the same result**, either via `event.id`-based dedupe (a processed-id table / unique index) or a natural-key upsert. Code that assumes "trigger a side effect exactly once" (the "fire-and-forget" of external sends, billing, notifications) will duplicate the moment at-most-once breaks.
-  - Every runtime's consumer goes through `consumeEvent` (`packages/core/src/application/workers/consumeEvent.ts`) with the `IdempotencyStore` port (the `processed_events` table): **check whether `event.id` is processed → run the handler → record it only after the handler succeeds**. A processed event is acked without running the handler. If the check, the handler or the record fails, the delivery is reported as failed and comes again. Follow the same order when writing new consumers: recording first would make the redelivery of a failed event skip it, and the event would be lost.
+  - The consumer goes through `consumeEvent` (`packages/core/src/application/workers/consumeEvent.ts`) with the `IdempotencyStore` port (the `processed_events` table): **check whether `event.id` is processed → run the handler → record it only after the handler succeeds**. A processed event is acked without running the handler. If the check, the handler or the record fails, the delivery is reported as failed and comes again. Follow the same order when writing new consumers: recording first would make the redelivery of a failed event skip it, and the event would be lost.
   - The record is not a lock and does not commit with the handler's side effects. The handler runs again when the process dies (or the record fails) after it succeeded, and two deliveries of one event that overlap can both run it. So the handler itself must be idempotent: an UPSERT on a natural key for a projection, `event.id` as the idempotency key of an external send or charge.
 - **No ordering (zero ordering guarantee)** — each row is rescheduled individually based on its `next_attempt_at` (spread out by backoff) and `attempts`, so an ordering where `foo.updated` / `foo.deleted` arrives before `foo.created` happens routinely. Don't write consumer-side logic that assumes a state transition like "if I see `deleted`, I must have seen `created`". If you need order, either **read the aggregate's current state before deciding**, or make the event self-contained by putting all the required state into the event payload.
 - **Quarantine (isolating poison rows)** — a row whose `attempts` reaches `maxAttempts` (default 2) gets `failed_at` set and is quarantined. A partial index drops it from `claimPending`, so a poison row doesn't block the hot path. To re-kick, reset `failed_at` / `next_attempt_at` to NULL and reset `attempts` to 0. Decode failures (payload schema mismatch) ride the same retry path — after fixing the schema, re-kick and it is re-dispatched. With a queue between them, the relay's `maxAttempts` counts failures to decode or publish a row, and redelivering a failed delivery is the queue's own budget, set in the queue's configuration. A relay that dies between publishing and marking the row publishes it again. On Node there is no queue, so a failed delivery spends `maxAttempts`.

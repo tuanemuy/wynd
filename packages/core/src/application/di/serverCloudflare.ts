@@ -1,6 +1,3 @@
-// Deliberately separate from `./serverNode.ts` so the Node entry never
-// pulls Workers-only imports and vice versa. Both factories return the
-// same `RequestContainer` / `WorkerContainer` shapes.
 import type { D1Database } from "@cloudflare/workers-types";
 import { getDatabase } from "@repo/core/adapters/d1/client";
 import { D1IdempotencyStore } from "@repo/core/adapters/d1/repositories/idempotencyStore";
@@ -47,9 +44,7 @@ export type RequestServerConfig = AppConfig &
   }>;
 
 /**
- * Cloudflare bindings shape. The `OUTBOX_*` vars are runtime-agnostic
- * (see {@link TuningEnv}); the D1 binding is CF-only. The Node entry
- * has its own env shape in `./serverNode`.
+ * Cloudflare bindings shape. See {@link TuningEnv} for the `OUTBOX_*` vars.
  */
 export type ServerEnv = Readonly<{
   DB: D1Database;

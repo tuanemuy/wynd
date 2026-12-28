@@ -20,8 +20,7 @@ wrangler.production.toml
 test-results/
 playwright-report/
 
-# Node runtime
-data/
+# Environment files
 .env
 .env.*
 !.env.example

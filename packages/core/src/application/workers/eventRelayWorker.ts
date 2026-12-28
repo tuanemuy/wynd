@@ -101,7 +101,6 @@ export const DEFAULT_BATCH_SIZE = 100;
 // Quarantine after 2 failed attempts to decode and dispatch a row. Behind a
 // queue, dispatching is publishing, and redelivering a failed delivery is the
 // queue's own budget, set in its configuration.
-// In-process (Node), the dispatch is the delivery, so its failures count here.
 export const DEFAULT_MAX_ATTEMPTS = 2;
 export const DEFAULT_LEASE_MS = 5 * 60 * 1000; // 5 min
 export const DEFAULT_MAX_ITERATIONS = 10;
