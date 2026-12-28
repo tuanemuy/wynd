@@ -48,6 +48,21 @@ test("an unknown URL answers 404 and leads back home in the running app", async 
   );
 });
 
+test("a failure while a page loads shows a message instead of its details", async ({
+  page,
+}) => {
+  await page.goto("/no-such-page", { waitUntil: "networkidle" });
+  await page.route("**/_serverFn/**", (route) =>
+    route.fulfill({ status: 500, body: "secret detail" }),
+  );
+  await page.getByRole("link", { name: "トップへ戻る" }).click();
+
+  await expect(
+    page.getByRole("heading", { name: "表示できませんでした" }),
+  ).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("エラーが発生しました");
+});
+
 for (const width of [375, 390, 768, 1280]) {
   test(`the pages fit a ${width}px wide screen`, async ({ page }) => {
     await page.setViewportSize({ width, height: 851 });

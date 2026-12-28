@@ -27,6 +27,7 @@ describe("Email.parse", () => {
     "a@example..com",
     "a@b@example.com",
     "a@exa mple.com",
+    "a@example.com b",
     ofLength(255),
   ])("refuses %j", (raw) => {
     expect(Email.parse(raw)).toEqual({
