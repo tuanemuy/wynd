@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   Address,
+  ImageFormat,
   type ImageKey,
   StoreName,
   StoreProfile,
@@ -40,5 +41,22 @@ describe("StoreProfile.create", () => {
       ok: false,
       error: { kind: "InvalidBio" },
     });
+  });
+});
+
+describe("ImageFormat.detect", () => {
+  const bytes = (text: string) =>
+    Uint8Array.from(text, (character) => character.charCodeAt(0));
+
+  it.each([
+    ["\xff\xd8\xff\xe0", "image/jpeg"],
+    ["\x89PNG\r\n\x1a\n...", "image/png"],
+    ["RIFF....WEBPVP8 ", "image/webp"],
+    ["RIFF....WAVEfmt ", null],
+    ["GIF89a", null],
+    ["\x89PNG", null],
+    ["", null],
+  ])("goes by the first bytes (%j)", (content, format) => {
+    expect(ImageFormat.detect(bytes(content))).toBe(format);
   });
 });

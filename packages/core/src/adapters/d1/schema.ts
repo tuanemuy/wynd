@@ -96,6 +96,7 @@ export const stores = sqliteTable(
   },
   (table) => [
     uniqueIndex("stores_owner").on(table.ownerProvider, table.ownerAccountId),
+    index("stores_status_lat").on(table.status, table.lat),
   ],
 );
 

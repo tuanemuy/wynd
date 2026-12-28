@@ -8,6 +8,7 @@ import type { ReportTx } from "@repo/core/domain/report/transaction";
 import type { Clock } from "@repo/core/domain/shared/ports/clock";
 import type { IdGenerator } from "@repo/core/domain/shared/ports/idGenerator";
 import type { UnitOfWork } from "@repo/core/domain/shared/ports/unitOfWork";
+import type { ImageStorage } from "@repo/core/domain/store/ports/imageStorage";
 import type { StoreRepository } from "@repo/core/domain/store/ports/storeRepository";
 import type { StoreTx } from "@repo/core/domain/store/transaction";
 import type { SurveyRepository } from "@repo/core/domain/survey/ports/surveyRepository";
@@ -46,6 +47,7 @@ export type Container = Readonly<{
   clock: Clock;
   idGenerator: IdGenerator;
   logger: Logger;
+  images: ImageStorage;
   repositories: Repositories;
   unitsOfWork: UnitsOfWork;
 }>;

@@ -1,0 +1,1 @@
+CREATE INDEX `stores_status_lat` ON `stores` (`status`,`lat`);

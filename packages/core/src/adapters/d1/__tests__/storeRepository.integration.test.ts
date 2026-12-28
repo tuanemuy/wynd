@@ -1,7 +1,15 @@
+import { env } from "cloudflare:test";
+import type { StoreId } from "@repo/core/domain/shared/id";
 import type { Store } from "@repo/core/domain/store/entity";
+import type { Category } from "@repo/core/domain/store/valueObject";
+import { getTableColumns } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { stores as storesTable } from "../schema";
 import {
   AWAITING_REVIEW,
+  addStore,
+  bounds,
+  CLOSED,
   draftStore,
   ERROR,
   failure,
@@ -14,6 +22,7 @@ import {
   ownership,
   place,
   placeRef,
+  point,
   publishedStore,
   race,
   repositories,
@@ -21,6 +30,7 @@ import {
   storeName,
   unitsOfWork,
   unwrap,
+  WITHDRAWN,
   website,
 } from "./fixtures";
 
@@ -35,10 +45,7 @@ const saved = <T extends Store>(store: T, version: number) => ({
   value: { ...store, version },
 });
 
-const add = async <T extends Store>(store: T): Promise<T> => {
-  unwrap(await stores.save(store, null));
-  return store;
-};
+const add = addStore;
 
 const ownedBy = (handle: string, name = "Luna", n = 1) =>
   publishedStore(
@@ -50,6 +57,48 @@ const ownedBy = (handle: string, name = "Luna", n = 1) =>
       ownership: ownership(handle),
     },
   );
+
+const Bd = bounds(35.0, 139.0, 36.0, 140.0);
+const C0 = point(35.5, 139.5);
+
+const listedAt = (
+  n: number,
+  lat: number,
+  lng: number,
+  category: Category = "other",
+) => publishedStore(n, "Luna", { place: place(lat, lng), category });
+
+const numbers = (found: readonly { id: StoreId }[]) =>
+  found.map(({ id }) => Number(id.slice(-12)));
+
+const listed = async (
+  ...args: Parameters<typeof stores.listListedInBounds>
+) => {
+  const { stores: found, hasMore } = await stores.listListedInBounds(...args);
+  return { stores: numbers(found), hasMore };
+};
+
+/** Adds `count` stores, each farther from `C0` than the one before. */
+const addAwayFromCenter = async (count: number) => {
+  // A save takes several statements, so the rows are copied instead.
+  await add(listedAt(1, 35.5, 139.5));
+  await env.DB.prepare(
+    `INSERT INTO stores SELECT ${COPIED_COLUMNS} FROM stores, (
+       WITH RECURSIVE numbers(n) AS (SELECT 2 UNION ALL SELECT n + 1 FROM numbers WHERE n < ?)
+       SELECT n FROM numbers
+     )`,
+  )
+    .bind(count)
+    .run();
+};
+
+const COPIED_COLUMNS = Object.entries(getTableColumns(storesTable))
+  .map(([property, { name }]) => {
+    if (property === "id") return "printf('00000000-0000-4000-8000-%012d', n)";
+    if (property === "lng") return "lng + n * 0.0005";
+    return name;
+  })
+  .join(", ");
 
 describe("StoreRepository", () => {
   it("TC-ports-storeRepository-01 adds a store with version 1", async () => {
@@ -210,6 +259,189 @@ describe("StoreRepository", () => {
   it("TC-ports-storeRepository-23 finds no store by an unknown link", async () => {
     await add(publishedStore(1, "Luna", { links: [a] }));
     expect(await stores.findByLinkKey(b.key)).toBeNull();
+  });
+
+  it("TC-ports-storeRepository-36 lists only listed stores", async () => {
+    await add(
+      publishedStore(1, "A", { place: place(35.5, 139.6) }, AWAITING_REVIEW),
+    );
+    await add(listedAt(2, 35.5, 139.7));
+    await add(publishedStore(3, "C", { place: place(35.5, 139.5) }, CLOSED));
+    await add(publishedStore(4, "D", { place: place(35.5, 139.5) }, WITHDRAWN));
+    const inside = place(35.5, 139.5);
+    await add(draftStore(5, { kind: "awaitingConfirmation", place: inside }));
+    await add(draftStore(6, { kind: "rejected", place: inside }));
+    const merged = await add(listedAt(7, 35.5, 139.5));
+    unwrap(await stores.save({ ...mergedStore(7, 1), id: merged.id }, 1));
+    expect(await listed(Bd, C0, null, 500)).toEqual({
+      stores: [1, 2],
+      hasMore: false,
+    });
+  });
+
+  it("TC-ports-storeRepository-37 leaves out a store outside of the bounds", async () => {
+    await add(listedAt(1, 35.5, 139.6));
+    await add(listedAt(2, 36.5, 139.5));
+    expect(await listed(Bd, C0, null, 500)).toEqual({
+      stores: [1],
+      hasMore: false,
+    });
+  });
+
+  it.each([
+    ["south", 34.99, 139.5],
+    ["north", 36.01, 139.5],
+    ["west", 35.5, 138.99],
+    ["east", 35.5, 140.01],
+  ])("leaves out a store just %s of the bounds", async (_, lat, lng) => {
+    await add(listedAt(1, lat, lng));
+    expect(await listed(Bd, C0, null, 500)).toEqual({
+      stores: [],
+      hasMore: false,
+    });
+  });
+
+  const addOneOfEachCategory = async () => {
+    await add(listedAt(1, 35.5, 139.6, "cafe"));
+    await add(listedAt(2, 35.5, 139.7, "bar"));
+    await add(listedAt(3, 35.5, 139.8, "food"));
+  };
+
+  it("TC-ports-storeRepository-38 lists only the given categories", async () => {
+    await addOneOfEachCategory();
+    expect(await listed(Bd, C0, ["cafe", "bar"], 500)).toEqual({
+      stores: [1, 2],
+      hasMore: false,
+    });
+  });
+
+  it("TC-ports-storeRepository-39 lists every category for null", async () => {
+    await addOneOfEachCategory();
+    expect(await listed(Bd, C0, null, 500)).toEqual({
+      stores: [1, 2, 3],
+      hasMore: false,
+    });
+  });
+
+  it("TC-ports-storeRepository-40 lists nothing for no category", async () => {
+    await addOneOfEachCategory();
+    expect(await listed(Bd, C0, [], 500)).toEqual({
+      stores: [],
+      hasMore: false,
+    });
+  });
+
+  it("does not count the stores of other categories as more", async () => {
+    await addOneOfEachCategory();
+    expect(await listed(Bd, C0, ["cafe", "bar"], 2)).toEqual({
+      stores: [1, 2],
+      hasMore: false,
+    });
+  });
+
+  it("TC-ports-storeRepository-41 lists the nearest first", async () => {
+    await add(listedAt(1, 35.5, 139.9));
+    await add(listedAt(2, 35.5, 139.6));
+    await add(listedAt(3, 35.5, 139.7));
+    expect(await listed(Bd, C0, null, 500)).toEqual({
+      stores: [2, 3, 1],
+      hasMore: false,
+    });
+  });
+
+  it("TC-ports-storeRepository-42 orders equal distances by id", async () => {
+    await add(listedAt(2, 35.5, 139.6));
+    await add(listedAt(1, 35.5, 139.6));
+    expect(await listed(Bd, C0, null, 500)).toEqual({
+      stores: [1, 2],
+      hasMore: false,
+    });
+  });
+
+  it("orders equal distances on opposite sides by id", async () => {
+    // 139.3 - 139.5 and 139.7 - 139.5 differ in the last bits of a double.
+    await add(listedAt(2, 35.5, 139.3));
+    await add(listedAt(1, 35.5, 139.7));
+    await add(listedAt(4, 35.5, 139.7));
+    await add(listedAt(3, 35.5, 139.3));
+    expect((await listed(Bd, C0, null, 500)).stores).toEqual([1, 2, 3, 4]);
+  });
+
+  it("TC-ports-storeRepository-43 crosses the 180th meridian", async () => {
+    await add(listedAt(1, 5, 179.5));
+    await add(listedAt(2, 5, -179.8));
+    await add(listedAt(3, 5, 0));
+    expect(
+      await listed(bounds(0, 179, 10, -179), point(5, 179.9), null, 500),
+    ).toEqual({ stores: [2, 1], hasMore: false });
+  });
+
+  it("TC-ports-storeRepository-44 lists nothing where no store is listed", async () => {
+    await add(listedAt(1, 36.5, 139.5));
+    expect(await listed(Bd, C0, null, 500)).toEqual({
+      stores: [],
+      hasMore: false,
+    });
+  });
+
+  it("TC-ports-storeRepository-45 lists a single store", async () => {
+    const A = await add(listedAt(1, 35.5, 139.6));
+    expect(await stores.listListedInBounds(Bd, C0, null, 500)).toEqual({
+      stores: [A],
+      hasMore: false,
+    });
+  });
+
+  it("TC-ports-storeRepository-46 has no more at exactly the limit", async () => {
+    await addAwayFromCenter(500);
+    expect(await listed(Bd, C0, null, 500)).toEqual({
+      stores: Array.from({ length: 500 }, (_, i) => i + 1),
+      hasMore: false,
+    });
+  });
+
+  it("TC-ports-storeRepository-47 leaves out the farthest store over the limit", async () => {
+    await addAwayFromCenter(501);
+    expect(await listed(Bd, C0, null, 500)).toEqual({
+      stores: Array.from({ length: 500 }, (_, i) => i + 1),
+      hasMore: true,
+    });
+  });
+
+  it("TC-ports-storeRepository-90 includes the edges of the bounds", async () => {
+    await add(listedAt(1, 35.0, 139.5));
+    await add(listedAt(2, 35.5, 140.0));
+    const found = await listed(Bd, C0, null, 500);
+    expect([...found.stores].sort()).toEqual([1, 2]);
+    expect(found.hasMore).toBe(false);
+  });
+
+  it("includes the north and west edges of the bounds", async () => {
+    await add(listedAt(1, 36.0, 139.5));
+    await add(listedAt(2, 35.5, 139.0));
+    const found = await listed(Bd, C0, null, 500);
+    expect([...found.stores].sort()).toEqual([1, 2]);
+  });
+
+  it("TC-ports-storeRepository-91 orders by the distance on the sphere", async () => {
+    await add(listedAt(1, 60.6, 10.0));
+    await add(listedAt(2, 60.0, 10.9));
+    expect(
+      await listed(bounds(59, 9, 61, 12), point(60, 10), null, 500),
+    ).toEqual({ stores: [2, 1], hasMore: false });
+  });
+
+  it("TC-ports-storeRepository-92 refuses a limit over 500", async () => {
+    await add(listedAt(1, 35.5, 139.6));
+    await expect(stores.listListedInBounds(Bd, C0, null, 501)).rejects.toThrow(
+      "The limit must be 1 to 500",
+    );
+  });
+
+  it.each([0, -1, 1.5])("refuses a limit of %s", async (limit) => {
+    await expect(
+      stores.listListedInBounds(Bd, C0, null, limit),
+    ).rejects.toThrow("The limit must be 1 to 500");
   });
 
   it("TC-ports-storeRepository-81 rolls a save back", async () => {

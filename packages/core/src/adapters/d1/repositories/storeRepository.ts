@@ -1,6 +1,15 @@
 import type { OwnerIdentity } from "@repo/core/domain/shared/actor";
+import {
+  EARTH_RADIUS_METERS,
+  type GeoBounds,
+  type GeoPoint,
+} from "@repo/core/domain/shared/geo";
 import { StoreId } from "@repo/core/domain/shared/id";
-import type { Store } from "@repo/core/domain/store/entity";
+import {
+  EXPLORABLE_STATUSES,
+  type PublishedStore,
+  type Store,
+} from "@repo/core/domain/store/entity";
 import type {
   SaveStoreError,
   StoreRepository,
@@ -10,16 +19,20 @@ import { err, ok, type Result } from "@repo/core/lib/result";
 import {
   and,
   asc,
+  between,
   eq,
   getTableColumns,
+  gte,
   inArray,
+  lte,
   ne,
   or,
   sql,
 } from "drizzle-orm";
 import { storeLinks, stores } from "../schema";
 import type { Scope } from "../scope";
-import { toStore, toStoreRow } from "./storeRow";
+import { limitWithin } from "./limit";
+import { type StoreRow, toStore, toStoreRow } from "./storeRow";
 import { nextVersion } from "./version";
 
 const linkKeysOf = (store: Store): LinkKey[] =>
@@ -27,6 +40,31 @@ const linkKeysOf = (store: Store): LinkKey[] =>
 
 const ownerOf = (store: Store): OwnerIdentity | null =>
   store.kind === "published" ? (store.ownership?.identity ?? null) : null;
+
+const inBounds = ({ south, west, north, east }: GeoBounds) =>
+  and(
+    between(stores.lat, south, north),
+    west <= east
+      ? between(stores.lng, west, east)
+      : or(gte(stores.lng, west), lte(stores.lng, east)),
+  );
+
+/**
+ * The great-circle distance of `GeoPoint.distance`. It is rounded to a
+ * micrometer, below which only the arithmetic makes equal distances differ.
+ */
+const distanceTo = ({ lat, lng }: GeoPoint) => {
+  const haversine = sql`pow(sin(radians(${stores.lat} - ${lat}) / 2), 2) + cos(radians(${stores.lat})) * cos(radians(${lat})) * pow(sin(radians(${stores.lng} - ${lng}) / 2), 2)`;
+  return sql`round(${2 * EARTH_RADIUS_METERS} * asin(sqrt(min(1, ${haversine}))), 6)`;
+};
+
+function toPublishedStore(row: StoreRow): PublishedStore {
+  const store = toStore(row);
+  if (store.kind !== "published") {
+    throw new Error(`The store ${store.id} is not published`);
+  }
+  return store;
+}
 
 export function createStoreRepository(scope: Scope): StoreRepository {
   // Looks the version up alone, so that it does not matter what else changed.
@@ -97,6 +135,28 @@ export function createStoreRepository(scope: Scope): StoreRepository {
       );
       const store = row ? toStore(row) : null;
       return store?.kind === "merged" ? null : store;
+    },
+
+    listListedInBounds: async (bounds, center, categories, limit) => {
+      const count = limitWithin(limit, 500);
+      const rows = await scope.read((db) =>
+        db
+          .select()
+          .from(stores)
+          .where(
+            and(
+              inArray(stores.status, EXPLORABLE_STATUSES),
+              inBounds(bounds),
+              categories ? inArray(stores.category, categories) : undefined,
+            ),
+          )
+          .orderBy(asc(distanceTo(center)), asc(stores.id))
+          .limit(count + 1),
+      );
+      return {
+        stores: rows.slice(0, count).map(toPublishedStore),
+        hasMore: rows.length > count,
+      };
     },
 
     save: async (store, expectedVersion) => {

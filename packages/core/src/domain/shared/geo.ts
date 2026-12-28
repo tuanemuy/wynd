@@ -22,8 +22,12 @@ export type InvalidGeoPoint = Readonly<{ kind: "InvalidGeoPoint" }>;
 export type InvalidGeoBounds = Readonly<{ kind: "InvalidGeoBounds" }>;
 export type InvalidCircle = Readonly<{ kind: "InvalidCircle" }>;
 
+export const EARTH_RADIUS_METERS = 6_371_008.8;
+
 const MIN_RADIUS_METERS = 100;
 const MAX_RADIUS_METERS = 5000;
+
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 const isLat = (value: number) => value >= -90 && value <= 90;
 const isLng = (value: number) => value >= -180 && value <= 180;
@@ -39,6 +43,18 @@ export const GeoPoint = {
     isLat(lat) && isLng(lng)
       ? ok({ lat, lng } as GeoPoint)
       : err({ kind: "InvalidGeoPoint" }),
+
+  /** The great-circle distance in meters. */
+  distance: (a: GeoPoint, b: GeoPoint): number => {
+    const haversine =
+      Math.sin(radians(b.lat - a.lat) / 2) ** 2 +
+      Math.cos(radians(a.lat)) *
+        Math.cos(radians(b.lat)) *
+        Math.sin(radians(b.lng - a.lng) / 2) ** 2;
+    return (
+      2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(Math.min(1, haversine)))
+    );
+  },
 };
 
 export const GeoBounds = {

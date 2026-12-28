@@ -32,6 +32,11 @@ database_name = "${D1_DATABASE_NAME}"
 database_id = "${D1_DATABASE_ID}"
 migrations_dir = "../../packages/core/src/adapters/d1/migrations"
 
+# The icons and photos of stores, served by the app at `/images/{key}`.
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "${R2_IMAGES_BUCKET_NAME}"
+
 # Must list exactly the crons of `SCHEDULE` in app/worker/cloudflare/handlers.ts.
 [triggers]
 crons = []

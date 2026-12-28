@@ -1,8 +1,9 @@
-import type { D1Database } from "@cloudflare/workers-types";
+import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import {
   createD1Repositories,
   createD1UnitsOfWork,
 } from "@repo/core/adapters/d1/persistence";
+import { createR2ImageStorage } from "@repo/core/adapters/r2/imageStorage";
 import { SystemClock } from "@repo/core/adapters/system/clock";
 import { UuidV7Generator } from "@repo/core/adapters/system/idGenerator";
 import { content } from "@repo/core/config";
@@ -12,6 +13,7 @@ import type { Container } from "./types";
 /** The bindings and `[vars]` of the Worker. */
 export type ServerEnv = Readonly<{
   DB: D1Database;
+  IMAGES: R2Bucket;
   APP_URL: string;
 }>;
 
@@ -21,6 +23,7 @@ export function createContainer(env: ServerEnv): Container {
     clock: SystemClock,
     idGenerator: UuidV7Generator,
     logger: ConsoleLogger,
+    images: createR2ImageStorage(env.IMAGES),
     repositories: createD1Repositories(env.DB),
     unitsOfWork: createD1UnitsOfWork(env.DB),
   };

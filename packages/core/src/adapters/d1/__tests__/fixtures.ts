@@ -10,7 +10,7 @@ import type { Save, Visit } from "@repo/core/domain/bookmark/entity";
 import { Memo, VisitId } from "@repo/core/domain/bookmark/valueObject";
 import type { Report } from "@repo/core/domain/report/entity";
 import type { OwnerIdentity } from "@repo/core/domain/shared/actor";
-import { Circle, GeoPoint } from "@repo/core/domain/shared/geo";
+import { Circle, GeoBounds, GeoPoint } from "@repo/core/domain/shared/geo";
 import {
   ReportId,
   StoreId,
@@ -24,6 +24,7 @@ import type {
   Ownership,
   Publication,
   PublishedStore,
+  Store,
 } from "@repo/core/domain/store/entity";
 import {
   Address,
@@ -121,9 +122,19 @@ export const website = (host: string): StoreLink => ({
 
 export const storeName = (raw: string) => unwrap(StoreName.parse(raw));
 
+export const point = (lat: number, lng: number) =>
+  unwrap(GeoPoint.create({ lat, lng }));
+
+export const bounds = (
+  south: number,
+  west: number,
+  north: number,
+  east: number,
+) => unwrap(GeoBounds.create({ south, west, north, east }));
+
 export const place = (lat = 35.664, lng = 139.699): Place => ({
   address: unwrap(Address.parse("東京都渋谷区1-2-3")),
-  location: unwrap(GeoPoint.create({ lat, lng })),
+  location: point(lat, lng),
 });
 
 const storeBase = (n: number) => ({
@@ -171,6 +182,15 @@ export const draftStore = (
   status,
   ...overrides,
 });
+
+export const CLOSED: Publication = {
+  status: { kind: "closed" },
+  ownership: null,
+};
+export const WITHDRAWN: Publication = {
+  status: { kind: "withdrawn", wasClosed: false },
+  ownership: null,
+};
 
 export const mergedStore = (n: number, into: number): MergedStore => ({
   kind: "merged",
@@ -225,7 +245,7 @@ export const survey = (n: number, overrides: Partial<Survey> = {}): Survey => ({
   id: surveyId(n),
   area: unwrap(
     Circle.create({
-      center: unwrap(GeoPoint.create({ lat: 35.68, lng: 139.76 })),
+      center: point(35.68, 139.76),
       radiusMeters: 1000,
     }),
   ),
@@ -234,6 +254,11 @@ export const survey = (n: number, overrides: Partial<Survey> = {}): Survey => ({
   version: 1,
   ...overrides,
 });
+
+export async function addStore<T extends Store>(store: T): Promise<T> {
+  unwrap(await repositories.stores.save(store, null));
+  return store;
+}
 
 /** Adds the users 1 to 3 and the stores 1 to 3 that saves refer to. */
 export async function seedUsersAndStores(): Promise<void> {

@@ -130,3 +130,22 @@ describe("ids", () => {
     expect(() => id.create("")).toThrow(`${name} must not be empty`);
   });
 });
+
+describe("GeoPoint.distance", () => {
+  const point = (lat: number, lng: number) => {
+    const created = GeoPoint.create({ lat, lng });
+    if (!created.ok) throw new Error("invalid");
+    return created.value;
+  };
+
+  it.each([
+    [point(0, 0), point(0, 0), 0],
+    [point(0, 0), point(1, 0), 111_195],
+    [point(60, 10), point(60, 10.9), 50_037],
+    [point(0, 179.5), point(0, -179.5), 111_195],
+    [point(90, 0), point(-90, 0), 20_015_114],
+  ])("measures along the sphere", (a, b, meters) => {
+    expect(Math.round(GeoPoint.distance(a, b))).toBe(meters);
+    expect(GeoPoint.distance(b, a)).toBe(GeoPoint.distance(a, b));
+  });
+});

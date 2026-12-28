@@ -2,10 +2,11 @@ import type {
   NotFound,
   VersionConflict,
 } from "@repo/core/domain/shared/errors";
+import type { GeoBounds, GeoPoint } from "@repo/core/domain/shared/geo";
 import type { StoreId } from "@repo/core/domain/shared/id";
 import type { Result } from "@repo/core/lib/result";
-import type { LiveStore, Store } from "../entity";
-import type { LinkKey } from "../valueObject";
+import type { LiveStore, PublishedStore, Store } from "../entity";
+import type { Category, LinkKey } from "../valueObject";
 
 export type SaveStoreError =
   | VersionConflict
@@ -19,6 +20,17 @@ export type SaveStoreError =
 export interface StoreRepository {
   findById(id: StoreId): Promise<Store | null>;
   findByLinkKey(key: LinkKey): Promise<LiveStore | null>;
+  /**
+   * The stores of `Store.isExplorable` in the bounds or on their edge, nearest
+   * to `center` first, then by id. `categories` of `null` stands for all of
+   * them. `limit` is 1 to 500.
+   */
+  listListedInBounds(
+    bounds: GeoBounds,
+    center: GeoPoint,
+    categories: readonly Category[] | null,
+    limit: number,
+  ): Promise<Readonly<{ stores: readonly PublishedStore[]; hasMore: boolean }>>;
   /**
    * Adds the store when `expectedVersion` is `null`, and otherwise replaces the
    * stored one if it still has that version. Returns the store as saved, with

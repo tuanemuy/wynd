@@ -23,9 +23,20 @@ const db = new cloudflare.D1Database(
   { protect: true },
 );
 
+const images = new cloudflare.R2Bucket(
+  "images",
+  {
+    accountId,
+    name: `${prefix}-images`,
+  },
+  // The photos exist nowhere else — refuse accidental destroy.
+  { protect: true },
+);
+
 export const zoneId = zone.id;
 export const databaseId = db.id;
 export const databaseName = db.name;
+export const imagesBucketName = images.name;
 export const exportedAppUrl = appUrl;
 export const exportedAppHostname = appHostname;
 export const exportedPrefix = prefix;

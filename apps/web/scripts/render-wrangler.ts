@@ -12,6 +12,7 @@
  *   ${APP_URL}            — public URL of the deployment
  *   ${D1_DATABASE_ID}     — D1 database id
  *   ${D1_DATABASE_NAME}   — D1 database name
+ *   ${R2_IMAGES_BUCKET_NAME} — bucket of the store images
  *   ${RESOURCE_PREFIX}    — worker / resource name prefix (e.g. `…-staging`)
  *
  * Pulumi outputs are read via `pulumi -C <dir> -s <stage> stack output --json`
@@ -63,6 +64,7 @@ const substitutions: Record<string, string | undefined> = {
   APP_URL: outputs.exportedAppUrl,
   D1_DATABASE_ID: outputs.databaseId,
   D1_DATABASE_NAME: outputs.databaseName,
+  R2_IMAGES_BUCKET_NAME: outputs.imagesBucketName,
   RESOURCE_PREFIX: outputs.exportedPrefix,
 };
 

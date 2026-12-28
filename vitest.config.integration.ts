@@ -23,6 +23,7 @@ export default defineConfig({
         compatibilityDate: "2026-05-01",
         compatibilityFlags: ["nodejs_compat"],
         d1Databases: ["DB"],
+        r2Buckets: ["IMAGES"],
         bindings: {
           MIGRATIONS: migrations,
           APP_URL: "http://localhost:3000",
@@ -33,7 +34,7 @@ export default defineConfig({
   test: {
     include: [
       "apps/web/app/worker/cloudflare/**/*.integration.test.ts",
-      "packages/core/src/adapters/d1/**/*.integration.test.ts",
+      "packages/core/src/adapters/**/*.integration.test.ts",
       "packages/core/src/application/**/*.integration.test.ts",
     ],
     exclude: ["**/node_modules/**", "**/dist/**", "**/.direnv/**"],

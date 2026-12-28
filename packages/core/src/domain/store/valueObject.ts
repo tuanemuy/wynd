@@ -1,4 +1,5 @@
 import type { GeoPoint } from "@repo/core/domain/shared/geo";
+import type { StoreId } from "@repo/core/domain/shared/id";
 import type { InvalidOneLineText } from "@repo/core/domain/shared/oneLineText";
 import { OneLineText } from "@repo/core/domain/shared/oneLineText";
 import { err, ok, type Result } from "@repo/core/lib/result";
@@ -112,3 +113,34 @@ export const StoreProfile = {
     );
   },
 };
+
+const startsWith = (bytes: Uint8Array, signature: string, offset = 0) =>
+  [...signature].every(
+    (character, i) => bytes[offset + i] === character.charCodeAt(0),
+  );
+
+/** The formats an image may have. */
+export type ImageFormat = "image/jpeg" | "image/png" | "image/webp";
+
+export const ImageFormat = {
+  /** Goes by the content. `null` means that the format is not accepted. */
+  detect: (bytes: Uint8Array): ImageFormat | null => {
+    if (startsWith(bytes, "\xff\xd8\xff")) return "image/jpeg";
+    if (startsWith(bytes, "\x89PNG\r\n\x1a\n")) return "image/png";
+    if (startsWith(bytes, "RIFF") && startsWith(bytes, "WEBP", 8)) {
+      return "image/webp";
+    }
+    return null;
+  },
+};
+
+/** What the preview image of a store shows. */
+export type PreviewContent = Readonly<{
+  storeId: StoreId;
+  /** Two contents have the same one exactly when they show the same. */
+  revision: string;
+  name: StoreName;
+  category: Category;
+  location: GeoPoint;
+  photoKey: ImageKey | null;
+}>;
