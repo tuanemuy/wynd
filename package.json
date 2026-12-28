@@ -26,6 +26,7 @@
     "test:integration:cf": "vitest run --config vitest.config.integration.ts",
     "test:e2e": "pnpm --filter @repo/web test:e2e",
     "test:mutation": "stryker run",
+    "check:testcases": "node scripts/checkTestcases.ts",
     "db:migrate": "pnpm --filter @repo/web db:migrate",
     "db:migrate:cf": "pnpm --filter @repo/web db:migrate:cf",
     "db:generate": "pnpm --filter @repo/web db:generate",
