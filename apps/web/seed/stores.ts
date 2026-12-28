@@ -1,0 +1,325 @@
+import { GeoPoint } from "@repo/core/domain/shared/geo";
+import { StoreId } from "@repo/core/domain/shared/id";
+import type {
+  Ownership,
+  PublishedStore,
+  Store,
+} from "@repo/core/domain/store/entity";
+import {
+  Address,
+  type Category,
+  type ImageKey,
+  type LinkKey,
+  type Place,
+  type StoreLink,
+  StoreName,
+  StoreProfile,
+} from "@repo/core/domain/store/valueObject";
+import type { Result } from "@repo/core/lib/result";
+
+// Every store here is made up.
+
+const CREATED_AT = new Date("2026-01-01T00:00:00.000Z");
+const METERS_PER_DEGREE = 111_195;
+
+function unwrap<T>(result: Result<T, unknown>): NonNullable<T> {
+  if (!result.ok || result.value === null || result.value === undefined) {
+    throw new Error(`Invalid seed value: ${JSON.stringify(result)}`);
+  }
+  return result.value;
+}
+
+type Center = Readonly<{ lat: number; lng: number }>;
+
+/** Stores of every kind, around this point. */
+export const TOWN: Center = { lat: 35.0089, lng: 135.7663 };
+/** The same stores as the first of `TOWN`, without photos. */
+export const TOWN_WITHOUT_PHOTOS: Center = { lat: 34.7024, lng: 135.4959 };
+/** More stores than the nearby screen shows. */
+export const CROWDED_TOWN: Center = { lat: 35.6595, lng: 139.7005 };
+
+const placeNear = (
+  { lat, lng }: Center,
+  meters: number,
+  bearing: number,
+  address: string,
+): Place => {
+  const radians = (bearing * Math.PI) / 180;
+  const degrees = meters / METERS_PER_DEGREE;
+  return {
+    address: unwrap(Address.parse(address)),
+    location: unwrap(
+      GeoPoint.create({
+        lat: lat + degrees * Math.cos(radians),
+        lng:
+          lng + (degrees * Math.sin(radians)) / Math.cos((lat * Math.PI) / 180),
+      }),
+    ),
+  };
+};
+
+const social = (
+  kind: Exclude<StoreLink["kind"], "website">,
+  url: string,
+  handle: string,
+): StoreLink => ({
+  kind,
+  url,
+  handle,
+  key: `${kind}:${handle}` as LinkKey,
+});
+const instagram = (handle: string) =>
+  social("instagram", `https://www.instagram.com/${handle}/`, handle);
+const website = (host: string): StoreLink => ({
+  kind: "website",
+  url: `https://${host}`,
+  handle: null,
+  key: `website:${host}` as LinkKey,
+});
+
+/** The images that `index.mjs` stores. */
+type SeedImage =
+  | "seed-mizune"
+  | "seed-letters"
+  | "seed-records"
+  | "seed-closed"
+  | "seed-icon";
+const imageKey = (key: SeedImage) => key as ImageKey;
+
+const ownedBy = (id: string, link: StoreLink, photo: SeedImage | null) =>
+  ({
+    identity: { provider: "instagram", accountId: `seed-${id}` },
+    linkKey: link.key,
+    photoKey: photo && imageKey(photo),
+  }) as Ownership;
+
+type Details = Readonly<{
+  id: string;
+  name: string;
+  category: Category;
+  place: Place;
+  links?: readonly StoreLink[];
+  icon?: SeedImage;
+  bio?: string;
+  /** Verifies the store as well. */
+  photo?: SeedImage;
+  status?: "closed" | "withdrawn";
+}>;
+
+function published({
+  id,
+  name,
+  category,
+  place,
+  links = [],
+  icon,
+  bio,
+  photo,
+  status,
+}: Details): PublishedStore {
+  const first = instagram(`${id}.example`);
+  const profile = StoreProfile.create({
+    iconKey: icon ? imageKey(icon) : null,
+    bio: bio ?? null,
+  });
+  if (!profile.ok) throw new Error(`Invalid bio of the seed store ${id}`);
+  return {
+    kind: "published",
+    id: StoreId.create(`seed-${id}`),
+    name: unwrap(StoreName.parse(name)),
+    category,
+    place,
+    placeRef: null,
+    links: [first, ...links],
+    profile: profile.value,
+    favored: false,
+    createdAt: CREATED_AT,
+    version: 0,
+    status:
+      status === "closed"
+        ? { kind: "closed" }
+        : status === "withdrawn"
+          ? { kind: "withdrawn", wasClosed: false }
+          : { kind: "listed", review: "settled" },
+    ownership: photo ? ownedBy(id, first, photo) : null,
+  };
+}
+
+const MIZUNE_BIO =
+  "高瀬川沿いの小さな喫茶店です。\nネルドリップの珈琲と季節のケーキをどうぞ。";
+
+const town: readonly Store[] = [
+  published({
+    id: "mizune",
+    name: "喫茶 水音",
+    category: "cafe",
+    place: placeNear(TOWN, 280, 80, "京都府京都市中京区木屋町通三条下る"),
+    links: [website("mizune.example")],
+    bio: MIZUNE_BIO,
+    photo: "seed-mizune",
+  }),
+  published({
+    id: "letters",
+    name: "紙と活字",
+    category: "shopping",
+    place: placeNear(TOWN, 350, 250, "京都府京都市中京区寺町通二条上る12"),
+    photo: "seed-letters",
+  }),
+  published({
+    id: "records",
+    name: "六角レコード",
+    category: "shopping",
+    place: placeNear(TOWN, 380, 170, "京都府京都市中京区六角通3-4"),
+    links: [
+      social(
+        "threads",
+        "https://www.threads.com/@records.example",
+        "records.example",
+      ),
+      social(
+        "facebook",
+        "https://www.facebook.com/records.example",
+        "records.example",
+      ),
+      social("x", "https://x.com/records_example", "records_example"),
+      social(
+        "tiktok",
+        "https://www.tiktok.com/@records.example",
+        "records.example",
+      ),
+      social(
+        "youtube",
+        "https://www.youtube.com/@records.example",
+        "@records.example",
+      ),
+      website("records.example"),
+    ],
+    icon: "seed-icon",
+    photo: "seed-records",
+  }),
+  published({
+    id: "takase",
+    name: "立ち飲み たかせ",
+    category: "bar",
+    place: placeNear(TOWN, 520, 130, "京都府京都市中京区木屋町通四条上る5"),
+    icon: "seed-icon",
+    bio: "夕方から開けています。",
+  }),
+  published({
+    id: "long-name",
+    name: "鴨川のほとりで季節の野菜と発酵のごはんをゆっくり食べられる小さな食堂 みなも",
+    category: "food",
+    place: placeNear(
+      TOWN,
+      990,
+      0,
+      "京都府京都市上京区河原町通丸太町上る出水町1-2-3 みなもビル1階",
+    ),
+  }),
+  published({
+    id: "closed",
+    name: "洋菓子 こだま",
+    category: "cafe",
+    place: placeNear(TOWN, 200, 300, "京都府京都市中京区御幸町通三条上る8"),
+    links: [website("kodama.example")],
+    photo: "seed-closed",
+    status: "closed",
+  }),
+  published({
+    id: "withdrawn",
+    name: "掲載をやめた店",
+    category: "other",
+    place: placeNear(TOWN, 100, 10, "京都府京都市中京区1-1"),
+    status: "withdrawn",
+  }),
+  {
+    kind: "draft",
+    id: StoreId.create("seed-draft"),
+    name: unwrap(StoreName.parse("確認待ちの店")),
+    category: "food",
+    placeRef: null,
+    links: [instagram("draft.example")],
+    profile: null,
+    favored: false,
+    createdAt: CREATED_AT,
+    version: 0,
+    status: {
+      kind: "awaitingConfirmation",
+      place: placeNear(TOWN, 120, 200, "京都府京都市中京区2-2"),
+    },
+  },
+  {
+    kind: "merged",
+    id: StoreId.create("seed-merged"),
+    mergedInto: StoreId.create("seed-mizune"),
+    version: 0,
+  },
+];
+
+const townWithoutPhotos: readonly Store[] = [
+  published({
+    id: "plain-mizune",
+    name: "喫茶 水音",
+    category: "cafe",
+    place: placeNear(
+      TOWN_WITHOUT_PHOTOS,
+      280,
+      80,
+      "大阪府大阪市北区木屋町三条",
+    ),
+    links: [website("plain-mizune.example")],
+    bio: MIZUNE_BIO,
+  }),
+  published({
+    id: "plain-letters",
+    name: "紙と活字",
+    category: "shopping",
+    place: placeNear(TOWN_WITHOUT_PHOTOS, 350, 250, "大阪府大阪市北区寺町通"),
+  }),
+  published({
+    id: "plain-records",
+    name: "六角レコード",
+    category: "shopping",
+    place: placeNear(TOWN_WITHOUT_PHOTOS, 380, 170, "大阪府大阪市北区六角通"),
+  }),
+];
+
+const CATEGORY_CYCLE: readonly Category[] = [
+  "food",
+  "cafe",
+  "bar",
+  "shopping",
+  "beauty",
+  "experience",
+  "stay",
+  "other",
+];
+
+const crowdedTown = Array.from({ length: 310 }, (_, i) => {
+  const number = i + 1;
+  const category = CATEGORY_CYCLE[i % CATEGORY_CYCLE.length] ?? "other";
+  return published({
+    id: `crowded-${number}`,
+    name: `見本の店 ${number}`,
+    category,
+    place: placeNear(
+      CROWDED_TOWN,
+      40 + number * 3,
+      number * 137.5,
+      `東京都渋谷区見本町${number}-1`,
+    ),
+  });
+});
+
+/** A merged store comes after the one it points to. */
+export const STORES: readonly Store[] = [
+  ...town,
+  ...townWithoutPhotos,
+  ...crowdedTown,
+];
+
+/** How many people saved a store, and how many of them were there. */
+export const COUNTS = [
+  { storeId: StoreId.create("seed-mizune"), saved: 128, visited: 46 },
+  { storeId: StoreId.create("seed-takase"), saved: 1, visited: 0 },
+] as const;

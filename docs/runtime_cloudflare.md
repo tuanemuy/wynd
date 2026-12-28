@@ -1,6 +1,6 @@
-# Runtime: Cloudflare Workers (D1)
+# Runtime: Cloudflare Workers (D1, R2)
 
-`pnpm dev` / `pnpm build` / `pnpm start` alias to the `:cf` variants. One Worker serves HTTP and runs the crons, over one D1 database. See [`storage_design.md`](./storage_design.md) for D1's limits and the unit of work.
+`pnpm dev` / `pnpm build` / `pnpm start` alias to the `:cf` variants. One Worker serves HTTP and runs the crons, over one D1 database and one R2 bucket. See [`storage_design.md`](./storage_design.md) for D1's limits and the unit of work.
 
 ## Table of contents
 
@@ -19,6 +19,7 @@
 ```bash
 pnpm install
 pnpm db:migrate                        # apply the migrations to the local D1
+pnpm db:seed                           # optional: made-up stores, see below
 pnpm dev                               # vite dev backed by workerd, http://localhost:3000
 ```
 
@@ -29,7 +30,9 @@ pnpm build
 pnpm start                             # wrangler dev over the build output
 ```
 
-`dev` and `start` share the local D1 state under `apps/web/.wrangler/`.
+`dev` and `start` share the local D1 and R2 state under `apps/web/.wrangler/`.
+
+`pnpm db:seed` fills that state with the stores of `apps/web/seed/stores.ts`: listed ones, a closed, a withdrawn, a draft and a merged one around (35.0089, 135.7663), and more than the nearby screen shows around (35.6595, 139.7005). It works on local files only, and can be run again. Set the location of the browser there to see them.
 
 Secrets for local dev go in `apps/web/.dev.vars` (copy `apps/web/.dev.vars.example`), mirroring `wrangler secret put` in production. Without that file, wrangler reads `apps/web/.env` instead, and its values override `[vars]` such as `APP_URL`. Non-secret config belongs in the matching `apps/web/wrangler*.toml` `[vars]`.
 
@@ -50,13 +53,13 @@ Secrets for local dev go in `apps/web/.dev.vars` (copy `apps/web/.dev.vars.examp
 | `apps/web/wrangler.staging.toml`    | Generated staging config (`pnpm cf:render:staging`).                                                           |
 | `apps/web/wrangler.production.toml` | Generated production config (`pnpm cf:render:production`).                                                     |
 
-Each stage file is rendered from its `.tpl` and suffixes every Cloudflare resource name (Worker, D1 database) so the stages never collide inside one account. `[triggers] crons` of each config lists exactly the crons of `SCHEDULE`; `wranglerConfig.test.ts` checks it.
+Each stage file is rendered from its `.tpl` and suffixes every Cloudflare resource name (Worker, D1 database, R2 bucket) so the stages never collide inside one account. `[triggers] crons` of each config lists exactly the crons of `SCHEDULE`; `wranglerConfig.test.ts` checks it.
 
 `pnpm cf:types` (re)generates `worker-configuration.d.ts` from `wrangler.toml`; it also runs on `postinstall` and before `pnpm dev`.
 
 ## One-time Cloudflare resource creation
 
-The D1 databases are provisioned by the `@repo/infra-cloudflare` Pulumi package. Update the matching `infra/cloudflare/pulumi/resources/Pulumi.<stage>.yaml`, authenticate the Pulumi and Cloudflare CLIs, then create the persistent resources:
+The D1 databases and the R2 buckets are provisioned by the `@repo/infra-cloudflare` Pulumi package. Update the matching `infra/cloudflare/pulumi/resources/Pulumi.<stage>.yaml`, authenticate the Pulumi and Cloudflare CLIs, then create the persistent resources:
 
 ```bash
 pnpm --filter @repo/infra-cloudflare exec pulumi -C resources -s staging up

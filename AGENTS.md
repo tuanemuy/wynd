@@ -32,7 +32,7 @@ Run from the repo root — root scripts delegate to `@repo/web` where relevant:
 - `pnpm test` / `pnpm test:unit` / `pnpm test:integration` (vitest runs at the root, spanning `apps/web` and `packages/core`)
 - `pnpm test:e2e` (Playwright over the Cloudflare D1 build; not part of `pnpm test`)
 - `pnpm check:testcases [ID prefix…]` (matches the IDs in `spec/testcases/` with the names of the tests)
-- `pnpm db:generate --name=<what_changes>` (writes a migration from `schema.ts`; commit it) / `pnpm db:migrate` (applies the migrations to the local D1)
+- `pnpm db:generate --name=<what_changes>` (writes a migration from `schema.ts`; commit it) / `pnpm db:migrate` (applies the migrations to the local D1) / `pnpm db:seed` (fills it with made-up stores; E2E uses the same)
 - Read `docs/test.md` before writing or changing a test
 - Web-only scripts not delegated at the root: `pnpm --filter @repo/web <script>` (or run inside `apps/web`)
 

@@ -53,4 +53,16 @@
   --shadow-raised: 0 4px 12px rgb(10 9 9 / 0.1);
 
   --border-width-field: 1.5px;
+
+  /* Sizes that several components share. */
+  --spacing-button: 52.736px;
+  --spacing-nav-height: 58.868px;
+  --spacing-nav-bottom: calc(env(safe-area-inset-bottom) + 20px);
+  --spacing-above-nav: calc(
+    var(--spacing-nav-bottom) +
+    var(--spacing-nav-height) +
+    16px
+  );
+  --spacing-nav-clearance: calc(var(--spacing-above-nav) + 16px);
+  --spacing-sheet-bottom: calc(env(safe-area-inset-bottom) + 24px);
 }

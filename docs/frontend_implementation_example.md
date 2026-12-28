@@ -1,6 +1,6 @@
 # Frontend Implementation Guide
 
-How to write the code in `apps/web/app` with TanStack Start (React Server Components enabled) and React 19.3. For the principles, see `AGENTS.md`. The app has only its frame yet, so the examples that name a usecase or a component (`setMemo`, `StoreDetail`, …) are sketches in the shape to follow.
+How to write the code in `apps/web/app` with TanStack Start (React Server Components enabled) and React 19.3. For the principles, see `AGENTS.md`. The examples are sketches in the shape to follow; `routes/index.tsx` (streamed data) and `routes/stores/$storeId.tsx` (an awaited server component) are real ones.
 
 - **Server components fetch and call usecases.** A loader is a thin proxy that pulls a server component in as an RSC payload.
 - **Expected failures are data, defects are exceptions.** A usecase returns a union on `kind`, and the component decides what to show for each. An exception ends in the route's `errorComponent`.
@@ -29,7 +29,11 @@ export const Route = createFileRoute("/stores/$storeId")({
 
 function StorePage() {
   const { StoreDetail } = Route.useLoaderData();
-  return <Deferred promise={StoreDetail} fallback={<StoreDetailSkeleton />} />;
+  return (
+    <Deferred promise={StoreDetail} fallback={<StoreDetailSkeleton />}>
+      {(content) => content}
+    </Deferred>
+  );
 }
 ```
 
@@ -71,7 +75,7 @@ A schema that a client component or a validator imports must not pull in `@repo/
 
 ### Loading
 
-- **`Deferred`** (`components/ui/Deferred`) is for a fragment that belongs to the URL. Don't replace it with a bare `<Suspense>` + `use()`: it adopts a new promise inside a transition, so that reconciling a mutation doesn't flash the skeleton and remount the islands inside. The reasons are in its JSDoc.
+- **`Deferred`** (`components/ui/Deferred`) is for a fragment that belongs to the URL. Don't replace it with a bare `<Suspense>` + `use()`: it adopts a new promise inside a transition, so that reconciling a mutation doesn't flash the skeleton and remount the islands inside. The reasons are in its JSDoc. It also takes a promise of plain data, for content that only the client can lay out, such as a list that turns into a map.
 - **A skeleton** has the layout of the content it stands for, so that nothing moves when the content arrives. Its container has one `role="status"`; the bars (`components/ui/Skeleton`) are `aria-hidden`.
 - **`defaultPendingComponent`** (`router.tsx`) is for a route whose loader blocks.
 
@@ -159,12 +163,13 @@ export function MemoField({ storeId, memo }: Props) {
 
 ## Head
 
-Each page builds its `head` with `buildHead(config, { title, description, path, ogImage })` (`presentation/head.ts`), with `config` from the context of the root route. `path` also makes the canonical link. The root route sets only the defaults.
+Each page builds its `head` with `buildHead(config, { title, description, path, ogImage })` (`presentation/head.ts`), with `config` from the context of the root route. The browser makes that context by itself (`routes/__root.tsx`), so a navigation needs no request for it. `path` also makes the canonical link. The root route sets only the defaults.
 
 ## Styles
 
 - `styles/theme.css` holds the tokens of `spec/design/tokens.md` as Tailwind theme values. Use them (`bg-canvas`, `text-section`), not literal values. Add a missing one there.
 - The fonts are served by the app, from `@fontsource-variable/*`: Noto Sans JP by default, and `font-latin` (Manrope) with `tracking-headline` or `tracking-latin` for text without Japanese. Weights are 400 and 500 in Japanese, 500 and 600 in Latin.
+- Build a screen from `components/ui`: `Screen` (the column and the navigation), `ResultCard` (empty, failed), `LoadingCards`, `Sheet`, `Toast`, `buttonClass`. Every icon is in `components/ui/icons`.
 - Text, lists and sheets go in a column of at most 480px in the center (`components/ui/Page`). The structure doesn't change with the width.
 - A control is at least 44px high and wide.
 

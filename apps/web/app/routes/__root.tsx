@@ -1,3 +1,5 @@
+import { getContainer } from "@repo/core/application/di/containerStore";
+import { content } from "@repo/core/config";
 import {
   createRootRoute,
   HeadContent,
@@ -6,23 +8,25 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
-import { createServerFn } from "@tanstack/react-start";
+import { createIsomorphicFn } from "@tanstack/react-start";
 import type { ReactNode } from "react";
 import { Page } from "@/components/ui/Page";
 import { sanitizeRouteError } from "@/presentation/errorDisplay";
-import { errorResponseMiddleware } from "@/presentation/errorResponseMiddleware";
 import { buildHead } from "@/presentation/head";
 import appCss from "../styles/index.css?url";
 
-export const loadAppContext = createServerFn({ method: "GET" })
-  .middleware([errorResponseMiddleware])
-  .handler(async () => {
-    const { getContainer } = await import(
-      "@repo/core/application/di/containerStore"
-    );
-    const container = await getContainer();
-    return { config: container.config };
-  });
+/**
+ * The browser makes the context by itself, so that a navigation without a
+ * connection fails where the page loads its content, not here.
+ */
+const loadAppContext = createIsomorphicFn()
+  .server(async () => {
+    const { config } = await getContainer();
+    return { config };
+  })
+  .client(async () => ({
+    config: { ...content, appUrl: window.location.origin },
+  }));
 
 export const Route = createRootRoute({
   staleTime: import.meta.env.DEV ? 0 : Number.POSITIVE_INFINITY,

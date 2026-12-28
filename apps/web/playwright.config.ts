@@ -22,7 +22,7 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `wrangler dev --port ${PORT} --persist-to .wrangler/e2e`,
+    command: `wrangler dev --port ${PORT} --persist-to .wrangler/e2e --var APP_URL:http://localhost:${PORT}`,
     url: `http://localhost:${PORT}`,
   },
 });

@@ -359,12 +359,11 @@ describe("StoreRepository", () => {
   });
 
   it("orders equal distances on opposite sides by id", async () => {
-    // 139.3 - 139.5 and 139.7 - 139.5 differ in the last bits of a double.
-    await add(listedAt(2, 35.5, 139.3));
-    await add(listedAt(1, 35.5, 139.7));
-    await add(listedAt(4, 35.5, 139.7));
-    await add(listedAt(3, 35.5, 139.3));
-    expect((await listed(Bd, C0, null, 500)).stores).toEqual([1, 2, 3, 4]);
+    // The computed distances differ by a few nanometers.
+    const center = point(35.5, 139.7);
+    await add(listedAt(2, 35.5, 139.699));
+    await add(listedAt(1, 35.5, 139.701));
+    expect((await listed(Bd, center, null, 500)).stores).toEqual([1, 2]);
   });
 
   it("TC-ports-storeRepository-43 crosses the 180th meridian", async () => {

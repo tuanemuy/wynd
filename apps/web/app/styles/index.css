@@ -5,7 +5,11 @@
 
 @layer base {
   body {
-    @apply bg-surface font-ja text-body font-medium text-ink;
+    @apply bg-canvas font-ja text-body font-medium text-ink;
+  }
+
+  button {
+    @apply cursor-pointer;
   }
 
   :focus-visible {

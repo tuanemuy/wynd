@@ -11,13 +11,23 @@ import {
   ViewTransition,
 } from "react";
 
-function Resolved<T extends ReactNode>({ promise }: { promise: Usable<T> }) {
-  return use(promise);
+function Resolved<T>({
+  promise,
+  children,
+}: {
+  promise: Usable<T>;
+  children: (value: T) => ReactNode;
+}) {
+  return children(use(promise));
 }
 
 /**
  * Streams a deferred RSC payload (or any promise) in under a fallback, and
- * keeps it on screen while mutations reconcile it.
+ * keeps it on screen while mutations reconcile it. `children` renders what the
+ * promise resolves to, for a promise of data.
+ *
+ * Give it a `key` of what the promise was asked for, where a change of that has
+ * to show the fallback again.
  *
  * The route loader forwards the `renderServerComponent(...)` promise WITHOUT
  * awaiting it, so navigation settles immediately and the fragment streams in
@@ -44,12 +54,14 @@ function Resolved<T extends ReactNode>({ promise }: { promise: Usable<T> }) {
  * This is the per-fragment streaming mechanism. For whole-route navigation
  * pending UI, use the router's `defaultPendingComponent` instead.
  */
-export function Deferred<T extends ReactNode>({
+export function Deferred<T>({
   promise,
   fallback,
+  children,
 }: {
   promise: Usable<T>;
   fallback: ReactNode;
+  children: (value: T) => ReactNode;
 }): ReactNode {
   // Lazy initializer / updater forms: `Usable` admits `Context`, which is
   // callable, so a bare value would be read as an initializer or updater.
@@ -65,7 +77,7 @@ export function Deferred<T extends ReactNode>({
   return (
     <Suspense fallback={<ViewTransition>{fallback}</ViewTransition>}>
       <ViewTransition update="none">
-        <Resolved promise={shown} />
+        <Resolved promise={shown}>{children}</Resolved>
       </ViewTransition>
     </Suspense>
   );

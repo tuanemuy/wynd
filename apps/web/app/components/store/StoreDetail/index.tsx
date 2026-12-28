@@ -1,0 +1,123 @@
+import type { PublicStoreView } from "@repo/core/application/store/getPublicStore";
+import type { SaveCounts } from "@repo/core/domain/bookmark/valueObject";
+import { areaOf } from "@/components/store/area";
+import { CATEGORY_DISPLAY } from "@/components/store/category";
+import { StoreIcon } from "@/components/store/StoreIcon";
+import {
+  BookmarkIcon,
+  CheckCircleIcon,
+  VerifiedIcon,
+} from "@/components/ui/icons";
+import { StoreLinks } from "./StoreLinks";
+
+/** The page of a store that is listed or closed. */
+export function StoreDetail({
+  store,
+  counts,
+}: {
+  store: PublicStoreView;
+  counts: SaveCounts;
+}) {
+  return (
+    <div className="space-y-3">
+      <article className="overflow-hidden rounded-20 bg-surface shadow-raised">
+        {store.photoUrl === null ? null : (
+          <Photo store={store} photoUrl={store.photoUrl} />
+        )}
+        <div className="px-[19px] pt-4 pb-3.5">
+          {store.photoUrl === null &&
+          (store.iconUrl !== null || store.closed) ? (
+            <div className="mb-3 flex items-center justify-between">
+              <StoreIcon category={store.category} iconUrl={store.iconUrl} />
+              {store.closed ? <ClosedLabel /> : null}
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center justify-between gap-x-4">
+            <h1 className="min-w-0 text-headline [overflow-wrap:anywhere]">
+              {store.name}
+            </h1>
+            {store.verified ? (
+              <p className="flex shrink-0 items-center gap-1 text-caption">
+                <VerifiedIcon />
+                公式確認済み
+              </p>
+            ) : null}
+          </div>
+          <p className="mt-1.5 text-meta font-normal text-muted [word-spacing:2.5px]">
+            {CATEGORY_DISPLAY[store.category].label} · {areaOf(store.address)}
+          </p>
+          {store.closed ? (
+            <p className="mt-2.5 text-body">
+              このお店は閉店しました。保存した記録は引き続き確認できます。
+            </p>
+          ) : null}
+          {store.bio === null ? null : (
+            <p className="mt-2.5 text-body whitespace-pre-line [overflow-wrap:anywhere]">
+              {store.bio}
+            </p>
+          )}
+          <Counts {...counts} />
+        </div>
+      </article>
+      <StoreLinks store={store} />
+    </div>
+  );
+}
+
+function Photo({
+  store,
+  photoUrl,
+}: {
+  store: PublicStoreView;
+  photoUrl: string;
+}) {
+  return (
+    <div className="relative">
+      <img
+        src={photoUrl}
+        alt=""
+        className="h-[170px] w-full rounded-20 bg-pale object-cover"
+      />
+      <StoreIcon
+        category={store.category}
+        iconUrl={store.iconUrl}
+        size="small"
+        className="absolute bottom-3.5 left-4"
+      />
+      {store.closed ? <ClosedLabel className="absolute top-4 right-4" /> : null}
+    </div>
+  );
+}
+
+function ClosedLabel({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`flex h-[37px] items-center rounded-12 bg-dock px-[18px] text-body text-surface ${className}`}
+    >
+      閉店
+    </span>
+  );
+}
+
+/** A number is there from the first person on. */
+function Counts({ saved, visited }: SaveCounts) {
+  if (saved === 0 && visited === 0) return null;
+  return (
+    <ul className="mt-2.5 flex gap-4 text-meta font-normal text-muted">
+      {saved > 0 ? (
+        <li className="flex items-center gap-1">
+          <BookmarkIcon />
+          <span className="sr-only">保存した人</span>
+          {saved}人
+        </li>
+      ) : null}
+      {visited > 0 ? (
+        <li className="flex items-center gap-1">
+          <CheckCircleIcon />
+          <span className="sr-only">行った人</span>
+          {visited}人
+        </li>
+      ) : null}
+    </ul>
+  );
+}

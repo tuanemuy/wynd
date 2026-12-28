@@ -29,6 +29,7 @@
     "check:testcases": "node scripts/checkTestcases.ts",
     "db:migrate": "pnpm --filter @repo/web db:migrate",
     "db:migrate:cf": "pnpm --filter @repo/web db:migrate:cf",
+    "db:seed": "pnpm --filter @repo/web db:seed",
     "db:generate": "pnpm --filter @repo/web db:generate",
     "db:generate:cf": "pnpm --filter @repo/web db:generate:cf",
     "db:apply:local": "pnpm --filter @repo/web db:apply:local",

@@ -1,6 +1,6 @@
 # Backend Implementation Guide
 
-How to write the code in `packages/core`. For the principles, see `AGENTS.md`; for the tables and the unit of work on D1, [`storage_design.md`](./storage_design.md). The code of the Bookmark domain and its repository is the reference for the patterns below. No usecase exists yet, so the usecase here is a sketch in the shape to follow.
+How to write the code in `packages/core`. For the principles, see `AGENTS.md`; for the tables and the unit of work on D1, [`storage_design.md`](./storage_design.md). The code of the Bookmark domain and its repository is the reference for the patterns below. The usecase that writes is a sketch in the shape to follow; the ones that read (`application/store/getPublicStore.ts`) are real.
 
 ## File layout
 

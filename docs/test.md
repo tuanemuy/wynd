@@ -43,7 +43,7 @@ it("TC-ports-saveRepository-05 refuses a second save of the same pair", async ()
 ### E2E (`pnpm test:e2e`)
 
 - **Targets**: one happy path per scenario, and the promises of the frontend patterns (`docs/frontend_implementation_example.md`), checked in Chromium against the Cloudflare D1 build.
-- **Dependencies**: Playwright Test. The script builds the app, migrates a fresh local D1 under `apps/web/.wrangler/e2e`, and serves the build output with `wrangler dev`. Install the browser once with `pnpm --filter @repo/web exec playwright install chromium`, or name an installed one with `PLAYWRIGHT_CHROMIUM_PATH`.
+- **Dependencies**: Playwright Test. The script builds the app, migrates a fresh local D1 under `apps/web/.wrangler/e2e`, fills it with `pnpm db:seed`, and serves the build output with `wrangler dev`. Install the browser once with `pnpm --filter @repo/web exec playwright install chromium`, or name an installed one with `PLAYWRIGHT_CHROMIUM_PATH`.
 - **Naming**: `apps/web/e2e/<feature>/<target>.spec.ts`. See the "E2E policy" section for what belongs here.
 
 ## Integration policy

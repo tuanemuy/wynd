@@ -60,6 +60,7 @@ The default scripts target Cloudflare Workers + D1, run locally — no Cloudflar
 ```bash
 pnpm install
 pnpm db:migrate            # apply the migrations to the local D1
+pnpm db:seed               # optional: made-up stores
 pnpm dev                   # vite dev (workerd) on http://localhost:3000
 ```
 

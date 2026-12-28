@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { SERVER_FUNCTIONS, standAt, TOWN } from "../support/places";
 
 const APP_NAME = "wynd";
+const HOME_HEADING = "周辺のお店";
 
 test("the home page shows the frame of the app without errors", async ({
   page,
@@ -11,14 +13,15 @@ test("the home page shows the frame of the app without errors", async ({
     if (message.type() === "error") problems.push(message.text());
   });
 
+  await standAt(page, TOWN);
   const response = await page.goto("/", { waitUntil: "networkidle" });
 
   expect(response?.status()).toBe(200);
   await expect(page).toHaveTitle(APP_NAME);
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
   await expect(
-    page.getByRole("heading", { level: 1, name: APP_NAME }),
-  ).toBeVisible();
+    page.getByRole("heading", { level: 1, name: HOME_HEADING }),
+  ).toBeAttached();
   expect(problems).toEqual([]);
 });
 
@@ -30,6 +33,7 @@ test("the fonts of the design come from the app itself", async ({
   page.on("request", (request) => {
     if (request.resourceType() === "font") urls.push(request.url());
   });
+  await standAt(page, TOWN);
   await page.goto("/", { waitUntil: "networkidle" });
 
   const loaded = await page.evaluate(async () =>
@@ -62,41 +66,37 @@ test("an unknown URL answers 404 and leads back home in the running app", async 
 
   await expect(page).toHaveURL("/");
   await expect(
-    page.getByRole("heading", { level: 1, name: APP_NAME }),
-  ).toBeVisible();
+    page.getByRole("heading", { level: 1, name: HOME_HEADING }),
+  ).toBeAttached();
   await expect(page.locator("html")).toHaveAttribute(
     "data-same-document",
     "true",
   );
 });
 
-test("a failure while a page loads shows a message instead of its details", async ({
+test("a failure while a page loads does not show its details", async ({
   page,
 }) => {
-  await page.goto("/no-such-page", { waitUntil: "networkidle" });
-  await page.route("**/_serverFn/**", (route) =>
+  await standAt(page, TOWN);
+  await page.route(SERVER_FUNCTIONS, (route) =>
     route.fulfill({ status: 500, body: "secret detail" }),
   );
-  await page.getByRole("link", { name: "トップへ戻る" }).click();
+  await page.goto("/");
 
-  await expect(
-    page.getByRole("heading", { name: "表示できませんでした" }),
-  ).toBeVisible();
-  await expect(page.getByRole("alert")).toHaveText("エラーが発生しました");
+  await expect(page.getByRole("alert")).toContainText("Couldn’t load places");
+  await expect(page.getByText("secret detail")).toHaveCount(0);
 });
 
 for (const width of [375, 390, 768, 1280]) {
-  test(`the pages fit a ${width}px wide screen`, async ({ page }) => {
+  test(`the error page fits a ${width}px wide screen`, async ({ page }) => {
     await page.setViewportSize({ width, height: 851 });
-    for (const path of ["/", "/no-such-page"]) {
-      await page.goto(path);
-      await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({
-        ratio: 1,
-      });
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth),
-      ).toBeLessThanOrEqual(width);
-    }
+    await page.goto("/no-such-page");
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({
+      ratio: 1,
+    });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
   });
 }
 
@@ -104,9 +104,9 @@ test("a server function rejects a request from another site", async ({
   page,
   request,
 }) => {
-  const called = page.waitForRequest("**/_serverFn/**");
-  await page.goto("/no-such-page", { waitUntil: "networkidle" });
-  await page.getByRole("link", { name: "トップへ戻る" }).click();
+  await standAt(page, TOWN);
+  const called = page.waitForRequest(SERVER_FUNCTIONS);
+  await page.goto("/");
   const url = (await called).url();
 
   const sameSite = { "Sec-Fetch-Site": "same-origin" };

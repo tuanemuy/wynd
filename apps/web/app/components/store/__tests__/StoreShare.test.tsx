@@ -1,0 +1,95 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { type SharedStore, StoreShare } from "../StoreShare";
+
+const URL_TO_SEND = "https://wynd.example/stores/1";
+const store: SharedStore = {
+  name: "喫茶 水音",
+  category: "cafe",
+  area: "木屋町三条",
+  iconUrl: null,
+  photoUrl: null,
+  closed: false,
+};
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function open(navigator: object) {
+  vi.stubGlobal("navigator", navigator);
+  render(<StoreShare store={store} url={URL_TO_SEND} />);
+  fireEvent.click(screen.getByRole("button", { name: "お店を共有" }));
+}
+const button = (name: string) => screen.getByRole("button", { name });
+const isOpen = () => screen.queryByText("リンクをコピー") !== null;
+
+it("opens the share menu of the device with the link", async () => {
+  const share = vi.fn(async () => {});
+  open({ share });
+  fireEvent.click(button("共有メニューを開く"));
+  await waitFor(() => expect(isOpen()).toBe(false));
+  expect(share.mock.calls).toEqual([[{ title: store.name, url: URL_TO_SEND }]]);
+});
+
+it("goes back to the page when the user leaves the share menu", async () => {
+  open({
+    share: async () => {
+      throw new DOMException("left", "AbortError");
+    },
+  });
+  fireEvent.click(button("共有メニューを開く"));
+  await waitFor(() => expect(isOpen()).toBe(false));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("says so when the share menu does not open", async () => {
+  open({
+    share: async () => {
+      throw new DOMException("no", "NotAllowedError");
+    },
+  });
+  fireEvent.click(button("共有メニューを開く"));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "共有メニューを開けませんでした",
+  );
+  expect(isOpen()).toBe(true);
+});
+
+it("copies the link where there is no share menu, and says so", async () => {
+  const writeText = vi.fn(async () => {});
+  open({ clipboard: { writeText } });
+  expect(screen.queryByText("共有メニューを開く")).toBeNull();
+  fireEvent.click(button("リンクをコピー"));
+
+  expect(await screen.findByText("リンクをコピーしました")).toBeTruthy();
+  expect(isOpen()).toBe(false);
+  expect(writeText.mock.calls).toEqual([[URL_TO_SEND]]);
+
+  fireEvent.click(button("閉じる"));
+  expect(screen.queryByText("リンクをコピーしました")).toBeNull();
+});
+
+it.each([
+  [{}],
+  [
+    {
+      clipboard: {
+        writeText: async () => {
+          throw new Error("denied");
+        },
+      },
+    },
+  ],
+])("shows the link when it can't be copied", async (navigator) => {
+  open(navigator);
+  fireEvent.click(button("リンクをコピー"));
+  expect((await screen.findByRole("alert")).textContent).toContain(URL_TO_SEND);
+});
