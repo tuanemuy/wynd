@@ -2,7 +2,7 @@
 
 目標: 利用者が周辺の店を探し、保存し、送れて、店の人と管理者が店を管理できる wynd を、`spec/` の全範囲で動かし、統合検証まで終える。範囲は [brief.md](brief.md)、判断は [design.md](design.md)。
 
-現在地: P1 の差し戻しを再読中、P2 を実装中。done 0 / 33。review 1。障害: 見た目の項目は Figma の詳細な値の読み取りの許可待ち（brief.md O6）。次: P3。
+現在地: F01 は R6 を修正中、P2 を検証中。done 0 / 33。review 2。障害: 見た目の項目は Figma の詳細な値の読み取りの許可待ち（brief.md O6）。次: P3。
 
 ## 運用
 
@@ -33,9 +33,9 @@ P11 は統合後の全範囲の読み。本番の設定（wrangler・Pulumi・�
 
 | ID | フェーズ | 項目 | spec | テストケース・基準 | 状態 |
 | --- | --- | --- | --- | --- | --- |
-| F01 | P1 | スコープと競合 | domains/index.md#UnitOfWork、共有カーネル | TC-ports-unitOfWork 全行（27〜29 は、使う表ができるフェーズで足す）、clock、idGenerator | review |
-| S01 | P2 | 周辺の店を一覧で見る | explore.md | findStoresNearby 全行、storeRepository の該当行 | in_progress |
-| S02 | P2 | 店のページを見る・公式SNS・Googleマップ・公開の規則 | store.md | getPublicStore、getStoreCounts、該当するポートの行 | in_progress |
+| F01 | P1 | スコープと競合 | domains/index.md#UnitOfWork、共有カーネル | TC-ports-unitOfWork 全行（27〜29 は、使う表ができるフェーズで足す）、clock、idGenerator | in_progress |
+| S01 | P2 | 周辺の店を一覧で見る | explore.md | findStoresNearby 全行、storeRepository の該当行 | review |
+| S02 | P2 | 店のページを見る・公式SNS・Googleマップ・公開の規則 | store.md | getPublicStore、getStoreCounts、該当するポートの行 | review |
 | S03 | P3 | 地図で見る・範囲を移す・現在地 | explore.md | 該当するシナリオと異常系 | pending |
 | S04 | P3 | 場所を検索して範囲を移す | explore.md | searchDestinations、placeDirectory の searchLocations の行、storeRepository の該当行 | pending |
 | S05 | P3 | カテゴリーでしぼり込む | explore.md | findStoresNearby の該当行 | pending |

@@ -25,9 +25,7 @@
 
 ## 画面
 
-- 保存した本人が、公開していない店のURLを開いたときに何を示してどこへ戻すか／pages/index.md#店のページ の状態「見られない」
 - 保存の画面で「行った」を選んだが、その保存がほかの端末で外されていて、店が保存できない店だったとき（`recordVisit` の `NotSavable`）の状態／pages/index.md#保存「記録できない」
 - `addStoreByUrl` が `Conflict` を返したときの状態／pages/index.md#確認の一覧
 - `cancelSurvey` が `Conflict` を返したときの状態／pages/index.md#自動調査
 - ログアウトした後に移る状態／pages/index.md#アカウント
-- 周辺を開いたときの「既定の広さ」の値と、場所の検索で移るときの広さ／pages/index.md#周辺／scenario/explore.md「開いたときの範囲は、現在地を中心にした既定の広さ」

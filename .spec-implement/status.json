@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-28T16:22:47+00:00",
+  "updatedAt": "2026-12-28T17:07:48+00:00",
   "items": {
-    "F01": "review",
-    "S01": "in_progress",
-    "S02": "in_progress",
+    "F01": "in_progress",
+    "S01": "review",
+    "S02": "review",
     "S03": "pending",
     "S04": "pending",
     "S05": "pending",
