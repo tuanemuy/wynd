@@ -14,7 +14,7 @@
 | カテゴリーのシート | [カテゴリー](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2176-21038) |
 | 見出しの決め方と、画面ごとの見出し | [見出しと階層](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2157-19512) |
 
-色の変数は `Source / Roles`、余白と角丸の変数は `Source / Geometry` のコレクションにある。
+色の変数は `Source / Roles`、余白と角丸の変数は `Source / Geometry` のコレクションにある。実装で使う値の一覧と、Figma に無い幅・状態の補い方は [トークン](./tokens.md) が定める。
 
 ## 周辺
 
