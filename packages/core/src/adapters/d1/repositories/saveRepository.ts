@@ -51,6 +51,12 @@ export function createSaveRepository(scope: Scope): SaveRepository {
   const isStored = async (userId: UserId, storeId: StoreId) =>
     (await scope.lookup(saves, { userId, storeId }, [])) !== undefined;
 
+  // The writes of one save go in turn, and those of others at once.
+  const inTurn = <T>(
+    { userId, storeId }: Pick<Save, "userId" | "storeId">,
+    work: () => Promise<T>,
+  ) => scope.inTurn(`save ${userId} ${storeId}`, work);
+
   return {
     find: async (userId, storeId) => {
       const row = await scope.lookup(saves, { userId, storeId });
@@ -82,26 +88,29 @@ export function createSaveRepository(scope: Scope): SaveRepository {
       return counts ?? { saved: 0, visited: 0 };
     },
 
-    insert: async (save) => {
-      if (await isStored(save.userId, save.storeId)) {
-        return err({ kind: "AlreadySaved" });
-      }
-      scope.put(saves, toRow(save));
-      return ok();
-    },
+    insert: (save) =>
+      inTurn(save, async () => {
+        if (await isStored(save.userId, save.storeId)) {
+          return err({ kind: "AlreadySaved" });
+        }
+        scope.put(saves, toRow(save));
+        return ok();
+      }),
 
-    update: async (save) => {
-      if (!(await isStored(save.userId, save.storeId))) {
-        return err({ kind: "NotSaved" });
-      }
-      scope.put(saves, toRow(save));
-      return ok();
-    },
+    update: (save) =>
+      inTurn(save, async () => {
+        if (!(await isStored(save.userId, save.storeId))) {
+          return err({ kind: "NotSaved" });
+        }
+        scope.put(saves, toRow(save));
+        return ok();
+      }),
 
-    delete: async (userId, storeId) => {
-      if (!(await isStored(userId, storeId))) return false;
-      scope.remove(saves, { userId, storeId });
-      return true;
-    },
+    delete: (userId, storeId) =>
+      inTurn({ userId, storeId }, async () => {
+        if (!(await isStored(userId, storeId))) return false;
+        scope.remove(saves, { userId, storeId });
+        return true;
+      }),
   };
 }

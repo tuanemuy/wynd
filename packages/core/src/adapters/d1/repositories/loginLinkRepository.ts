@@ -40,12 +40,13 @@ export function createLoginLinkRepository(scope: Scope): LoginLinkRepository {
 
     insert: async (link) => scope.put(loginLinks, toRow(link)),
 
-    markUsed: async (link) => {
-      const stored = await find(link.tokenHash);
-      if (!stored) return err({ kind: "NotFound" });
-      if (stored.status.kind === "used") return err({ kind: "AlreadyUsed" });
-      scope.put(loginLinks, toRow(link));
-      return ok();
-    },
+    markUsed: (link) =>
+      scope.inTurn(`login link ${link.tokenHash}`, async () => {
+        const stored = await find(link.tokenHash);
+        if (!stored) return err({ kind: "NotFound" });
+        if (stored.status.kind === "used") return err({ kind: "AlreadyUsed" });
+        scope.put(loginLinks, toRow(link));
+        return ok();
+      }),
   };
 }

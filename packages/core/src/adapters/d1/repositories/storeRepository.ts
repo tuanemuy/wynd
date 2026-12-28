@@ -159,30 +159,33 @@ export function createStoreRepository(scope: Scope): StoreRepository {
       };
     },
 
-    save: async (store, expectedVersion) => {
-      const version = await versionToSave(store.id, expectedVersion);
-      if (!version.ok) return version;
+    // Links and owners are unique among all stores, so they share one turn.
+    save: (store, expectedVersion) =>
+      scope.inTurn("stores", async () => {
+        const version = await versionToSave(store.id, expectedVersion);
+        if (!version.ok) return version;
 
-      const keys = linkKeysOf(store);
-      const links = await readLinks(store.id, keys);
-      const taken = keys
-        .map((key) => links.find((link) => link.key === key))
-        .find((link) => link !== undefined && link.storeId !== store.id);
-      if (taken) {
-        return err({
-          kind: "LinkConflict",
-          storeId: StoreId.create(taken.storeId),
-        });
-      }
-      const ownedStore = await findOtherOwnedStore(store);
-      if (ownedStore)
-        return err({ kind: "OwnerConflict", storeId: ownedStore });
+        const keys = linkKeysOf(store);
+        const links = await readLinks(store.id, keys);
+        const taken = keys
+          .map((key) => links.find((link) => link.key === key))
+          .find((link) => link !== undefined && link.storeId !== store.id);
+        if (taken) {
+          return err({
+            kind: "LinkConflict",
+            storeId: StoreId.create(taken.storeId),
+          });
+        }
+        const ownedStore = await findOtherOwnedStore(store);
+        if (ownedStore)
+          return err({ kind: "OwnerConflict", storeId: ownedStore });
 
-      const saved = { ...store, version: version.value };
-      for (const { key } of links) scope.remove(storeLinks, { key });
-      for (const key of keys) scope.put(storeLinks, { key, storeId: store.id });
-      scope.put(stores, toStoreRow(saved));
-      return ok(saved);
-    },
+        const saved = { ...store, version: version.value };
+        for (const { key } of links) scope.remove(storeLinks, { key });
+        for (const key of keys)
+          scope.put(storeLinks, { key, storeId: store.id });
+        scope.put(stores, toStoreRow(saved));
+        return ok(saved);
+      }),
   };
 }

@@ -16,11 +16,11 @@ How wynd stores data on D1, and what D1 does not do for you. The app keeps its d
 D1 has no interactive transaction, only an atomic `batch`. `packages/core/src/adapters/d1/scope.ts` builds a serializable scope on that:
 
 1. Writes stay in memory. A query sees them through CTEs that shadow the written tables, and a lookup by primary key takes them directly.
-2. Queries, with the rows they returned, and writes go into a log, in order.
+2. Queries, with the rows they returned, and writes go into a log, in order. A query has the place where it was sent, whenever its answer arrives.
 3. The commit replays the log in one `batch`. It repeats each query on the tables, which by then have the writes that came before it, and compares the rows. A row that differs makes a statement insert `NULL` into `_uow_guard`, which rolls the whole batch back. Lookups are compared first, all in one statement.
 4. A scope that failed the comparison runs again from the start.
 
-A scope that threw is replayed in the same way and then rolled back, because an error drawn from reads that did not belong together is not a result. When that fails too, the `SystemError` has both errors in the `AggregateError` of its `cause`.
+A scope that threw is replayed in the same way and then rolled back, because an error drawn from reads that did not belong together is not a result. The writes after its last query are left out, and one that breaks a constraint only ends the replay, so that they don't hide the error. When D1 itself fails, the `SystemError` has both errors in the `AggregateError` of its `cause`.
 
 The log holds each write and each result once, so a scope needs memory in proportion to the data it touches. Moving 2,000 saves with five visits and a memo of 100 characters each takes about 36 MB of heap, of the 128 MB of a Worker.
 
@@ -32,6 +32,7 @@ What this asks of a repository:
 - **Read only the columns the method needs.** A read that returns the same rows does not contend, whatever else changed. An existence check looks up no column at all.
 - **End the `ORDER BY` with a unique column** when the order matters. The comparison goes by position, and ties may come back in another order. Without `ORDER BY` the rows are compared as a set.
 - **Write with `scope.put` and `scope.remove`** only, by primary key. `put` replaces the row, so check first when the row must be new. A unique value has to be free when it is written: release it in an earlier call or in the same one.
+- **Wrap a method that reads and then writes in `scope.inTurn`.** The commit can't tell when two calls of one scope decided on the same state. The name covers what the decision rests on: one save, or all users because their emails are unique. Works with other names overlap, and their lookups stay one query.
 - **Refer to tables through Drizzle**, also inside `sql`. A scope finds the tables to shadow by their quoted names.
 
 ## D1 limits

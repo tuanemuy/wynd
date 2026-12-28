@@ -71,7 +71,7 @@ it("TC-ports-saveRepository-05 refuses a second save of the same pair", async ()
 
 ## Property tests on D1
 
-`packages/core/src/adapters/d1/__tests__/unitOfWork.property.integration.test.ts` runs random units of work against D1 and compares them with a `Map`: one after another, and two at once, which must end like one order or the other.
+`packages/core/src/adapters/d1/__tests__/unitOfWork.property.integration.test.ts` runs random units of work against D1 and compares them with a `Map`: one after another, and two at once, which must end like one order or the other. It also makes calls at once inside a scope, with the answers of D1 arriving in random order (`fc.scheduler`): `work` runs once, and some order of the calls explains every result and what is stored.
 
 - **Cleanup**: the global `beforeEach` runs once per test, not once per fast-check run. Delete the rows in `asyncProperty(...).beforeEach(...)`.
 - **Run count**: `FC_NUM_RUNS` sets it. The default is 100, and `.github/workflows/nightly.yml` uses 1000.

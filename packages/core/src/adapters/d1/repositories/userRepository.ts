@@ -44,27 +44,30 @@ export function createUserRepository(scope: Scope): UserRepository {
       return row ? toUser(row) : null;
     },
 
-    insert: async (user) => {
-      if (await isStored(user.id)) return err({ kind: "DuplicateId" });
-      if (user.kind === "member") {
-        const { email } = user;
-        const holder = await scope.read((db) =>
-          db
-            .select({ id: users.id })
-            .from(users)
-            .where(eq(users.email, email))
-            .get(),
-        );
-        if (holder) return err({ kind: "EmailConflict" });
-      }
-      scope.put(users, toRow(user));
-      return ok();
-    },
+    // The email is unique among all users, so they share one turn.
+    insert: (user) =>
+      scope.inTurn("users", async () => {
+        if (await isStored(user.id)) return err({ kind: "DuplicateId" });
+        if (user.kind === "member") {
+          const { email } = user;
+          const holder = await scope.read((db) =>
+            db
+              .select({ id: users.id })
+              .from(users)
+              .where(eq(users.email, email))
+              .get(),
+          );
+          if (holder) return err({ kind: "EmailConflict" });
+        }
+        scope.put(users, toRow(user));
+        return ok();
+      }),
 
-    delete: async (id) => {
-      if (!(await isStored(id))) return false;
-      scope.remove(users, { id });
-      return true;
-    },
+    delete: (id) =>
+      scope.inTurn("users", async () => {
+        if (!(await isStored(id))) return false;
+        scope.remove(users, { id });
+        return true;
+      }),
   };
 }

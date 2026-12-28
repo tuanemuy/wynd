@@ -16,7 +16,8 @@ import { uowGuard } from "./schema";
 type Cell = string | number | null;
 type Row = readonly Cell[];
 type Statement = Readonly<{ sql: string; params: readonly Cell[] }>;
-type Query = Readonly<{ kind: "query"; rows: readonly Row[] }> & Statement;
+type Query = Readonly<{ kind: "query" }> &
+  Statement & { rows: readonly Row[] | null };
 
 type Table = Readonly<{
   name: string;
@@ -131,10 +132,11 @@ const undecodable = (error: unknown) =>
  *
  * - Writes stay in memory. A query sees them through CTEs that shadow the
  *   written tables.
- * - Queries and writes are logged in order. The commit replays the log in one
- *   batch: it repeats each query on the tables, which by then have the writes
- *   that came before it, and compares the rows. If they all hold, the scope has
- *   the result it would have had running alone at that moment.
+ * - Queries and writes are logged in order, a query at the place where it was
+ *   sent. The commit replays the log in one batch: it repeats each query on the
+ *   tables, which by then have the writes that came before it, and compares the
+ *   rows. If they all hold, the scope has the result it would have had running
+ *   alone at that moment.
  *
  * The log therefore holds each write and each result once. What a query was
  * given of the earlier writes is not kept, since that grows with their square.
@@ -148,8 +150,9 @@ export class Scope {
   private readonly log: (Query | Writes)[] = [];
   private readonly lookups = new Map<string, Lookups>();
   private readonly batches = new Map<Lookups, LookupBatch>();
+  private readonly turns = new Map<string, Promise<unknown>>();
   private readonly selectOnly: SelectOnly;
-  private pendingReads = 0;
+  private pendingCalls = 0;
   private statementsRead = 0;
   private open = true;
 
@@ -227,6 +230,21 @@ export class Scope {
     }
   }
 
+  /**
+   * Runs works of the same name one after another, in the order of the calls. A
+   * method that reads and then decides what to write needs it: another write in
+   * between would make the decision wrong, and the commit can't tell. The name
+   * covers everything the decision rests on.
+   */
+  async inTurn<T>(name: string, work: () => Promise<T>): Promise<T> {
+    this.assertOpen();
+    const previous = this.turns.get(name);
+    // The first starts right away, so that its lookups join those made with it.
+    const turn = previous ? previous.then(work, work) : work();
+    this.turns.set(name, turn);
+    return this.pending(turn);
+  }
+
   /** Inserts the row, or replaces the one with the same primary key. */
   put<T extends SQLiteTable>(table: T, value: T["$inferInsert"]): void {
     this.assertOpen();
@@ -248,57 +266,71 @@ export class Scope {
 
   /** Returns `false`, having written nothing, when a read no longer holds. */
   async commit(): Promise<boolean> {
-    if (this.pendingReads > 0) {
+    if (this.pendingCalls > 0) {
       throw new Error("A unit of work returned before its calls had finished");
     }
-    return this.close(
-      this.log.some((entry) => entry.kind === "writes"),
-      [],
-    );
+    this.end();
+    const writes = this.log.some((entry) => entry.kind === "writes");
+    if (!writes && this.isOneRead()) return true;
+    return (await this.replay(this.log)) === "done";
   }
 
   /** Closes the scope without writing. Returns whether the reads still hold. */
   async rollback(): Promise<boolean> {
+    this.end();
+    if (this.isOneRead()) return true;
     // A query that came after a write can only be repeated after that write, so
-    // the log is replayed here too, and then undone.
-    return this.close(false, [UNDO]);
+    // the log is replayed here too, up to the last query, and then undone.
+    const last = this.log.map((entry) => entry.kind).lastIndexOf("query");
+    const result = await this.replay(this.log.slice(0, last + 1), [UNDO]);
+    // A write that breaks a constraint ends the replay as `UNDO` does. It is a
+    // fault of the scope, and must not hide what the scope threw.
+    return result !== "changed";
   }
 
-  private async close(
-    writes: boolean,
-    last: readonly Statement[],
-  ): Promise<boolean> {
+  /** One read is one statement, so it was consistent by itself. */
+  private isOneRead(): boolean {
+    return this.statementsRead <= 1;
+  }
+
+  private end(): void {
     this.assertOpen();
     this.open = false;
-    // One read is one statement, so it was consistent by itself.
-    if (!writes && this.statementsRead <= 1) return true;
+  }
+
+  private async replay(
+    log: readonly (Query | Writes)[],
+    last: readonly Statement[] = [],
+  ): Promise<"done" | "changed" | "refused"> {
     const statements = [
       // A lookup asks the database only for a key the scope has not written, so
       // it holds before all writes.
       ...[...this.lookups.values()].flatMap(validateLookups),
       { sql: "PRAGMA defer_foreign_keys = ON", params: [] },
-      ...this.log.flatMap((entry) =>
-        entry.kind === "query" ? [validateQuery(entry)] : flush(entry),
+      ...log.flatMap((entry) =>
+        entry.kind === "query" ? validateQuery(entry) : flush(entry),
       ),
       ...last,
     ];
     try {
       await this.d1.batch(statements.map((each) => this.prepare(each)));
-      return true;
+      return "done";
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      if (message.includes(`${GUARD_NAME}.holds`)) return false;
-      if (message.includes(`${GUARD_NAME}.keeps`)) return true;
+      if (message.includes(`${GUARD_NAME}.holds`)) return "changed";
+      if (last.length > 0 && message.includes("constraint failed")) {
+        return "refused";
+      }
       throw databaseError("Failed to validate or write", error);
     }
   }
 
-  private async pending<T>(read: Promise<T>): Promise<T> {
-    this.pendingReads += 1;
+  private async pending<T>(call: Promise<T>): Promise<T> {
+    this.pendingCalls += 1;
     try {
-      return await read;
+      return await call;
     } finally {
-      this.pendingReads -= 1;
+      this.pendingCalls -= 1;
     }
   }
 
@@ -313,11 +345,14 @@ export class Scope {
 
   private async query(sql: string, params: readonly Cell[]) {
     const shadows = this.shadows(sql);
+    // Logged before the answer, because a write made meanwhile is not in it.
+    const entry: Query = { kind: "query", sql, params, rows: null };
+    this.log.push(entry);
     const rows = await this.execute({
       sql: `${shadows.sql}${sql}`,
       params: [...shadows.params, ...params],
     });
-    this.log.push({ kind: "query", sql, params, rows });
+    entry.rows = rows;
     return rows;
   }
 
@@ -463,13 +498,12 @@ function validateLookups({ table, columns, seen }: Lookups): Statement[] {
 }
 
 /** Violates the guard table unless the query still returns the same rows. */
-function validateQuery({ sql, params, rows }: Query): Statement {
+function validateQuery({ sql, params, rows }: Query): Statement[] {
+  // It failed, or `work` threw without waiting for it.
+  if (rows === null) return [];
   const [first] = rows;
   if (first === undefined) {
-    return {
-      sql: `${FAIL} WHERE EXISTS (${sql})`,
-      params,
-    };
+    return [{ sql: `${FAIL} WHERE EXISTS (${sql})`, params }];
   }
   const columns = first.map((_, i) => `c${i}`);
   const list = columns.join(", ");
@@ -478,16 +512,18 @@ function validateQuery({ sql, params, rows }: Query): Statement {
   const expected = jsonRows(rows);
   const values = columns.map((_, i) => `item.value->>${i}`).join(", ");
   const same = columns.map((c) => `actual.${c} IS expected.${c}`).join(" AND ");
-  return {
-    sql:
-      `INSERT INTO ${GUARD} WITH source(${list}) AS (${sql}), ` +
-      `actual(position, ${list}) AS (SELECT row_number() OVER (${order}), * FROM source), ` +
-      `given(at, ${list}) AS (SELECT part.column1 + item.key, ${values} FROM ${expected.sql}), ` +
-      `expected(position, ${list}) AS (SELECT row_number() OVER (${order || "ORDER BY at"}), ${list} FROM given) ` +
-      "SELECT NULL, 1 WHERE (SELECT count(*) FROM source) <> ? OR EXISTS (" +
-      `SELECT 1 FROM expected JOIN actual USING (position) WHERE NOT (${same}))`,
-    params: [...params, ...expected.params, rows.length],
-  };
+  return [
+    {
+      sql:
+        `INSERT INTO ${GUARD} WITH source(${list}) AS (${sql}), ` +
+        `actual(position, ${list}) AS (SELECT row_number() OVER (${order}), * FROM source), ` +
+        `given(at, ${list}) AS (SELECT part.column1 + item.key, ${values} FROM ${expected.sql}), ` +
+        `expected(position, ${list}) AS (SELECT row_number() OVER (${order || "ORDER BY at"}), ${list} FROM given) ` +
+        "SELECT NULL, 1 WHERE (SELECT count(*) FROM source) <> ? OR EXISTS (" +
+        `SELECT 1 FROM expected JOIN actual USING (position) WHERE NOT (${same}))`,
+      params: [...params, ...expected.params, rows.length],
+    },
+  ];
 }
 
 function flush({ tables }: Writes): Statement[] {

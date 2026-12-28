@@ -139,7 +139,7 @@ export async function setMemo({
 ### Rules inside `run`
 
 - **`work` may run up to four times.** It has no effect outside the scope: no mail, no request, no upload, no counter. Do those before or after `run`.
-- **Await each call before one that depends on it.** Calls about different aggregates may go at once with `Promise.all`, which also turns their lookups into one round trip (`domain/bookmark/userAttachments.ts`). Two calls about the same one may not: both would decide on what was there before. A call still running when `work` returns is an error.
+- **Await each call before one that depends on it.** Others may go at once with `Promise.all`, which also turns lookups of different records into one round trip (`domain/bookmark/userAttachments.ts`). Each call then takes effect as a whole, but in no promised order: a count next to an insert may or may not include it. A call still running when `work` returns is an error.
 - **Use `tx` only.** A method of `container.repositories` inside `work` is another scope: it does not see the writes of this one.
 - **`run` inside `run` throws `NestedUnitOfWork`.** Pass `tx` to a function that has to join the scope.
 - **An error `Result` does not roll back.** The writes before it are committed when `work` returns. To undo them, throw.
@@ -163,19 +163,20 @@ export function createSaveRepository(scope: Scope): SaveRepository {
     (await scope.lookup(saves, { userId, storeId }, [])) !== undefined;
 
   return {
-    insert: async (save) => {
-      if (await isStored(save.userId, save.storeId)) {
-        return err({ kind: "AlreadySaved" });
-      }
-      scope.put(saves, toRow(save));
-      return ok();
-    },
+    insert: (save) =>
+      scope.inTurn(`save ${save.userId} ${save.storeId}`, async () => {
+        if (await isStored(save.userId, save.storeId)) {
+          return err({ kind: "AlreadySaved" });
+        }
+        scope.put(saves, toRow(save));
+        return ok();
+      }),
     // ...
   };
 }
 ```
 
-- Uniqueness is checked with a read. The commit validates it, so two inserts of the same key can't both pass. The unique index in the schema stays as a guard against writes from outside the app.
+- Uniqueness is checked with a read. The commit validates it, so two inserts of the same key can't both pass, and `scope.inTurn` does the same for calls made at once in one scope. The unique index in the schema stays as a guard against writes from outside the app.
 - `nextVersion` (`repositories/version.ts`) decides between `NotFound`, `VersionConflict` and the new version.
 - Build the entity from a row inside `rehydrate`, which turns an invalid row into `DATA_INTEGRITY_ERROR`. It also converts the entity back and compares it with the row, so check in it only what that can't find: rules between values, such as ids that must not repeat.
 - What a read has to select and how it has to order is in [`storage_design.md`](./storage_design.md#the-unit-of-work-on-d1).

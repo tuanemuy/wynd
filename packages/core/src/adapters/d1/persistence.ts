@@ -6,6 +6,7 @@ import type {
 import { createUserDirectory } from "@repo/core/domain/account/userDirectory";
 import { createSaverCounter } from "@repo/core/domain/bookmark/saverCounter";
 import { createUserAttachments } from "@repo/core/domain/bookmark/userAttachments";
+import type { UserAttachments } from "@repo/core/domain/shared/ports/userAttachments";
 import { createLoginLinkRepository } from "./repositories/loginLinkRepository";
 import { createReportRepository } from "./repositories/reportRepository";
 import { createSaveRepository } from "./repositories/saveRepository";
@@ -19,6 +20,13 @@ const createStoreTx = (scope: Scope) => ({
   stores: createStoreRepository(scope),
   savers: createSaverCounter(createSaveRepository(scope)),
 });
+
+const createAttachments = (scope: Scope): UserAttachments => {
+  const { moveTo } = createUserAttachments(createSaveRepository(scope));
+  return {
+    moveTo: (from, to) => scope.inTurn("attachments", () => moveTo(from, to)),
+  };
+};
 
 export function createD1Repositories(d1: D1Database): Repositories {
   return {
@@ -42,7 +50,7 @@ export function createD1UnitsOfWork(d1: D1Database): UnitsOfWork {
     account: createUnitOfWork(d1, (scope) => ({
       users: createUserRepository(scope),
       loginLinks: createLoginLinkRepository(scope),
-      attachments: createUserAttachments(createSaveRepository(scope)),
+      attachments: createAttachments(scope),
     })),
     report: createUnitOfWork(d1, (scope) => ({
       reports: createReportRepository(scope),

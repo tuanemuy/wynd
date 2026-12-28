@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import type { D1Database } from "@cloudflare/workers-types";
 import { isSystemError } from "@repo/core/application/errors";
+import type { BookmarkTx } from "@repo/core/domain/bookmark/transaction";
 import type { UserId } from "@repo/core/domain/shared/id";
 import { isConflict } from "@repo/core/domain/shared/ports/unitOfWork";
 import type { StoreLink } from "@repo/core/domain/store/valueObject";
@@ -35,6 +36,7 @@ import {
   unitsOfWork,
   unwrap,
   unwrapVoid,
+  used,
   userId,
   visit,
   website,
@@ -73,6 +75,28 @@ const withValueLimit = {
   batch: (statements: Parameters<D1Database["batch"]>[0]) =>
     env.DB.batch(statements),
 } as D1Database;
+
+/** The database, whose answers to the matching reads arrive later. */
+const answeringLate = (late: RegExp) =>
+  ({
+    prepare: (query: string) => ({
+      bind: (...values: unknown[]) => {
+        const statement = env.DB.prepare(query).bind(...values);
+        const raw = statement.raw.bind(statement);
+        return Object.assign(statement, {
+          raw: async () => {
+            const rows = await raw();
+            if (late.test(query)) {
+              await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            return rows;
+          },
+        });
+      },
+    }),
+    batch: (statements: Parameters<D1Database["batch"]>[0]) =>
+      env.DB.batch(statements),
+  }) as unknown as D1Database;
 
 /** The database, and how much is sent to it. */
 const recording = () => {
@@ -198,6 +222,19 @@ describe("retries", () => {
     expect(calls).toBe(2);
   });
 
+  it("runs work again when it threw and only its last query changed", async () => {
+    let calls = 0;
+    const run = direct.run(async (scope) => {
+      calls += 1;
+      await scope.lookup(users, { id: userId(1) });
+      const seen = await countUsers(scope);
+      if (calls === 1) await addUser(2);
+      throw new Error(`seen ${seen?.n}`);
+    });
+    await expect(run).rejects.toThrow("seen 1");
+    expect(calls).toBe(2);
+  });
+
   it("does not run work again when it threw on data that still holds", async () => {
     let calls = 0;
     const thrown = new Error("thrown by work");
@@ -258,6 +295,210 @@ describe("an error of work", () => {
     await expect(run).rejects.toBe(thrown);
     expect(calls).toBe(2);
     expect((await direct.run(countUsers))?.n).toBe(1);
+  });
+});
+
+describe("an error of work after a value that can't be written", () => {
+  const thrown = new Error("thrown by work");
+  const invalid = { ...guest(1), createdAt: new Date(Number.NaN) };
+
+  it("is thrown when the write is the last call", async () => {
+    const run = unitsOfWork.account.run(async (tx) => {
+      await tx.users.findById(userId(2));
+      unwrapVoid(await tx.users.insert(invalid));
+      throw thrown;
+    });
+    await expect(run).rejects.toBe(thrown);
+  });
+
+  it("is thrown when a query comes after the write", async () => {
+    const run = direct.run(async (scope) => {
+      unwrapVoid(await createUserRepository(scope).insert(invalid));
+      await countUsers(scope);
+      throw thrown;
+    });
+    await expect(run).rejects.toBe(thrown);
+  });
+
+  it("is thrown when D1 refuses the size of the value", async () => {
+    const run = scopeOn(withValueLimit).run(async (scope) => {
+      await countUsers(scope);
+      await countUsers(scope);
+      scope.put(users, { ...row(1), id: "a".repeat(2_000_001) });
+      throw thrown;
+    });
+    await expect(run).rejects.toBe(thrown);
+  });
+
+  it("makes work run again when a read before the write no longer holds", async () => {
+    let calls = 0;
+    const uow = scopeOn(
+      committingAfter(async (commit) => {
+        if (commit === 1) unwrapVoid(await repositories.users.insert(guest(2)));
+      }),
+    );
+    const run = uow.run(async (scope) => {
+      calls += 1;
+      await countUsers(scope);
+      unwrapVoid(await createUserRepository(scope).insert(invalid));
+      await countUsers(scope);
+      throw thrown;
+    });
+    await expect(run).rejects.toBe(thrown);
+    expect(calls).toBe(2);
+  });
+});
+
+describe("calls made at once", () => {
+  const [u1, st1, st2] = [userId(1), storeId(1), storeId(2)];
+  const none = /^$/;
+  const count = /count\(\*\)/;
+  const list = /order by/;
+
+  beforeEach(async () => {
+    await seedUsersAndStores();
+    unwrapVoid(await repositories.saves.insert(save(1, 1)));
+  });
+
+  const once = async (
+    late: RegExp,
+    work: (tx: BookmarkTx) => Promise<unknown>,
+  ) => {
+    let calls = 0;
+    const result = await createD1UnitsOfWork(answeringLate(late)).bookmark.run(
+      (tx) => {
+        calls += 1;
+        return work(tx);
+      },
+    );
+    expect(calls).toBe(1);
+    return result;
+  };
+
+  it("commits a count next to a delete, after a write", async () => {
+    const result = await once(none, async ({ saves, savers }) => {
+      unwrapVoid(await saves.update(save(1, 1, { memo: memo("A") })));
+      return Promise.all([savers.count(st1), saves.delete(u1, st1)]);
+    });
+    expect(result).toEqual([1, true]);
+    expect(await repositories.saves.find(u1, st1)).toBeNull();
+  });
+
+  it("commits a count whose answer comes after an insert", async () => {
+    const result = await once(count, ({ saves, savers }) =>
+      Promise.all([savers.count(st2), saves.insert(save(1, 2))]),
+    );
+    expect(result).toEqual([0, { ok: true, value: undefined }]);
+    expect(await repositories.saves.find(u1, st2)).toEqual(save(1, 2));
+  });
+
+  it("commits a list whose answer comes after an insert", async () => {
+    const result = await once(list, ({ saves }) =>
+      Promise.all([saves.listByUser(u1), saves.insert(save(1, 2))]),
+    );
+    expect(result).toEqual([[save(1, 1)], { ok: true, value: undefined }]);
+    expect(await repositories.saves.find(u1, st2)).toEqual(save(1, 2));
+  });
+
+  it("asks once for the records of a read and of writes", async () => {
+    const { d1, sent } = recording();
+    await scopeOn(d1).run((scope) =>
+      Promise.all([
+        scope.lookup(saves, { userId: u1, storeId: st1 }, []),
+        createSaveRepository(scope).insert(save(1, 2)),
+        createSaveRepository(scope).insert(save(1, 3)),
+      ]),
+    );
+    expect(sent.reads).toBe(1);
+  });
+
+  it("commits next to a query that failed", async () => {
+    await direct.run(async (scope) => {
+      const broken = scope.read((db) =>
+        db.select({ x: sql`nothing` }).from(users),
+      );
+      await Promise.allSettled([broken, countUsers(scope)]);
+      note(scope);
+    });
+    expect((await direct.run(countUsers))?.n).toBe(4);
+  });
+
+  it("lets one of two writes of the same record see the other", async () => {
+    const link = loginLink("h1");
+    await repositories.loginLinks.insert(link);
+    await repositories.reports.insert(report(1, 1));
+    await repositories.surveys.insert(survey(1));
+    const kinds = (results: readonly { ok: boolean }[]) =>
+      results.map(({ ok }) => ok);
+
+    const marked = await unitsOfWork.account.run(({ loginLinks }) =>
+      Promise.all([
+        loginLinks.markUsed(used(link, "10:05")),
+        loginLinks.markUsed(used(link, "10:06")),
+      ]),
+    );
+    expect(kinds(marked)).toEqual([true, false]);
+    expect(await repositories.loginLinks.find(link.tokenHash)).toEqual(
+      used(link, "10:05"),
+    );
+    const reported = await unitsOfWork.report.run(({ reports }) =>
+      Promise.all([
+        reports.save(report(1, 1), 1),
+        reports.save(report(1, 1), 1),
+      ]),
+    );
+    expect(kinds(reported)).toEqual([true, false]);
+    const surveyed = await unitsOfWork.survey.run(({ surveys }) =>
+      Promise.all([surveys.save(survey(1), 1), surveys.save(survey(1), 1)]),
+    );
+    expect(kinds(surveyed)).toEqual([true, false]);
+  });
+
+  it("goes on with the next write after one of the same record threw", async () => {
+    const seen: string[] = [];
+    await direct.run(async (scope) => {
+      const first = scope.inTurn("a", async () => {
+        await countUsers(scope);
+        seen.push("first");
+        throw new Error("first");
+      });
+      const second = scope.inTurn("a", async () => {
+        seen.push("second");
+      });
+      await Promise.allSettled([first, second]);
+    });
+    expect(seen).toEqual(["first", "second"]);
+  });
+
+  it("moves saves along a chain of users without losing one", async () => {
+    unwrapVoid(
+      await repositories.saves.insert(save(2, 1, { memo: memo("two") })),
+    );
+    const visits = [visit("v1", "11:00")];
+    unwrapVoid(await repositories.saves.update(save(1, 1, { visits })));
+    await unitsOfWork.account.run(({ attachments }) =>
+      Promise.all([
+        attachments.moveTo(u1, userId(2)),
+        attachments.moveTo(userId(2), userId(3)),
+      ]),
+    );
+    expect(await repositories.saves.listByUser(u1)).toEqual([]);
+    expect(await repositories.saves.listByUser(userId(2))).toEqual([]);
+    expect(await repositories.saves.listByUser(userId(3))).toEqual([
+      save(3, 1, { memo: memo("two"), visits }),
+    ]);
+  });
+
+  it("refuses to commit while a write waits for its turn", async () => {
+    let pending: Promise<unknown> | undefined;
+    const run = unitsOfWork.bookmark.run(async ({ saves }) => {
+      const first = saves.delete(u1, st1);
+      pending = saves.insert(save(1, 1)).catch(() => undefined);
+      await first;
+    });
+    await expect(run).rejects.toThrow("before its calls had finished");
+    await pending;
+    expect(await repositories.saves.find(u1, st1)).toEqual(save(1, 1));
   });
 });
 
@@ -636,6 +877,16 @@ describe("misuse and failures", () => {
     expect(await repositories.stores.findById(storeId(1))).toBeNull();
   });
 
+  it("reports a value that can't be written at once, and not as Conflict", async () => {
+    let calls = 0;
+    const run = direct.run(async (scope) => {
+      calls += 1;
+      scope.put(users, { ...row(1), createdAt: new Date(Number.NaN) });
+    });
+    expect(await errorOf(run)).toSatisfy(isSystemErrorWith("DATABASE_ERROR"));
+    expect(calls).toBe(1);
+  });
+
   it("lets writes that refer to each other go in any order", async () => {
     await direct.run(async (scope) => {
       scope.put(saves, {
@@ -750,6 +1001,16 @@ describe("stored data", () => {
     [
       "an owner whose link the store does not have",
       `UPDATE stores SET ${owned}, owner_link_key = 'instagram:other'`,
+      store,
+    ],
+    [
+      "an owner of another kind of link",
+      `UPDATE stores SET ${links(own, website("a.example"))}, ${owned}, owner_link_key = 'website:a.example'`,
+      store,
+    ],
+    [
+      "an owner whose account is empty",
+      `UPDATE stores SET owner_provider = 'instagram', owner_account_id = '', owner_link_key = '${own.key}'`,
       store,
     ],
     ["an owner without a link", `UPDATE stores SET ${owned}`, store],

@@ -39,15 +39,16 @@ export function createReportRepository(scope: Scope): ReportRepository {
     insert: async (report) =>
       scope.put(reports, toRow({ ...report, version: 1 })),
 
-    save: async (report, expectedVersion) => {
-      const version = nextVersion(
-        await scope.lookup(reports, { id: report.id }, ["version"]),
-        expectedVersion,
-      );
-      if (!version.ok) return version;
-      const saved = { ...report, version: version.value };
-      scope.put(reports, toRow(saved));
-      return ok(saved);
-    },
+    save: (report, expectedVersion) =>
+      scope.inTurn(`report ${report.id}`, async () => {
+        const version = nextVersion(
+          await scope.lookup(reports, { id: report.id }, ["version"]),
+          expectedVersion,
+        );
+        if (!version.ok) return version;
+        const saved = { ...report, version: version.value };
+        scope.put(reports, toRow(saved));
+        return ok(saved);
+      }),
   };
 }

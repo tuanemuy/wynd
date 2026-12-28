@@ -62,15 +62,16 @@ export function createSurveyRepository(scope: Scope): SurveyRepository {
     insert: async (survey) =>
       scope.put(surveys, toRow({ ...survey, version: 1 })),
 
-    save: async (survey, expectedVersion) => {
-      const version = nextVersion(
-        await scope.lookup(surveys, { id: survey.id }, ["version"]),
-        expectedVersion,
-      );
-      if (!version.ok) return version;
-      const saved = { ...survey, version: version.value };
-      scope.put(surveys, toRow(saved));
-      return ok(saved);
-    },
+    save: (survey, expectedVersion) =>
+      scope.inTurn(`survey ${survey.id}`, async () => {
+        const version = nextVersion(
+          await scope.lookup(surveys, { id: survey.id }, ["version"]),
+          expectedVersion,
+        );
+        if (!version.ok) return version;
+        const saved = { ...survey, version: version.value };
+        scope.put(surveys, toRow(saved));
+        return ok(saved);
+      }),
   };
 }
