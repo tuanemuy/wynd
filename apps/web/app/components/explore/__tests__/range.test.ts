@@ -1,7 +1,7 @@
 import { GeoBounds, GeoPoint } from "@repo/core/domain/shared/geo";
 import { describe, expect, it } from "vitest";
-import { formatRange, parseRange, positionIn, rangeAround } from "../range";
-import { nearbyInputSchema } from "../schema";
+import { formatRange, parseRange, rangeAround, rangeShown } from "../range";
+import { destinationsInputSchema, nearbyInputSchema } from "../schema";
 import { validateExploreSearch } from "../search";
 
 const TOKYO = { lat: 35.681236, lng: 139.767125 };
@@ -78,29 +78,41 @@ describe("parseRange", () => {
   });
 });
 
-describe("positionIn", () => {
-  it("puts the center of a range in the middle", () => {
-    const { center, bounds } = rangeAround(TOKYO);
-    const { x, y } = positionIn(bounds, center);
-    expect(x).toBeCloseTo(0.5, 2);
-    expect(y).toBeCloseTo(0.5, 2);
+describe("rangeShown", () => {
+  const edges = (south: number, west: number, north: number, east: number) => ({
+    getSouth: () => south,
+    getWest: () => west,
+    getNorth: () => north,
+    getEast: () => east,
   });
 
-  it("goes from the north west to the south east", () => {
-    const bounds = { south: 0, west: 10, north: 10, east: 20 };
-    expect(positionIn(bounds, { lat: 10, lng: 10 })).toEqual({ x: 0, y: 0 });
-    expect(positionIn(bounds, { lat: 0, lng: 19 })).toEqual({ x: 0.9, y: 1 });
+  it("takes what the map shows", () => {
+    expect(
+      rangeShown({ lat: 35.123456, lng: 139 }, edges(35, 138, 36, 140)),
+    ).toEqual({
+      center: { lat: 35.12346, lng: 139 },
+      bounds: { south: 35, west: 138, north: 36, east: 140 },
+    });
   });
 
-  it("keeps the order over the 180th meridian", () => {
-    const bounds = { south: 0, west: 179, north: 1, east: -179 };
-    expect(positionIn(bounds, { lat: 1, lng: 180 }).x).toBe(0.5);
-    expect(positionIn(bounds, { lat: 1, lng: -179.5 }).x).toBe(0.75);
+  it.each([
+    [181, 179, 183, { center: -179, west: 179, east: -177 }],
+    [-181, -183, -179, { center: 179, west: 177, east: -179 }],
+    [540, 539, 541, { center: -180, west: 179, east: -179 }],
+  ])("wraps the longitude %d", (lng, west, east, expected) => {
+    const range = rangeShown({ lat: 0, lng }, edges(-1, west, 1, east));
+    expect(range.center.lng).toBe(expected.center);
+    expect(range.bounds).toMatchObject({
+      west: expected.west,
+      east: expected.east,
+    });
+    expect(parseRange(formatRange(range))).toEqual(range);
   });
 
-  it("copes with a range without a size", () => {
-    const bounds = { south: 1, west: 1, north: 1, east: 1 };
-    expect(positionIn(bounds, { lat: 1, lng: 1 })).toEqual({ x: 0.5, y: 0.5 });
+  it("holds every longitude when the map shows the whole world", () => {
+    expect(
+      rangeShown({ lat: 0, lng: 10 }, edges(-85, -200, 85, 200)).bounds,
+    ).toMatchObject({ west: -180, east: 180 });
   });
 });
 
@@ -109,8 +121,8 @@ describe("validateExploreSearch", () => {
 
   it("keeps the range, the categories and the view", () => {
     expect(
-      validateExploreSearch({ range, categories: "food,cafe", view: "map" }),
-    ).toEqual({ range, categories: "cafe,food", view: "map" });
+      validateExploreSearch({ range, categories: "food,cafe", view: "list" }),
+    ).toEqual({ range, categories: "cafe,food", view: "list" });
   });
 
   it("drops what is not valid, and the default view", () => {
@@ -118,7 +130,7 @@ describe("validateExploreSearch", () => {
       validateExploreSearch({
         range: "somewhere",
         categories: "nothing",
-        view: "list",
+        view: "map",
         other: 1,
       }),
     ).toEqual({});
@@ -128,6 +140,38 @@ describe("validateExploreSearch", () => {
     expect(
       validateExploreSearch({ categories: "food,x,food,toString" }),
     ).toEqual({ categories: "food" });
+  });
+});
+
+describe("validateExploreSearch for the place of a range", () => {
+  const range = formatRange(rangeAround(TOKYO));
+
+  it.each([
+    ["六角通", "六角通"],
+    // The router reads digits as a number.
+    [109, "109"],
+    ["長".repeat(101), "長".repeat(100)],
+  ])("keeps %s", (place, kept) => {
+    expect(validateExploreSearch({ range, place })).toEqual({
+      range,
+      place: kept,
+    });
+  });
+
+  it("drops what is not a name, and a name without a range", () => {
+    expect(validateExploreSearch({ range, place: { a: 1 } })).toEqual({
+      range,
+    });
+    expect(validateExploreSearch({ range, place: "" })).toEqual({ range });
+    expect(validateExploreSearch({ place: "六角通" })).toEqual({});
+  });
+});
+
+describe("destinationsInputSchema", () => {
+  it("limits the length of the text", () => {
+    const accepts = (length: number) =>
+      destinationsInputSchema.safeParse({ query: "a".repeat(length) }).success;
+    expect([accepts(100), accepts(101)]).toEqual([true, false]);
   });
 });
 

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   HEIGHT,
   layoutProblems,
+  mapOf,
   SERVER_FUNCTIONS,
   standAt,
   TOWN,
@@ -102,7 +103,9 @@ for (const storeId of ["seed-withdrawn", "seed-draft", "no-such-store"]) {
     ).toBeVisible();
 
     await page.getByRole("link", { name: "周辺のお店を探す" }).click();
-    await expect(page.getByRole("link", { name: "喫茶 水音" })).toBeVisible();
+    await expect(
+      mapOf(page).getByRole("button", { name: "喫茶 水音" }),
+    ).toBeVisible();
   });
 }
 
@@ -110,7 +113,7 @@ test("a merged store leads on to the store it was merged into", async ({
   page,
 }) => {
   await standAt(page, TOWN);
-  await page.goto("/");
+  await page.goto("/?view=list");
   await expect(page.getByRole("article")).toHaveCount(5);
   let release = () => {};
   const held = new Promise<void>((resolve) => {
@@ -137,7 +140,7 @@ test("the loading shows, and a failure can be tried again", async ({
   page,
 }) => {
   await standAt(page, TOWN);
-  await page.goto("/");
+  await page.goto("/?view=list");
   await expect(page.getByRole("article")).toHaveCount(5);
   await page.waitForLoadState("networkidle");
   let release = () => {};
@@ -164,7 +167,7 @@ test("a store chosen without a connection fails on its page, and opens once it i
   page,
 }) => {
   await standAt(page, TOWN);
-  await page.goto("/", { waitUntil: "networkidle" });
+  await page.goto("/?view=list", { waitUntil: "networkidle" });
   await page.context().setOffline(true);
 
   // Twice, because a failed part is not asked for in the same way again.
@@ -247,7 +250,7 @@ test("a store opened from outside leads back to the nearby stores", async ({
   await standAt(page, TOWN);
   await page.goto("/stores/seed-mizune");
   await page.getByRole("link", { name: "周辺へ" }).click();
-  await expect(page.getByRole("article")).toHaveCount(5);
+  await expect(mapOf(page).getByRole("button")).toHaveCount(5);
 });
 
 for (const width of WIDTHS) {

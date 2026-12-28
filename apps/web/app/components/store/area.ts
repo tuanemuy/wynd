@@ -12,16 +12,29 @@ const MUNICIPALITY = new RegExp(
   ].join("|")})`,
 );
 
+const withoutPrefecture = (address: string) =>
+  address.normalize("NFKC").replace(POSTAL_CODE, "").replace(PREFECTURE, "");
+
+/**
+ * The municipality and the neighborhood of an address, as far as it shows them:
+ * "京都市中京区 木屋町通三条下る".
+ */
+export function placeNameOf(address: string): string | null {
+  const [municipality = null] =
+    MUNICIPALITY.exec(withoutPrefecture(address)) ?? [];
+  return (
+    [municipality, areaOf(address)].filter((part) => part !== null).join(" ") ||
+    null
+  );
+}
+
 /**
  * The neighborhood in an address, for the short places where the whole address
  * does not fit: "京都府京都市中京区木屋町通三条下る12" gives "木屋町通三条下る".
  * `null` when the address does not show one.
  */
 export function areaOf(address: string): string | null {
-  const local = address
-    .normalize("NFKC")
-    .replace(POSTAL_CODE, "")
-    .replace(PREFECTURE, "");
+  const local = withoutPrefecture(address);
   const rest = local.replace(MUNICIPALITY, "");
   if (rest === local) return null;
   return rest.trim().split(/[\s\d]/)[0] || null;

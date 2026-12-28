@@ -6,12 +6,15 @@ export function ResultCard({
   children,
   action,
   role,
+  gap = "large",
 }: {
   /** In English, as the headings of the design. */
   title: string;
   children: ReactNode;
   action?: ReactNode;
   role?: "alert" | "status";
+  /** Between the text and the action. */
+  gap?: "small" | "large";
 }) {
   return (
     <section
@@ -25,7 +28,9 @@ export function ResultCard({
         {title}
       </h2>
       <p className="mt-3 text-meta font-normal text-muted">{children}</p>
-      {action ? <div className="mt-10">{action}</div> : null}
+      {action ? (
+        <div className={gap === "small" ? "mt-3" : "mt-10"}>{action}</div>
+      ) : null}
     </section>
   );
 }

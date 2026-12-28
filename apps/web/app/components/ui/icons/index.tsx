@@ -68,6 +68,30 @@ export const SpinnerIcon = drawIcon(
   <path d="M12 2.5a9.5 9.5 0 1 1-9.5 9.5" />,
   16,
 );
+export const SearchIcon = drawIcon(
+  <>
+    <circle cx="10.8" cy="10.8" r="8" />
+    <path d="m16.6 16.6 5 5" />
+  </>,
+  24,
+);
+export const FilterIcon = drawIcon(
+  <>
+    <path d="M2.5 7.5h11M19 7.5h2.5M2.5 16.5H6M11.5 16.5h10" />
+    <circle cx="16.2" cy="7.5" r="2.7" />
+    <circle cx="8.7" cy="16.5" r="2.7" />
+  </>,
+  22,
+);
+export const LocateIcon = drawIcon(
+  <>
+    <circle cx="12" cy="12" r="7.5" />
+    <path d="M12 1.8v5M12 17.2v5M1.8 12h5M17.2 12h5" />
+    <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+  </>,
+  22,
+);
+export const CheckIcon = drawIcon(<path d="m5 12.5 4.8 4.7L19.5 7" />, 16);
 export const GlobeIcon = drawIcon(
   <>
     <circle cx="12" cy="12" r="9.5" />

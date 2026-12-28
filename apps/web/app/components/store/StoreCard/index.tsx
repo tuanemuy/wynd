@@ -1,5 +1,6 @@
 import type { NearbyStore } from "@repo/core/application/store/findStoresNearby";
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { areaOf } from "@/components/store/area";
 import { CATEGORY_DISPLAY, summaryOf } from "@/components/store/category";
 import { displayDistance } from "@/components/store/distance";
@@ -7,25 +8,41 @@ import { StoreIcon } from "@/components/store/StoreIcon";
 
 type Props = Readonly<{
   store: NearbyStore;
-  /** The one that stands out: the first of a list, or the selected one. */
-  featured?: boolean;
+  /**
+   * `featured` stands out, for the first of a list. `filtered` is for the
+   * stores of the chosen categories.
+   */
+  look?: "compact" | "featured" | "filtered";
 }>;
 
 /**
  * One store of the nearby screen. The link covers the whole card; what else can
  * be done with the store goes on top of it.
  */
-export function StoreCard({ store, featured = false }: Props) {
+export function StoreCard({ store, look = "compact" }: Props) {
   return (
     <article
-      className={`relative rounded-20 bg-surface has-[a:active]:opacity-70 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-dock has-[a:hover]:bg-pale ${featured ? "shadow-raised" : ""}`}
+      className={`relative rounded-20 bg-surface has-[a:active]:opacity-70 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-dock has-[a:hover]:bg-pale ${look === "featured" ? "shadow-raised" : ""}`}
     >
       {store.photoUrl === null ? (
         <PlainCard store={store} />
-      ) : featured ? (
-        <FeaturedPhotoCard store={store} photoUrl={store.photoUrl} />
-      ) : (
+      ) : look === "compact" ? (
         <PhotoCard store={store} photoUrl={store.photoUrl} />
+      ) : (
+        <LargePhotoCard store={store} photoUrl={store.photoUrl}>
+          {look === "featured" ? (
+            <>
+              <span className="shrink-0">
+                {CATEGORY_DISPLAY[store.category].label}
+              </span>
+              <span className="truncate">{areaOf(store.address)}</span>
+            </>
+          ) : (
+            <span className="truncate">
+              {summaryOf(store.category, areaOf(store.address))}
+            </span>
+          )}
+        </LargePhotoCard>
       )}
     </article>
   );
@@ -33,7 +50,11 @@ export function StoreCard({ store, featured = false }: Props) {
 
 type PhotoProps = Readonly<{ store: NearbyStore; photoUrl: string }>;
 
-function FeaturedPhotoCard({ store, photoUrl }: PhotoProps) {
+function LargePhotoCard({
+  store,
+  photoUrl,
+  children,
+}: PhotoProps & Readonly<{ children: ReactNode }>) {
   return (
     <>
       <div className="relative">
@@ -57,10 +78,7 @@ function FeaturedPhotoCard({ store, photoUrl }: PhotoProps) {
           <Distance meters={store.distanceMeters} />
         </div>
         <div className="mt-1.5 flex justify-between gap-4 text-meta font-normal text-muted">
-          <span className="shrink-0">
-            {CATEGORY_DISPLAY[store.category].label}
-          </span>
-          <span className="truncate">{areaOf(store.address)}</span>
+          {children}
         </div>
       </div>
     </>

@@ -1,0 +1,19 @@
+/* The attribution, in one line below the navigation. */
+.maplibregl-map {
+  font: inherit;
+}
+.maplibregl-ctrl-bottom-right {
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+}
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+  margin: 0;
+  padding: 0 6px;
+  border-radius: 6px 6px 0 0;
+  background: rgb(255 255 255 / 0.7);
+  color: var(--color-muted);
+  font-size: 10px;
+  line-height: 16px;
+}

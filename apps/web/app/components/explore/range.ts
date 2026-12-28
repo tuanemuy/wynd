@@ -1,6 +1,8 @@
+export type Location = Readonly<{ lat: number; lng: number }>;
+
 /** The part of the world the nearby screen shows the stores of. */
 export type Range = Readonly<{
-  center: Readonly<{ lat: number; lng: number }>;
+  center: Location;
   /** `west > east` means that it crosses the 180th meridian. */
   bounds: Readonly<{
     south: number;
@@ -20,10 +22,10 @@ const DECIMALS = 5;
 const round = (value: number) => Number(value.toFixed(DECIMALS));
 const clampLat = (lat: number) => Math.min(90, Math.max(-90, lat));
 const wrapLng = (lng: number) =>
-  lng < -180 ? lng + 360 : lng > 180 ? lng - 360 : lng;
+  lng < -180 || lng > 180 ? ((((lng + 180) % 360) + 360) % 360) - 180 : lng;
 
 /** The square that holds the circle of the default radius around a point. */
-export function rangeAround({ lat, lng }: Range["center"]): Range {
+export function rangeAround({ lat, lng }: Location): Range {
   const latSpan = DEFAULT_RADIUS_METERS / METERS_PER_DEGREE;
   const lngSpan = latSpan / Math.cos((lat * Math.PI) / 180);
   const everyLng = !(lngSpan < 180);
@@ -74,16 +76,25 @@ export function parseRange(raw: unknown): Range | null {
     : null;
 }
 
-/** Where a point is in a range, as fractions from its top left corner. */
-export function positionIn(
-  { south, west, north, east }: Range["bounds"],
-  { lat, lng }: Range["center"],
-): Readonly<{ x: number; y: number }> {
-  const spanOf = (from: number, to: number) => (to - from + 360) % 360;
-  const width = west === -180 && east === 180 ? 360 : spanOf(west, east);
-  const height = north - south;
+/** The range that a map shows, whose longitudes go on past 180. */
+export function rangeShown(
+  center: Location,
+  bounds: Readonly<{
+    getSouth(): number;
+    getWest(): number;
+    getNorth(): number;
+    getEast(): number;
+  }>,
+): Range {
+  const [west, east] = [bounds.getWest(), bounds.getEast()];
+  const everyLng = east - west >= 360;
   return {
-    x: width === 0 ? 0.5 : spanOf(west, lng) / width,
-    y: height === 0 ? 0.5 : (north - lat) / height,
+    center: { lat: round(center.lat), lng: round(wrapLng(center.lng)) },
+    bounds: {
+      south: round(clampLat(bounds.getSouth())),
+      west: everyLng ? -180 : round(wrapLng(west)),
+      north: round(clampLat(bounds.getNorth())),
+      east: everyLng ? 180 : round(wrapLng(east)),
+    },
   };
 }

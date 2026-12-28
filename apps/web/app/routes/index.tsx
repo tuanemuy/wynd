@@ -1,18 +1,13 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { ExploreHeading } from "@/components/explore/ExploreHeading";
-import { Locate } from "@/components/explore/Locate";
-import { Nearby } from "@/components/explore/Nearby";
-import { formatRange, parseRange } from "@/components/explore/range";
-import { nearbyInputSchema } from "@/components/explore/schema";
+import type { ComponentProps } from "react";
+import { Explore } from "@/components/explore/Explore";
 import {
-  DEFAULT_VIEW,
-  type ExploreSearch,
-  validateExploreSearch,
-} from "@/components/explore/search";
-import { LoadFailure } from "@/components/ui/LoadFailure";
+  destinationsInputSchema,
+  nearbyInputSchema,
+} from "@/components/explore/schema";
+import { validateExploreSearch } from "@/components/explore/search";
 import { Screen } from "@/components/ui/Screen";
-import { ViewSwitch } from "@/components/ui/ViewSwitch";
 import { errorResponseMiddleware } from "@/presentation/errorResponseMiddleware";
 import { buildHead } from "@/presentation/head";
 import { loadServerDeps } from "@/presentation/serverAction";
@@ -39,6 +34,16 @@ const loadNearbyStores = createServerFn({ method: "GET" })
     });
   });
 
+const findDestinations = createServerFn({ method: "GET" })
+  .middleware([errorResponseMiddleware])
+  .validator(validateInput(destinationsInputSchema))
+  .handler(async ({ data }) => {
+    const { container, module } = await loadServerDeps(
+      () => import("@repo/core/application/store/searchDestinations"),
+    );
+    return module.searchDestinations({ container, input: data });
+  });
+
 export const Route = createFileRoute("/")({
   validateSearch: validateExploreSearch,
   loaderDeps: ({ search: { range, categories } }) => ({ range, categories }),
@@ -56,56 +61,37 @@ export const Route = createFileRoute("/")({
   errorComponent: ExploreFailure,
 });
 
-function useUpdateSearch() {
-  const navigate = Route.useNavigate();
-  return (change: Partial<ExploreSearch>) =>
-    navigate({
-      search: (previous) => ({ ...previous, ...change }),
-      replace: true,
-      resetScroll: false,
-    });
-}
-
 function ExplorePage() {
   const { stores } = Route.useLoaderData();
-  const search = Route.useSearch();
-  const update = useUpdateSearch();
-  const range = parseRange(search.range);
-
-  return (
-    <Screen current="explore">
-      <h1 className="sr-only">周辺のお店</h1>
-      {range === null || stores === null ? (
-        <Locate onLocate={(found) => update({ range: formatRange(found) })} />
-      ) : (
-        <Nearby
-          range={range}
-          requestKey={`${search.range}/${search.categories ?? ""}`}
-          result={stores}
-          view={search.view ?? DEFAULT_VIEW}
-          onViewChange={(view) => update({ view })}
-        />
-      )}
-    </Screen>
-  );
+  return <ExploreScreen result={stores} />;
 }
 
 function ExploreFailure() {
+  return <ExploreScreen result={null} />;
+}
+
+function ExploreScreen({
+  result,
+}: Pick<ComponentProps<typeof Explore>, "result">) {
   const router = useRouter();
-  const search = Route.useSearch();
-  const update = useUpdateSearch();
+  const navigate = Route.useNavigate();
   return (
     <Screen current="explore">
-      <h1 className="sr-only">周辺のお店</h1>
-      <ExploreHeading
-        controls={
-          <ViewSwitch
-            view={search.view ?? DEFAULT_VIEW}
-            onChange={(view) => update({ view })}
-          />
+      <Explore
+        search={Route.useSearch()}
+        result={result}
+        onRetry={() => router.invalidate()}
+        onChange={(change) =>
+          navigate({
+            search: (previous) =>
+              validateExploreSearch({ ...previous, ...change }),
+            replace: true,
+            resetScroll: false,
+          })
         }
+        findStores={(request) => loadNearbyStores({ data: request })}
+        findDestinations={(query) => findDestinations({ data: { query } })}
       />
-      <LoadFailure onRetry={() => router.invalidate()} />
     </Screen>
   );
 }

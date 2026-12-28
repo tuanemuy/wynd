@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaOf } from "../area";
+import { areaOf, placeNameOf } from "../area";
 import { displayDistance } from "../distance";
 
 describe("areaOf", () => {
@@ -32,6 +32,16 @@ describe("areaOf", () => {
     ["どこかの島", null],
   ])("shows %s as %s", (address, area) => {
     expect(areaOf(address)).toBe(area);
+  });
+});
+
+describe("placeNameOf", () => {
+  it.each([
+    ["京都府京都市中京区六角通3-4", "京都市中京区 六角通"],
+    ["東京都渋谷区1-2-3", "渋谷区"],
+    ["どこかの島", null],
+  ])("shows %s as %s", (address, name) => {
+    expect(placeNameOf(address)).toBe(name);
   });
 });
 

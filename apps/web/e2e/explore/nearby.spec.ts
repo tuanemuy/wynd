@@ -3,6 +3,7 @@ import {
   CROWDED_TOWN,
   HEIGHT,
   layoutProblems,
+  mapOf,
   NOWHERE,
   SERVER_FUNCTIONS,
   standAt,
@@ -12,6 +13,7 @@ import {
 
 const stores = (page: Page) =>
   page.getByRole("list", { name: "周辺のお店" }).getByRole("heading");
+const pins = (page: Page) => mapOf(page).getByRole("button");
 
 const TOWN_STORES = [
   "喫茶 水音",
@@ -21,11 +23,11 @@ const TOWN_STORES = [
   "鴨川のほとりで季節の野菜と発酵のごはんをゆっくり食べられる小さな食堂 みなも",
 ];
 
-test("opening the app lists the listed stores around the location, nearest first", async ({
+test("the list has the listed stores around the location, nearest first", async ({
   page,
 }) => {
   await standAt(page, TOWN);
-  await page.goto("/");
+  await page.goto("/?view=list");
 
   // Neither the closed store, the withdrawn one, the draft nor the merged one.
   await expect(stores(page)).toHaveText(TOWN_STORES);
@@ -39,7 +41,7 @@ test("the view changes without a change of the range or another load", async ({
   page,
 }) => {
   await standAt(page, TOWN);
-  await page.goto("/");
+  await page.goto("/?view=list");
   await expect(stores(page)).toHaveCount(5);
   const { searchParams } = new URL(page.url());
   const requests: string[] = [];
@@ -48,10 +50,8 @@ test("the view changes without a change of the range or another load", async ({
   });
 
   await page.getByRole("button", { name: "地図", exact: true }).click();
-  await expect(page).toHaveURL(/view=map/);
-  await expect(
-    page.getByRole("list", { name: "地図のお店" }).getByRole("button"),
-  ).toHaveCount(5);
+  await expect(page).not.toHaveURL(/view=/);
+  await expect(pins(page)).toHaveCount(5);
   expect(new URL(page.url()).searchParams.get("range")).toBe(
     searchParams.get("range"),
   );
@@ -65,7 +65,7 @@ test("going back from a store keeps the range, the categories and the view, and 
   page,
 }) => {
   await standAt(page, TOWN);
-  await page.goto("/?view=map&categories=shopping,bar");
+  await page.goto("/?categories=shopping,bar");
   await page.getByRole("button", { name: "立ち飲み たかせ" }).click();
   await expect(page.getByRole("article")).toContainText("お酒");
   await page.waitForLoadState("networkidle");
@@ -81,16 +81,14 @@ test("going back from a store keeps the range, the categories and the view, and 
   await page.getByRole("button", { name: "戻る" }).click();
   await reload;
   await expect(page).toHaveURL(opened);
-  await expect(
-    page.getByRole("list", { name: "地図のお店" }).getByRole("button"),
-  ).toHaveCount(3);
+  await expect(pins(page)).toHaveCount(3);
 });
 
 test("going back to the list returns to where it was scrolled", async ({
   page,
 }) => {
   await standAt(page, CROWDED_TOWN);
-  await page.goto("/");
+  await page.goto("/?view=list");
   const store = page.getByRole("link", { name: "見本の店 40", exact: true });
   await store.scrollIntoViewIfNeeded();
   // The position is taken from the scroll event, which a click in the same
@@ -108,44 +106,31 @@ test("going back to the list returns to where it was scrolled", async ({
 
 test("without a location, the last range is shown", async ({ page }) => {
   await standAt(page, TOWN);
-  await page.goto("/");
+  await page.goto("/?view=list");
   await expect(stores(page)).toHaveCount(5);
 
   await page.context().clearPermissions();
-  await page.goto("/");
+  await page.goto("/?view=list");
   await expect(stores(page)).toHaveText(TOWN_STORES);
-});
-
-test("without a location and a last range, the location can be tried again", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "Choose a location" }),
-  ).toBeVisible();
-
-  await standAt(page, TOWN);
-  await page.getByRole("button", { name: "現在地を使う" }).click();
-  await expect(stores(page)).toHaveCount(5);
 });
 
 test("a broken range in the URL is ignored", async ({ page }) => {
   await standAt(page, TOWN);
   await page.goto("/?range=1,2,3&categories=nothing&view=globe");
-  await expect(stores(page)).toHaveCount(5);
+  await expect(pins(page)).toHaveCount(5);
 });
 
 test("a range without stores says so and leads to the map", async ({
   page,
 }) => {
   await standAt(page, NOWHERE);
-  await page.goto("/");
+  await page.goto("/?view=list");
   await expect(
     page.getByRole("heading", { name: "No places found" }),
   ).toBeVisible();
   await expect(page.getByText("0件 · 中心から近い順")).toBeVisible();
   await page.getByRole("button", { name: "地図に戻る" }).click();
-  await expect(page).toHaveURL(/view=map/);
+  await expect(page).not.toHaveURL(/view=/);
   await expect(
     page.getByRole("heading", { name: "No places found" }),
   ).toBeVisible();
@@ -155,7 +140,7 @@ test("more stores than can be shown are cut at 300, and it says so", async ({
   page,
 }) => {
   await standAt(page, CROWDED_TOWN);
-  await page.goto("/");
+  await page.goto("/?view=list");
   await expect(page.getByText("Showing nearby places first")).toBeVisible();
   await expect(stores(page)).toHaveCount(300);
   await expect(stores(page).first()).toHaveText("見本の店 1");
@@ -175,7 +160,7 @@ test("the loading shows, and a failure keeps the range for another try", async (
     await held;
     await route.abort();
   });
-  await page.goto("/");
+  await page.goto("/?view=list");
   await expect(page.getByText("読み込み中")).toBeAttached();
   release();
 
@@ -197,6 +182,7 @@ test("going back to the stores without a connection fails with the range kept", 
   // The nearby screen has not been shown in this document.
   await page.goto("/stores/seed-mizune");
   await page.getByRole("link", { name: "周辺へ" }).click();
+  await page.getByRole("button", { name: "一覧" }).click();
   await expect(stores(page)).toHaveCount(5);
   await page.waitForLoadState("networkidle");
   const opened = page.url();
@@ -218,7 +204,7 @@ for (const width of WIDTHS) {
   test(`the nearby screen fits a ${width}px wide screen`, async ({ page }) => {
     await page.setViewportSize({ width, height: HEIGHT });
     await standAt(page, TOWN);
-    await page.goto("/");
+    await page.goto("/?view=list");
     await expect(stores(page)).toHaveCount(5);
     expect(await layoutProblems(page)).toEqual([]);
 

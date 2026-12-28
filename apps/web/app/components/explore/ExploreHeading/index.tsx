@@ -2,17 +2,16 @@ import type { ReactNode } from "react";
 
 /** What the list shows, beside the switch of the view. */
 export function ExploreHeading({
-  count = null,
+  text,
   controls,
 }: {
-  /** `null` while it is not known, or when it is not all there is. */
-  count?: number | null;
+  text: string;
   controls: ReactNode;
 }) {
   return (
-    <div className="mb-4 flex items-center justify-between gap-3">
-      <p className="text-meta font-normal text-muted [word-spacing:2.5px]">
-        {count === null ? "" : `${count}件 · `}中心から近い順
+    <div className="mt-[17px] mb-3 flex items-center justify-between gap-3">
+      <p className="min-w-0 truncate text-meta font-normal text-muted [word-spacing:2.5px]">
+        {text}
       </p>
       {controls}
     </div>

@@ -51,6 +51,7 @@
 
   --shadow-*: initial;
   --shadow-raised: 0 4px 12px rgb(10 9 9 / 0.1);
+  --drop-shadow-pin: 0 3px 5px rgb(10 9 9 / 0.16);
 
   --border-width-field: 1.5px;
 
