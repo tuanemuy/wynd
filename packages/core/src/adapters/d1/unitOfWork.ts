@@ -36,10 +36,21 @@ async function attempt<T>(
   } catch (error) {
     // What `work` read may have changed between two reads, and an error drawn
     // from such a mix is not a result.
-    if (await scope.rollback()) throw error;
+    if (await holdsAfter(error, scope)) throw error;
     return { settled: false };
   }
   return (await scope.commit()) ? { settled: true, value } : { settled: false };
+}
+
+async function holdsAfter(thrown: unknown, scope: Scope): Promise<boolean> {
+  try {
+    return await scope.rollback();
+  } catch (failure) {
+    throw databaseError(
+      "A unit of work threw, and then its reads could not be validated",
+      new AggregateError([thrown, failure]),
+    );
+  }
 }
 
 async function runInScope<T>(

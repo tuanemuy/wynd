@@ -1,7 +1,7 @@
 import type { GeoPoint } from "@repo/core/domain/shared/geo";
 import type { InvalidOneLineText } from "@repo/core/domain/shared/oneLineText";
 import { OneLineText } from "@repo/core/domain/shared/oneLineText";
-import type { Result } from "@repo/core/lib/result";
+import { err, ok, type Result } from "@repo/core/lib/result";
 
 declare const storeBrand: unique symbol;
 
@@ -76,8 +76,39 @@ export type StoreLink = Readonly<{ url: string; key: LinkKey }> &
     | Readonly<{ kind: "website"; handle: null }>
   );
 
+export const BIO_MAX_LENGTH = 1000;
+
 /** A profile with neither value does not exist: the store holds `null`. */
-export type StoreProfile = Readonly<
-  | { iconKey: ImageKey; bio: string | null }
-  | { iconKey: ImageKey | null; bio: string }
+export type StoreProfile = Branded<
+  Readonly<
+    | { iconKey: ImageKey; bio: string | null }
+    | { iconKey: ImageKey | null; bio: string }
+  >,
+  "StoreProfile"
 >;
+
+export type InvalidBio = Readonly<{ kind: "InvalidBio" }>;
+
+export const StoreProfile = {
+  /**
+   * An empty `bio` means that there is none. `null` stands for no profile.
+   * Characters are counted as code points.
+   */
+  create: ({
+    iconKey,
+    bio,
+  }: {
+    iconKey: ImageKey | null;
+    bio: string | null;
+  }): Result<StoreProfile | null, InvalidBio> => {
+    if (bio !== null && [...bio].length > BIO_MAX_LENGTH) {
+      return err({ kind: "InvalidBio" });
+    }
+    const text = bio === "" ? null : bio;
+    return ok(
+      iconKey === null && text === null
+        ? null
+        : ({ iconKey, bio: text } as StoreProfile),
+    );
+  },
+};

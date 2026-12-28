@@ -3,11 +3,11 @@ import type { SaveRepository } from "@repo/core/domain/bookmark/ports/saveReposi
 import { Memo, VisitId } from "@repo/core/domain/bookmark/valueObject";
 import { StoreId, UserId } from "@repo/core/domain/shared/id";
 import { err, ok } from "@repo/core/lib/result";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { saves } from "../schema";
 import type { Scope } from "../scope";
-import { rehydrate, valid } from "./rehydrate";
+import { checkUnique, rehydrate, valid } from "./rehydrate";
 
 type SaveRow = typeof saves.$inferSelect;
 
@@ -16,43 +16,44 @@ const visitsSchema = z.array(z.object({ id: z.string(), visitedAt: z.int() }));
 const visitsToJson = (visits: readonly Visit[]) =>
   visits.map(({ id, visitedAt }) => ({ id, visitedAt: visitedAt.getTime() }));
 
+const toRow = (save: Save): SaveRow => ({
+  ...save,
+  visits: visitsToJson(save.visits),
+});
+
 function toSave(row: SaveRow): Save {
-  return rehydrate(`save of ${row.storeId}`, () => ({
-    userId: UserId.create(row.userId),
-    storeId: StoreId.create(row.storeId),
-    savedAt: row.savedAt,
-    visits: visitsSchema.parse(row.visits).map(({ id, visitedAt }) => ({
-      id: VisitId.create(id),
-      visitedAt: new Date(visitedAt),
-    })),
-    memo: row.memo === null ? null : valid(Memo.parse(row.memo)),
-  }));
+  return rehydrate(
+    `save of ${row.storeId}`,
+    row,
+    () => {
+      const visits = visitsSchema.parse(row.visits);
+      checkUnique(
+        visits.map((visit) => visit.id),
+        "The visits repeat an id",
+      );
+      return {
+        userId: UserId.create(row.userId),
+        storeId: StoreId.create(row.storeId),
+        savedAt: row.savedAt,
+        visits: visits.map(({ id, visitedAt }) => ({
+          id: VisitId.create(id),
+          visitedAt: new Date(visitedAt),
+        })),
+        memo: row.memo === null ? null : valid(Memo.parse(row.memo)),
+      };
+    },
+    toRow,
+  );
 }
 
 export function createSaveRepository(scope: Scope): SaveRepository {
-  const at = (userId: UserId, storeId: StoreId) =>
-    and(eq(saves.userId, userId), eq(saves.storeId, storeId));
-
-  // Reads the key alone, so that writes of the same save do not contend.
-  const isStored = async (userId: UserId, storeId: StoreId) => {
-    const row = await scope.read((db) =>
-      db
-        .select({ storeId: saves.storeId })
-        .from(saves)
-        .where(at(userId, storeId))
-        .get(),
-    );
-    return row !== undefined;
-  };
-
-  const put = (save: Save) =>
-    scope.put(saves, { ...save, visits: visitsToJson(save.visits) });
+  // Looks the key up alone, so that writes of the same save do not contend.
+  const isStored = async (userId: UserId, storeId: StoreId) =>
+    (await scope.lookup(saves, { userId, storeId }, [])) !== undefined;
 
   return {
     find: async (userId, storeId) => {
-      const row = await scope.read((db) =>
-        db.select().from(saves).where(at(userId, storeId)).get(),
-      );
+      const row = await scope.lookup(saves, { userId, storeId });
       return row ? toSave(row) : null;
     },
 
@@ -85,7 +86,7 @@ export function createSaveRepository(scope: Scope): SaveRepository {
       if (await isStored(save.userId, save.storeId)) {
         return err({ kind: "AlreadySaved" });
       }
-      put(save);
+      scope.put(saves, toRow(save));
       return ok();
     },
 
@@ -93,7 +94,7 @@ export function createSaveRepository(scope: Scope): SaveRepository {
       if (!(await isStored(save.userId, save.storeId))) {
         return err({ kind: "NotSaved" });
       }
-      put(save);
+      scope.put(saves, toRow(save));
       return ok();
     },
 

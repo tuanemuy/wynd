@@ -9,24 +9,29 @@ How wynd stores data on D1, and what D1 does not do for you. The app keeps its d
 - **An aggregate is one row.** One statement then reads all of it, and there is one thing to validate at commit. Lists inside it are JSON in the row. The columns a form of the aggregate does not have are `null`.
 - **A side table exists only for uniqueness or for a search.** `store_links` makes a link belong to one store. The repository of the aggregate writes it in the same scope.
 - **Foreign keys do not cascade.** A scope would not see the rows a cascade deletes. The caller deletes them.
-- **What a row holds is checked when it is read.** A row that breaks the rules of the domain is a `SystemError` with `DATA_INTEGRITY_ERROR`.
+- **What a row holds is checked when it is read.** A row that breaks the rules of the domain, or that the app would not have written in that form, is a `SystemError` with `DATA_INTEGRITY_ERROR` (`repositories/rehydrate.ts`). Rules over several rows are not part of it, except those the schema enforces.
 
 ## The unit of work on D1
 
 D1 has no interactive transaction, only an atomic `batch`. `packages/core/src/adapters/d1/scope.ts` builds a serializable scope on that:
 
-1. Writes stay in memory. A read sees them through CTEs that shadow the written tables.
-2. Every read is recorded, with the rows it returned.
-3. The commit is one `batch`: it repeats every read and compares the rows, then deletes and inserts. A row that differs makes a statement insert `NULL` into `_uow_guard`, which rolls the whole batch back.
+1. Writes stay in memory. A query sees them through CTEs that shadow the written tables, and a lookup by primary key takes them directly.
+2. Queries, with the rows they returned, and writes go into a log, in order.
+3. The commit replays the log in one `batch`. It repeats each query on the tables, which by then have the writes that came before it, and compares the rows. A row that differs makes a statement insert `NULL` into `_uow_guard`, which rolls the whole batch back. Lookups are compared first, all in one statement.
 4. A scope that failed the comparison runs again from the start.
+
+A scope that threw is replayed in the same way and then rolled back, because an error drawn from reads that did not belong together is not a result. When that fails too, the `SystemError` has both errors in the `AggregateError` of its `cause`.
+
+The log holds each write and each result once, so a scope needs memory in proportion to the data it touches. Moving 2,000 saves with five visits and a memo of 100 characters each takes about 36 MB of heap, of the 128 MB of a Worker.
 
 So a decision is protected together with everything it rested on: another row, a count, the absence of a record. There is no need for a conditional write or a version check against other scopes.
 
 What this asks of a repository:
 
-- **Read only the columns the method needs.** A read that returns the same rows does not contend, whatever else changed. An existence check selects the key, not the row.
+- **Find a row by its primary key with `scope.lookup`.** Lookups made at once are one query, and they cost nothing for the earlier writes of the scope. Every `scope.read` is a round trip and sends those writes along, so don't call it once per item of a list.
+- **Read only the columns the method needs.** A read that returns the same rows does not contend, whatever else changed. An existence check looks up no column at all.
 - **End the `ORDER BY` with a unique column** when the order matters. The comparison goes by position, and ties may come back in another order. Without `ORDER BY` the rows are compared as a set.
-- **Write with `scope.put` and `scope.remove`** only, by primary key. `put` replaces the row, so check first when the row must be new.
+- **Write with `scope.put` and `scope.remove`** only, by primary key. `put` replaces the row, so check first when the row must be new. A unique value has to be free when it is written: release it in an earlier call or in the same one.
 - **Refer to tables through Drizzle**, also inside `sql`. A scope finds the tables to shadow by their quoted names.
 
 ## D1 limits

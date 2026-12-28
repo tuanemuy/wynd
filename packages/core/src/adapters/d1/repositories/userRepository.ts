@@ -19,28 +19,28 @@ function toRow(user: User): UserRow {
   };
 }
 
-function toUser({ id, email, role, createdAt }: UserRow): User {
-  return rehydrate(`user ${id}`, () => {
-    const base = { id: UserId.create(id), createdAt };
-    return email === null || role === null
-      ? { kind: "guest", ...base }
-      : { kind: "member", ...base, email: valid(Email.parse(email)), role };
-  });
+function toUser(row: UserRow): User {
+  return rehydrate(
+    `user ${row.id}`,
+    row,
+    (): User => {
+      const { id, email, role, createdAt } = row;
+      const base = { id: UserId.create(id), createdAt };
+      return email === null || role === null
+        ? { kind: "guest", ...base }
+        : { kind: "member", ...base, email: valid(Email.parse(email)), role };
+    },
+    toRow,
+  );
 }
 
 export function createUserRepository(scope: Scope): UserRepository {
-  const isStored = async (id: UserId) => {
-    const row = await scope.read((db) =>
-      db.select({ id: users.id }).from(users).where(eq(users.id, id)).get(),
-    );
-    return row !== undefined;
-  };
+  const isStored = async (id: UserId) =>
+    (await scope.lookup(users, { id }, [])) !== undefined;
 
   return {
     findById: async (id) => {
-      const row = await scope.read((db) =>
-        db.select().from(users).where(eq(users.id, id)).get(),
-      );
+      const row = await scope.lookup(users, { id });
       return row ? toUser(row) : null;
     },
 

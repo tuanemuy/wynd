@@ -16,11 +16,18 @@ import {
   SOCIAL_LINK_KINDS,
   type StoreLink,
   StoreName,
-  type StoreProfile,
+  StoreProfile,
 } from "@repo/core/domain/store/valueObject";
 import { z } from "zod";
 import type { stores } from "../schema";
-import { present, rehydrate, valid } from "./rehydrate";
+import {
+  check,
+  checkUnique,
+  present,
+  rehydrate,
+  valid,
+  validVersion,
+} from "./rehydrate";
 
 export type StoreRow = typeof stores.$inferSelect;
 
@@ -124,18 +131,42 @@ function toPlace(row: StoreRow): Place | null {
 }
 
 function toProfile({ iconKey, bio }: StoreRow): StoreProfile | null {
-  if (iconKey !== null) return { iconKey: iconKey as ImageKey, bio };
-  return bio === null ? null : { iconKey, bio };
+  const profile = StoreProfile.create({
+    iconKey: iconKey as ImageKey | null,
+    bio,
+  });
+  if (!profile.ok) throw new Error("The bio is too long");
+  return profile.value;
 }
 
-function toOwnership(row: StoreRow): Ownership | null {
+function toLinks(row: StoreRow): z.output<typeof linksSchema> {
+  const links = linksSchema.parse(row.links);
+  checkUnique(
+    links.map((link) => link.key),
+    "The links repeat a key",
+  );
+  for (const { kind, handle, key } of links) {
+    check(
+      handle === null || key === `${kind}:${handle}`,
+      "The key of a link is not that of its account",
+    );
+  }
+  return links;
+}
+
+function toOwnership(
+  row: StoreRow,
+  links: readonly StoreLink[],
+): Ownership | null {
   if (row.ownerProvider === null) return null;
+  const link = links.find(
+    ({ kind, key }) => kind === row.ownerProvider && key === row.ownerLinkKey,
+  );
+  if (!link) throw new Error("The store does not have the link of its owner");
+  if (!row.ownerAccountId) throw new Error("The account of the owner is empty");
   return {
-    identity: {
-      provider: row.ownerProvider,
-      accountId: present(row.ownerAccountId),
-    },
-    linkKey: linkKey.parse(row.ownerLinkKey),
+    identity: { provider: row.ownerProvider, accountId: row.ownerAccountId },
+    linkKey: link.key,
     photoKey: row.photoKey as ImageKey | null,
   };
 }
@@ -153,8 +184,11 @@ function toDraftStatus(row: StoreRow): DraftStatus {
   }
 }
 
-function toPublication(row: StoreRow): Publication {
-  const ownership = toOwnership(row);
+function toPublication(
+  row: StoreRow,
+  links: readonly StoreLink[],
+): Publication {
+  const ownership = toOwnership(row, links);
   switch (row.status) {
     case "listed":
       if (row.review === "settled") {
@@ -179,35 +213,37 @@ function toPublication(row: StoreRow): Publication {
 }
 
 export function toStore(row: StoreRow): Store {
-  return rehydrate(`store ${row.id}`, () => {
-    const id = StoreId.create(row.id);
-    if (row.kind === "merged") {
-      return {
+  return rehydrate(`store ${row.id}`, row, () => buildStore(row), toStoreRow);
+}
+
+function buildStore(row: StoreRow): Store {
+  const id = StoreId.create(row.id);
+  const version = validVersion(row.version);
+  if (row.kind === "merged") {
+    const mergedInto = StoreId.create(present(row.mergedInto));
+    check(mergedInto !== id, "The store is merged into itself");
+    return { kind: row.kind, id, mergedInto, version };
+  }
+  check(row.placeRef !== "", "The place reference is empty");
+  const links = toLinks(row);
+  const base = {
+    id,
+    links,
+    category: present(row.category),
+    profile: toProfile(row),
+    placeRef: row.placeRef as PlaceRef | null,
+    favored: present(row.favored),
+    createdAt: present(row.createdAt),
+    version,
+  };
+  const name = row.name === null ? null : valid(StoreName.parse(row.name));
+  return row.kind === "draft"
+    ? { kind: row.kind, ...base, name, status: toDraftStatus(row) }
+    : {
         kind: row.kind,
-        id,
-        mergedInto: StoreId.create(present(row.mergedInto)),
-        version: row.version,
+        ...base,
+        name: present(name),
+        place: present(toPlace(row)),
+        ...toPublication(row, links),
       };
-    }
-    const base = {
-      id,
-      links: linksSchema.parse(row.links) satisfies StoreLink[],
-      category: present(row.category),
-      profile: toProfile(row),
-      placeRef: row.placeRef as PlaceRef | null,
-      favored: present(row.favored),
-      createdAt: present(row.createdAt),
-      version: row.version,
-    };
-    const name = row.name === null ? null : valid(StoreName.parse(row.name));
-    return row.kind === "draft"
-      ? { kind: row.kind, ...base, name, status: toDraftStatus(row) }
-      : {
-          kind: row.kind,
-          ...base,
-          name: present(name),
-          place: present(toPlace(row)),
-          ...toPublication(row),
-        };
-  });
 }

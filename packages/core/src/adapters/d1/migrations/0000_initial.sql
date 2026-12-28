@@ -74,7 +74,8 @@ CREATE TABLE `surveys` (
 );
 --> statement-breakpoint
 CREATE TABLE `_uow_guard` (
-	`ok` integer NOT NULL
+	`holds` integer NOT NULL,
+	`keeps` integer NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE `users` (

@@ -10,20 +10,38 @@ import {
   type SQLiteTable,
 } from "drizzle-orm/sqlite-core";
 import { drizzle, type SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
-import { databaseError } from "./errors";
+import { databaseError, dataIntegrityError } from "./errors";
 import { uowGuard } from "./schema";
 
 type Cell = string | number | null;
 type Row = readonly Cell[];
 type Statement = Readonly<{ sql: string; params: readonly Cell[] }>;
-type Read = Statement & Readonly<{ rows: readonly Row[] }>;
+type Query = Readonly<{ kind: "query"; rows: readonly Row[] }> & Statement;
 
-type TableWrites = Readonly<{
+type Table = Readonly<{
   name: string;
   columns: readonly SQLiteColumn[];
   key: readonly SQLiteColumn[];
-  /** The last write of each key. `null` deletes the row. */
-  rows: Map<string, Readonly<{ key: Row; row: Row | null }>>;
+}>;
+
+/** The last write of each key. `null` deletes the row. */
+type Writes = Readonly<{
+  kind: "writes";
+  tables: Map<Table, Map<string, Readonly<{ key: Row; row: Row | null }>>>;
+}>;
+
+/** Lookups of the same columns of a table, by primary key. */
+type Lookups = Readonly<{
+  table: Table;
+  columns: readonly SQLiteColumn[];
+  found: Map<string, Promise<Row | null>>;
+  /** What the database held. */
+  seen: { key: Row; row: Row | null }[];
+}>;
+
+type LookupBatch = Readonly<{
+  keys: Row[];
+  rows: Promise<ReadonlyMap<string, Row>>;
 }>;
 
 type SelectOnly = Pick<SqliteRemoteDatabase, "select">;
@@ -31,7 +49,13 @@ type SelectOnly = Pick<SqliteRemoteDatabase, "select">;
 // D1 refuses a value over 2 MB. A UTF-16 unit takes 3 bytes in UTF-8 at most.
 const MAX_JSON_LENGTH = 500_000;
 
-const GUARD = quote(getTableConfig(uowGuard).name);
+const GUARD_NAME = getTableConfig(uowGuard).name;
+const GUARD = quote(GUARD_NAME);
+const FAIL = `INSERT INTO ${GUARD} SELECT NULL, 1`;
+const UNDO: Statement = {
+  sql: `INSERT INTO ${GUARD} VALUES (1, NULL)`,
+  params: [],
+};
 
 function quote(name: string): string {
   return `"${name}"`;
@@ -89,54 +113,127 @@ function encode(column: SQLiteColumn, value: unknown): Cell {
     : encoded;
 }
 
+function decodeCell(column: SQLiteColumn, cell: Cell): unknown {
+  if (cell === null) return null;
+  try {
+    return column.mapFromDriverValue(cell);
+  } catch (error) {
+    throw undecodable(error);
+  }
+}
+
+const undecodable = (error: unknown) =>
+  dataIntegrityError("A stored value is not valid JSON", error);
+
 /**
  * One attempt at a unit of work. D1 has no interactive transaction, only an
  * atomic `batch`, so a scope validates at commit:
  *
- * - Writes stay in memory. A read sees them through CTEs that shadow the
+ * - Writes stay in memory. A query sees them through CTEs that shadow the
  *   written tables.
- * - Every read is recorded. The commit repeats all of them and compares the
- *   rows before it writes, in one batch. If they still hold, the scope has the
- *   result it would have had running alone at that moment.
+ * - Queries and writes are logged in order. The commit replays the log in one
+ *   batch: it repeats each query on the tables, which by then have the writes
+ *   that came before it, and compares the rows. If they all hold, the scope has
+ *   the result it would have had running alone at that moment.
  *
- * A read of several rows needs an `ORDER BY` that leaves no ties when their
+ * The log therefore holds each write and each result once. What a query was
+ * given of the earlier writes is not kept, since that grows with their square.
+ *
+ * A query of several rows needs an `ORDER BY` that leaves no ties when their
  * order matters. Without `ORDER BY` the rows are compared as a set.
  */
 export class Scope {
-  private readonly writes = new Map<SQLiteTable, TableWrites>();
-  private readonly reads: Read[] = [];
+  private readonly tables = new Map<SQLiteTable, Table>();
+  private readonly written: Writes = { kind: "writes", tables: new Map() };
+  private readonly log: (Query | Writes)[] = [];
+  private readonly lookups = new Map<string, Lookups>();
+  private readonly batches = new Map<Lookups, LookupBatch>();
   private readonly selectOnly: SelectOnly;
   private pendingReads = 0;
+  private statementsRead = 0;
   private open = true;
 
   constructor(private readonly d1: D1Database) {
     this.selectOnly = drizzle(async (sql, params, method) => {
-      const rows = await this.execute(sql, params as Cell[]);
+      const rows = await this.query(sql, params as Cell[]);
       return { rows: (method === "get" ? rows[0] : rows) as unknown[] };
     });
+  }
+
+  /**
+   * Finds a row by its primary key. Prefer it to `read`: lookups made at once
+   * are one query, and the earlier writes of the scope cost it nothing. Ask
+   * only for the columns that matter, because a change of another one is then
+   * no contention. The default is all of them.
+   */
+  async lookup<
+    T extends SQLiteTable,
+    K extends keyof T["$inferSelect"] & string = keyof T["$inferSelect"] &
+      string,
+  >(
+    table: T,
+    key: Partial<T["$inferInsert"]>,
+    columns = Object.keys(getTableColumns(table)) as unknown as readonly K[],
+  ): Promise<Pick<T["$inferSelect"], K> | undefined> {
+    this.assertOpen();
+    const info = this.tableOf(table);
+    const keyCells = keyOf(info, cellsOf(table, key));
+    const keyId = JSON.stringify(keyCells);
+    const properties = getTableColumns(table) as Record<string, SQLiteColumn>;
+    const selected = columns.map((each) => properties[each] as SQLiteColumn);
+
+    const decode = (row: Row | null) => {
+      if (row === null) return undefined;
+      const entries = selected.map((column, i) => {
+        const cell = row[i] ?? null;
+        return [columns[i], decodeCell(column, cell)];
+      });
+      return Object.fromEntries(entries) as Pick<T["$inferSelect"], K>;
+    };
+
+    const own = this.written.tables.get(info)?.get(keyId)?.row;
+    if (own !== undefined) {
+      return decode(
+        own && selected.map((each) => own[info.columns.indexOf(each)] ?? null),
+      );
+    }
+
+    const groupId = JSON.stringify([info.name, columns]);
+    const group: Lookups = this.lookups.get(groupId) ?? {
+      table: info,
+      columns: selected,
+      found: new Map(),
+      seen: [],
+    };
+    this.lookups.set(groupId, group);
+    const found =
+      group.found.get(keyId) ?? this.pending(this.find(group, keyCells, keyId));
+    group.found.set(keyId, found);
+    return decode(await found);
   }
 
   /** Runs a query built with Drizzle, on top of the writes of this scope. */
   async read<T>(query: (db: SelectOnly) => Promise<T>): Promise<T> {
     this.assertOpen();
-    this.pendingReads += 1;
     try {
-      return await query(this.selectOnly);
+      return await this.pending(query(this.selectOnly));
     } catch (error) {
       // Drizzle wraps what the driver throws, with the parameters in the message.
       const { cause } = error as { cause?: unknown };
-      throw isSystemError(cause) ? cause : error;
-    } finally {
-      this.pendingReads -= 1;
+      if (isSystemError(cause)) throw cause;
+      throw (error as Error).name === "SyntaxError"
+        ? undecodable(error)
+        : error;
     }
   }
 
   /** Inserts the row, or replaces the one with the same primary key. */
   put<T extends SQLiteTable>(table: T, value: T["$inferInsert"]): void {
-    const writes = this.writesOf(table);
-    const cells = this.cellsOf(table, value);
-    const row = writes.columns.map((column) => cells.get(column.name) ?? null);
-    this.write(writes, cells, row);
+    this.assertOpen();
+    const info = this.tableOf(table);
+    const cells = cellsOf(table, value);
+    const row = info.columns.map((column) => cells.get(column.name) ?? null);
+    this.write(info, keyOf(info, cells), row);
   }
 
   /** Deletes the row with the given primary key. */
@@ -144,7 +241,9 @@ export class Scope {
     table: T,
     key: Partial<T["$inferInsert"]>,
   ): void {
-    this.write(this.writesOf(table), this.cellsOf(table, key), null);
+    this.assertOpen();
+    const info = this.tableOf(table);
+    this.write(info, keyOf(info, cellsOf(table, key)), null);
   }
 
   /** Returns `false`, having written nothing, when a read no longer holds. */
@@ -152,46 +251,121 @@ export class Scope {
     if (this.pendingReads > 0) {
       throw new Error("A unit of work returned before its calls had finished");
     }
-    return this.close([...this.writes.values()]);
+    return this.close(
+      this.log.some((entry) => entry.kind === "writes"),
+      [],
+    );
   }
 
   /** Closes the scope without writing. Returns whether the reads still hold. */
   async rollback(): Promise<boolean> {
-    return this.close([]);
+    // A query that came after a write can only be repeated after that write, so
+    // the log is replayed here too, and then undone.
+    return this.close(false, [UNDO]);
   }
 
-  private async close(writes: readonly TableWrites[]): Promise<boolean> {
+  private async close(
+    writes: boolean,
+    last: readonly Statement[],
+  ): Promise<boolean> {
     this.assertOpen();
     this.open = false;
     // One read is one statement, so it was consistent by itself.
-    if (writes.length === 0 && this.reads.length <= 1) return true;
-    const statements = [...this.reads.map(validation), ...flush(writes)];
+    if (!writes && this.statementsRead <= 1) return true;
+    const statements = [
+      // A lookup asks the database only for a key the scope has not written, so
+      // it holds before all writes.
+      ...[...this.lookups.values()].flatMap(validateLookups),
+      { sql: "PRAGMA defer_foreign_keys = ON", params: [] },
+      ...this.log.flatMap((entry) =>
+        entry.kind === "query" ? [validateQuery(entry)] : flush(entry),
+      ),
+      ...last,
+    ];
     try {
       await this.d1.batch(statements.map((each) => this.prepare(each)));
       return true;
     } catch (error) {
-      if (error instanceof Error && error.message.includes("_uow_guard.ok")) {
-        return false;
-      }
-      throw databaseError("Failed to commit", error);
+      const message = error instanceof Error ? error.message : "";
+      if (message.includes(`${GUARD_NAME}.holds`)) return false;
+      if (message.includes(`${GUARD_NAME}.keeps`)) return true;
+      throw databaseError("Failed to validate or write", error);
     }
   }
 
-  private async execute(sql: string, params: readonly Cell[]) {
-    const statement = this.shadowed(sql, params);
-    const rows = await this.prepare(statement)
-      .raw<Row>()
-      .catch((error: unknown) => {
-        throw databaseError("Failed to read", error);
-      });
-    this.reads.push({ ...statement, rows });
+  private async pending<T>(read: Promise<T>): Promise<T> {
+    this.pendingReads += 1;
+    try {
+      return await read;
+    } finally {
+      this.pendingReads -= 1;
+    }
+  }
+
+  private async execute(statement: Statement): Promise<readonly Row[]> {
+    this.statementsRead += 1;
+    try {
+      return await this.prepare(statement).raw<Row>();
+    } catch (error) {
+      throw databaseError("Failed to read", error);
+    }
+  }
+
+  private async query(sql: string, params: readonly Cell[]) {
+    const shadows = this.shadows(sql);
+    const rows = await this.execute({
+      sql: `${shadows.sql}${sql}`,
+      params: [...shadows.params, ...params],
+    });
+    this.log.push({ kind: "query", sql, params, rows });
     return rows;
   }
 
-  private shadowed(sql: string, params: readonly Cell[]): Statement {
+  /** Joins the lookups that are made at the same time into one query. */
+  private async find(
+    group: Lookups,
+    key: Row,
+    keyId: string,
+  ): Promise<Row | null> {
+    let batch = this.batches.get(group);
+    if (!batch) {
+      const keys: Row[] = [];
+      const rows = Promise.resolve().then(() => {
+        this.batches.delete(group);
+        return this.findAll(group, keys);
+      });
+      batch = { keys, rows };
+      this.batches.set(group, batch);
+    }
+    batch.keys.push(key);
+    const row = (await batch.rows).get(keyId) ?? null;
+    group.seen.push({ key, row });
+    return row;
+  }
+
+  private async findAll(
+    { table, columns }: Lookups,
+    keys: readonly Row[],
+  ): Promise<ReadonlyMap<string, Row>> {
+    const { name, key } = table;
+    const wanted = jsonRows(keys);
+    const rows = await this.execute({
+      sql: `SELECT ${names([...key, ...columns])} FROM ${quote(name)} WHERE (${names(key)}) IN (SELECT ${fields(key)} FROM ${wanted.sql})`,
+      params: wanted.params,
+    });
+    return new Map(
+      rows.map((row) => [
+        JSON.stringify(row.slice(0, key.length)),
+        row.slice(key.length),
+      ]),
+    );
+  }
+
+  /** The CTEs that put the writes of this scope in front of the tables. */
+  private shadows(sql: string): Statement {
     const ctes: string[] = [];
-    const cteParams: Cell[] = [];
-    for (const { name, columns, key, rows } of this.writes.values()) {
+    const params: Cell[] = [];
+    for (const [{ name, columns, key }, rows] of this.written.tables) {
       if (!sql.includes(quote(name))) continue;
       const written = [...rows.values()];
       const keys = jsonRows(written.map((each) => each.key));
@@ -201,54 +375,36 @@ export class Scope {
           `SELECT ${names(columns)} FROM main.${quote(name)} WHERE (${names(key)}) NOT IN (SELECT ${fields(key)} FROM ${keys.sql})` +
           ` UNION ALL SELECT ${fields(columns)} FROM ${added.sql})`,
       );
-      cteParams.push(...keys.params, ...added.params);
+      params.push(...keys.params, ...added.params);
     }
-    return ctes.length === 0
-      ? { sql, params }
-      : {
-          sql: `WITH ${ctes.join(", ")} ${sql}`,
-          params: [...cteParams, ...params],
-        };
+    return { sql: ctes.length > 0 ? `WITH ${ctes.join(", ")} ` : "", params };
   }
 
-  private writesOf(table: SQLiteTable): TableWrites {
-    this.assertOpen();
-    const existing = this.writes.get(table);
+  private tableOf(table: SQLiteTable): Table {
+    const existing = this.tables.get(table);
     if (existing) return existing;
     const { name, columns, primaryKeys } = getTableConfig(table);
-    const created: TableWrites = {
+    const created: Table = {
       name,
       columns,
       key:
         primaryKeys[0]?.columns ?? columns.filter((column) => column.primary),
-      rows: new Map(),
     };
-    this.writes.set(table, created);
+    this.tables.set(table, created);
     return created;
   }
 
-  private cellsOf(
-    table: SQLiteTable,
-    value: Readonly<Record<string, unknown>>,
-  ): ReadonlyMap<string, Cell> {
-    return new Map(
-      Object.entries(getTableColumns(table)).map(([property, column]) => [
-        column.name,
-        encode(column, value[property]),
-      ]),
-    );
-  }
-
-  private write(
-    writes: TableWrites,
-    cells: ReadonlyMap<string, Cell>,
-    row: Row | null,
-  ): void {
-    const key = writes.key.map((column) => cells.get(column.name) ?? null);
-    if (key.includes(null)) {
-      throw new Error(`The primary key of ${writes.name} is incomplete`);
+  private write(table: Table, key: Row, row: Row | null): void {
+    let latest = this.log[this.log.length - 1];
+    if (latest?.kind !== "writes") {
+      latest = { kind: "writes", tables: new Map() };
+      this.log.push(latest);
     }
-    writes.rows.set(JSON.stringify(key), { key, row });
+    for (const { tables } of [this.written, latest]) {
+      const rows = tables.get(table) ?? new Map();
+      tables.set(table, rows);
+      rows.set(JSON.stringify(key), { key, row });
+    }
   }
 
   private prepare({ sql, params }: Statement): D1PreparedStatement {
@@ -260,12 +416,58 @@ export class Scope {
   }
 }
 
-/** Violates the guard table unless the read still returns the same rows. */
-function validation({ sql, params, rows }: Read): Statement {
+function cellsOf(
+  table: SQLiteTable,
+  value: Readonly<Record<string, unknown>>,
+): ReadonlyMap<string, Cell> {
+  return new Map(
+    Object.entries(getTableColumns(table)).map(([property, column]) => [
+      column.name,
+      encode(column, value[property]),
+    ]),
+  );
+}
+
+function keyOf({ name, key }: Table, cells: ReadonlyMap<string, Cell>): Row {
+  const row = key.map((column) => cells.get(column.name) ?? null);
+  if (row.includes(null)) {
+    throw new Error(`The primary key of ${name} is incomplete`);
+  }
+  return row;
+}
+
+/** Violates the guard table unless every key still has the row that was seen. */
+function validateLookups({ table, columns, seen }: Lookups): Statement[] {
+  if (seen.length === 0) return [];
+  const { name, key } = table;
+  const expected = jsonRows(
+    seen.map((each) => [...each.key, each.row ? 1 : 0, ...(each.row ?? [])]),
+  );
+  const cell = (i: number) => `item.value->>${i}`;
+  const matches = key.map(
+    (column, i) => `actual.${names([column])} = ${cell(i)}`,
+  );
+  const differs = [
+    `(actual.${names(key.slice(0, 1))} IS NOT NULL) <> ${cell(key.length)}`,
+    ...columns.map(
+      (column, i) =>
+        `actual.${names([column])} IS NOT ${cell(key.length + 1 + i)}`,
+    ),
+  ];
+  return [
+    {
+      sql: `${FAIL} FROM ${expected.sql} LEFT JOIN ${quote(name)} AS actual ON ${matches.join(" AND ")} WHERE ${differs.join(" OR ")}`,
+      params: expected.params,
+    },
+  ];
+}
+
+/** Violates the guard table unless the query still returns the same rows. */
+function validateQuery({ sql, params, rows }: Query): Statement {
   const [first] = rows;
   if (first === undefined) {
     return {
-      sql: `INSERT INTO ${GUARD} SELECT NULL WHERE EXISTS (${sql})`,
+      sql: `${FAIL} WHERE EXISTS (${sql})`,
       params,
     };
   }
@@ -282,24 +484,23 @@ function validation({ sql, params, rows }: Read): Statement {
       `actual(position, ${list}) AS (SELECT row_number() OVER (${order}), * FROM source), ` +
       `given(at, ${list}) AS (SELECT part.column1 + item.key, ${values} FROM ${expected.sql}), ` +
       `expected(position, ${list}) AS (SELECT row_number() OVER (${order || "ORDER BY at"}), ${list} FROM given) ` +
-      "SELECT NULL WHERE (SELECT count(*) FROM source) <> ? OR EXISTS (" +
+      "SELECT NULL, 1 WHERE (SELECT count(*) FROM source) <> ? OR EXISTS (" +
       `SELECT 1 FROM expected JOIN actual USING (position) WHERE NOT (${same}))`,
     params: [...params, ...expected.params, rows.length],
   };
 }
 
-function flush(writes: readonly TableWrites[]): Statement[] {
-  if (writes.length === 0) return [];
+function flush({ tables }: Writes): Statement[] {
   // Every delete goes before every insert, so that a unique value can move from
   // one row to another.
-  const deletes = writes.map(({ name, key, rows }) => {
+  const deletes = [...tables].map(([{ name, key }, rows]) => {
     const keys = jsonRows([...rows.values()].map((each) => each.key));
     return {
       sql: `DELETE FROM ${quote(name)} WHERE (${names(key)}) IN (SELECT ${fields(key)} FROM ${keys.sql})`,
       params: keys.params,
     };
   });
-  const inserts = writes.map(({ name, columns, rows }) => {
+  const inserts = [...tables].map(([{ name, columns }, rows]) => {
     const added = jsonRows(
       [...rows.values()].flatMap(({ row }) => (row ? [row] : [])),
     );
@@ -308,9 +509,5 @@ function flush(writes: readonly TableWrites[]): Statement[] {
       params: added.params,
     };
   });
-  return [
-    { sql: "PRAGMA defer_foreign_keys = ON", params: [] },
-    ...deletes,
-    ...inserts,
-  ];
+  return [...deletes, ...inserts];
 }

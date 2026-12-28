@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "31b3778e-0c37-4044-ba81-07b20b1cfd83",
+  "id": "2bf5c443-0fb2-4889-becb-c5442b0f00df",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "login_links": {
@@ -499,8 +499,15 @@
     "_uow_guard": {
       "name": "_uow_guard",
       "columns": {
-        "ok": {
-          "name": "ok",
+        "holds": {
+          "name": "holds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "keeps": {
+          "name": "keeps",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

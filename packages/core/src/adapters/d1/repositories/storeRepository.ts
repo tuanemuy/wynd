@@ -29,18 +29,12 @@ const ownerOf = (store: Store): OwnerIdentity | null =>
   store.kind === "published" ? (store.ownership?.identity ?? null) : null;
 
 export function createStoreRepository(scope: Scope): StoreRepository {
-  // Reads the version alone, so that it does not matter what else changed.
+  // Looks the version up alone, so that it does not matter what else changed.
   const versionToSave = async (
     id: StoreId,
     expectedVersion: number | null,
   ): Promise<Result<number, SaveStoreError>> => {
-    const stored = await scope.read((db) =>
-      db
-        .select({ version: stores.version })
-        .from(stores)
-        .where(eq(stores.id, id))
-        .get(),
-    );
+    const stored = await scope.lookup(stores, { id }, ["version"]);
     if (expectedVersion !== null) return nextVersion(stored, expectedVersion);
     return stored ? err({ kind: "DuplicateId" }) : ok(1);
   };
@@ -81,9 +75,7 @@ export function createStoreRepository(scope: Scope): StoreRepository {
 
   return {
     findById: async (id) => {
-      const row = await scope.read((db) =>
-        db.select().from(stores).where(eq(stores.id, id)).get(),
-      );
+      const row = await scope.lookup(stores, { id });
       return row ? toStore(row) : null;
     },
 

@@ -68,7 +68,7 @@ The rules in full, with the reasons, are in `docs/frontend_implementation_exampl
 ## Key concepts
 
 - **Aggregate = one row** — one statement reads all of an aggregate. Lists inside it (links, visits) are JSON in the row. A side table exists only for uniqueness or for a search.
-- **Unit of Work** — a transactional usecase runs inside `unitsOfWork.<domain>.run((tx) => …)`; `tx` holds the repositories it may touch. Scopes are serializable: a commit validates every read of the scope, and when one no longer holds, `work` runs again from the start, four times in all before `Conflict`. So `work` has no effects outside the scope, awaits each call before the next, and doesn't call the repositories of the container. A `Result` with an error does not roll back; throw to roll back. The rules are in `docs/backend_implementation_example.md`, how it works on D1 in `docs/storage_design.md`.
+- **Unit of Work** — a transactional usecase runs inside `unitsOfWork.<domain>.run((tx) => …)`; `tx` holds the repositories it may touch. Scopes are serializable: a commit validates every read of the scope, and when one no longer holds, `work` runs again from the start, four times in all before `Conflict`. So `work` has no effects outside the scope, awaits each call before one that depends on it, and doesn't call the repositories of the container. A `Result` with an error does not roll back; throw to roll back. The rules are in `docs/backend_implementation_example.md`, how it works on D1 in `docs/storage_design.md`.
 - **Calls outside a unit of work** — a method of `container.repositories` is a scope of its own. It runs again up to 20 times under contention, then throws a `SystemError`.
 - **Versions** — `save(entity, expectedVersion)` returns `VersionConflict` when the caller decided on an old version. That is an outcome for the user; contention between scopes never shows up as one.
 - **Retry strategy** — contention is the only thing that is retried, in one place (`adapters/d1/unitOfWork.ts`). A failure of the database or of an external service is not retried: it surfaces as a `SystemError`.
@@ -81,7 +81,7 @@ The rules in full, with the reasons, are in `docs/frontend_implementation_exampl
 A failure is either expected or not:
 
 - **Expected** (the spec names it): a value. Domain and ports return `Result<T, E>` (`packages/core/src/lib/result.ts`) with errors of the form `{ kind: "…" }`. Usecases return a discriminated union on `kind`, with the names of `spec/usecases/`.
-- **A defect or an outage**: an exception. `SystemError` for a failure of the storage or an external service, a plain `Error` for a broken precondition.
+- **A defect or an outage**: an exception. `SystemError` for a failure of the storage or an external service, a plain `Error` for a broken precondition. The domain and the usecases throw nothing else. The presentation layer, before it calls a usecase, may throw `UnauthorizedError` or `ForbiddenError`.
 
 `Conflict` and `NestedUnitOfWork` are exceptions too, because they end a scope from outside of `work`. A usecase turns `Conflict` into its `Conflict` result.
 

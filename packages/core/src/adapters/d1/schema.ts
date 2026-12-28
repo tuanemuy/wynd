@@ -21,11 +21,12 @@ const instant = (name: string) => integer(name, { mode: "timestamp_ms" });
 const flag = (name: string) => integer(name, { mode: "boolean" });
 
 /**
- * Stays empty: a commit inserts NULL here when a value it relies on has
- * changed, and the violation rolls the whole batch back.
+ * Stays empty: a batch rolls itself back by inserting NULL here. In `holds` when
+ * a value the scope relies on has changed, in `keeps` when the scope threw.
  */
 export const uowGuard = sqliteTable("_uow_guard", {
-  ok: integer("ok").notNull(),
+  holds: integer("holds").notNull(),
+  keeps: integer("keeps").notNull(),
 });
 
 /** `email` and `role` are both `null` for a guest. */

@@ -1,10 +1,15 @@
 import { env } from "cloudflare:test";
 import type { D1Database } from "@cloudflare/workers-types";
 import { isSystemError } from "@repo/core/application/errors";
+import type { UserId } from "@repo/core/domain/shared/id";
 import { isConflict } from "@repo/core/domain/shared/ports/unitOfWork";
+import type { StoreLink } from "@repo/core/domain/store/valueObject";
 import { asc, count, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
+import { createD1UnitsOfWork } from "../persistence";
+import { createSaveRepository } from "../repositories/saveRepository";
 import { createStoreRepository } from "../repositories/storeRepository";
+import { toStoreRow } from "../repositories/storeRow";
 import { createUserRepository } from "../repositories/userRepository";
 import { saves, stores, users } from "../schema";
 import type { Scope } from "../scope";
@@ -12,18 +17,27 @@ import { createRepository, createUnitOfWork } from "../unitOfWork";
 import {
   draftStore,
   guest,
+  instagram,
+  linkKey,
   loginLink,
   member,
+  memo,
   place,
   publishedStore,
+  report,
+  reportId,
   repositories,
   save,
   seedUsersAndStores,
   storeId,
+  survey,
+  surveyId,
   unitsOfWork,
   unwrap,
   unwrapVoid,
   userId,
+  visit,
+  website,
 } from "./fixtures";
 
 /** The database, with a step that runs right before each commit. */
@@ -59,6 +73,35 @@ const withValueLimit = {
   batch: (statements: Parameters<D1Database["batch"]>[0]) =>
     env.DB.batch(statements),
 } as D1Database;
+
+/** The database, and how much is sent to it. */
+const recording = () => {
+  const sent = { reads: 0, characters: 0, committed: 0, statements: 0 };
+  const sizes = new WeakMap<object, number>();
+  const d1 = {
+    prepare: (query: string) => ({
+      bind: (...values: unknown[]) => {
+        const statement = env.DB.prepare(query).bind(...values);
+        const size = values.reduce<number>((n, v) => n + String(v).length, 0);
+        sent.characters += size;
+        sizes.set(statement, size);
+        const raw = statement.raw.bind(statement);
+        return Object.assign(statement, {
+          raw: () => {
+            sent.reads += 1;
+            return raw();
+          },
+        });
+      },
+    }),
+    batch: (statements: Parameters<D1Database["batch"]>[0]) => {
+      sent.statements += statements.length;
+      for (const each of statements) sent.committed += sizes.get(each) ?? 0;
+      return env.DB.batch(statements);
+    },
+  } as unknown as D1Database;
+  return { d1, sent };
+};
 
 const execute = (query: string) => env.DB.prepare(query).run();
 
@@ -179,6 +222,45 @@ describe("retries", () => {
   });
 });
 
+describe("an error of work", () => {
+  const thrown = new Error("thrown by work");
+  const outage = new Error("D1_ERROR: Network connection lost.");
+
+  it("stays reachable when the reads can't be validated", async () => {
+    const uow = scopeOn(committingAfter(() => Promise.reject(outage)));
+    const error = await errorOf(
+      uow.run(async (scope) => {
+        await countUsers(scope);
+        await countUsers(scope);
+        throw thrown;
+      }),
+    );
+    expect(error).toSatisfy(isSystemErrorWith("DATABASE_ERROR"));
+    const { errors } = (error as Error).cause as AggregateError;
+    expect(errors[0]).toBe(thrown);
+    expect((errors[1] as Error).cause).toBe(outage);
+  });
+
+  it("is judged by reads that came after a write", async () => {
+    let calls = 0;
+    const uow = scopeOn(
+      committingAfter(async (commit) => {
+        if (commit === 1) unwrapVoid(await repositories.users.insert(guest(1)));
+      }),
+    );
+    const run = uow.run(async (scope) => {
+      calls += 1;
+      note(scope);
+      await countUsers(scope);
+      await countUsers(scope);
+      throw thrown;
+    });
+    await expect(run).rejects.toBe(thrown);
+    expect(calls).toBe(2);
+    expect((await direct.run(countUsers))?.n).toBe(1);
+  });
+});
+
 describe("validation of reads", () => {
   /** Whether a scope that reads and writes runs again after the change. */
   const reruns = async (
@@ -293,28 +375,167 @@ describe("validation of reads", () => {
   });
 });
 
+describe("lookup", () => {
+  const [u1, u2, u3] = [1, 2, 3].map((n) => ({ id: userId(n) })) as [
+    { id: UserId },
+    { id: UserId },
+    { id: UserId },
+  ];
+
+  it("finds the writes of its scope and what the database has", async () => {
+    unwrapVoid(await repositories.users.insert(guest(1)));
+    unwrapVoid(await repositories.users.insert(guest(2)));
+    const found = await direct.run(async (scope) => {
+      scope.remove(users, u1);
+      scope.put(users, row(3));
+      return Promise.all([
+        scope.lookup(users, u1),
+        scope.lookup(users, u2),
+        scope.lookup(users, u3),
+        scope.lookup(users, u3, ["createdAt"]),
+        scope.lookup(users, { id: userId(4) }),
+      ]);
+    });
+    expect(found).toEqual([
+      undefined,
+      row(2),
+      row(3),
+      { createdAt: row(3).createdAt },
+      undefined,
+    ]);
+  });
+
+  it("makes one query of lookups made at once, and asks once per key", async () => {
+    const { d1, sent } = recording();
+    await scopeOn(d1).run(async (scope) => {
+      await Promise.all([1, 2, 1].map((n) => scope.lookup(users, row(n))));
+      await scope.lookup(users, row(2));
+      note(scope);
+      await scope.lookup(users, { id: "noted" });
+    });
+    expect(sent.reads).toBe(1);
+  });
+
+  it.each([
+    ["appears", 9, "INSERT INTO users VALUES (:id, NULL, NULL, 0)"],
+    ["disappears", 1, "DELETE FROM users WHERE id = :id"],
+    [
+      "changes",
+      1,
+      "UPDATE users SET created_at = created_at + 1 WHERE id = :id",
+    ],
+  ])("runs again when a row %s, also after a write", async (_, n, change) => {
+    unwrapVoid(await repositories.users.insert(guest(1)));
+    let calls = 0;
+    const uow = scopeOn(
+      committingAfter(async (commit) => {
+        if (commit === 1)
+          await execute(change.replace(":id", `'${userId(n)}'`));
+      }),
+    );
+    await uow.run(async (scope) => {
+      calls += 1;
+      note(scope);
+      await scope.lookup(users, { id: userId(n) });
+    });
+    expect(calls).toBe(2);
+  });
+
+  it("does not run again when only another column changes", async () => {
+    unwrapVoid(await repositories.users.insert(guest(1)));
+    let calls = 0;
+    const uow = scopeOn(
+      committingAfter(() => execute("UPDATE users SET created_at = 0")),
+    );
+    await uow.run(async (scope) => {
+      calls += 1;
+      await scope.lookup(users, u1, ["email"]);
+      note(scope);
+    });
+    expect(calls).toBe(1);
+  });
+});
+
+describe("size of a scope", () => {
+  // Every isolate has 128 MB, and a retry starts from nothing.
+  it("moves 2,000 saves in a few round trips, sending each a few times", async () => {
+    const count = 2000;
+    unwrapVoid(await repositories.users.insert(guest(1)));
+    unwrapVoid(await repositories.users.insert(member(2, "a@example.com")));
+    const all = Array.from({ length: count }, (_, i) =>
+      save(1, i + 1, {
+        memo: memo("メ".repeat(100)),
+        visits: [1, 2, 3, 4, 5].map((n) => visit(userId(n), `11:0${n}`)),
+      }),
+    );
+    const shared = all
+      .slice(0, 500)
+      .map((each) => ({ ...each, userId: userId(2), visits: [] }));
+    await direct.run(async (scope) => {
+      for (const { storeId } of all) {
+        scope.put(stores, toStoreRow({ ...publishedStore(1), id: storeId }));
+      }
+      const repository = createSaveRepository(scope);
+      await Promise.all([...all, ...shared].map(repository.insert));
+    });
+
+    const { d1, sent } = recording();
+    await createD1UnitsOfWork(d1).account.run(async (tx) => {
+      await tx.attachments.moveTo(userId(1), userId(2));
+      expect(await tx.users.delete(userId(1))).toBe(true);
+    });
+
+    expect(await repositories.saves.listByUser(userId(2))).toHaveLength(count);
+    expect(await repositories.saves.listByUser(userId(1))).toEqual([]);
+    expect(await repositories.users.findById(userId(1))).toBeNull();
+    expect(sent.reads).toBeLessThanOrEqual(6);
+    expect(sent.statements).toBeLessThanOrEqual(10);
+    expect(sent.characters).toBeLessThan(5 * JSON.stringify(all).length);
+  });
+
+  it("commits what it read and wrote once, however they alternate", async () => {
+    await seedUsersAndStores();
+    const committed = async (steps: number) => {
+      const { d1, sent } = recording();
+      await scopeOn(d1).run(async (scope) => {
+        for (let n = 0; n < steps; n += 1) {
+          scope.put(users, { ...row(1), id: `${steps} ${n}` });
+          await countUsers(scope);
+        }
+      });
+      return sent.committed;
+    };
+    expect(await committed(200)).toBeLessThan(5 * (await committed(50)));
+  });
+});
+
 describe("values", () => {
   it("reads, writes and compares rows larger than one parameter", async () => {
-    const bio = 'あ"\\'.repeat(110_000);
+    await seedUsersAndStores();
     const large = [1, 2, 3].map((n) =>
-      publishedStore(n, "Luna", { profile: { iconKey: null, bio } }),
+      save(1, n, { visits: [visit('あ"\\'.repeat(110_000), "11:00")] }),
     );
-    for (const store of large) {
-      unwrap(await repositories.stores.save(store, null));
+    for (const each of large) {
+      unwrapVoid(await repositories.saves.insert(each));
     }
     await scopeOn(withValueLimit).run(async (scope) => {
-      const rows = await scope.read((db) =>
-        db.select().from(stores).orderBy(asc(stores.id)),
+      const all = () =>
+        scope.read((db) => db.select().from(saves).orderBy(asc(saves.storeId)));
+      const rows = await all();
+      for (const each of rows) scope.put(saves, { ...each, memo: "memo" });
+      expect(await all()).toEqual(
+        rows.map((each) => ({ ...each, memo: "memo" })),
       );
-      for (const each of rows) scope.put(stores, { ...each, version: 2 });
-      const again = await scope.read((db) =>
-        db.select().from(stores).orderBy(asc(stores.id)),
-      );
-      expect(again).toEqual(rows.map((each) => ({ ...each, version: 2 })));
+      const [first] = rows;
+      const key = { userId: userId(1), storeId: storeId(1) };
+      expect(await scope.lookup(saves, key)).toEqual({
+        ...first,
+        memo: "memo",
+      });
     });
-    expect(await repositories.stores.findById(storeId(3))).toEqual({
+    expect(await repositories.saves.find(userId(1), storeId(3))).toEqual({
       ...large[2],
-      version: 2,
+      memo: "memo",
     });
   });
 
@@ -454,61 +675,139 @@ describe("stored data", () => {
     ).rejects.toThrow("CHECK");
   });
 
-  it.each([
-    [
-      "an email",
-      "users",
-      "email = 'broken'",
-      () => repositories.users.findById(userId(1)),
-    ],
-    [
-      "a name",
-      "stores",
-      "name = ''",
-      () => repositories.stores.findById(storeId(1)),
-    ],
-    [
-      "a status",
-      "stores",
-      "status = 'rejected'",
-      () => repositories.stores.findById(storeId(1)),
-    ],
-    [
-      "a latitude",
-      "stores",
-      "lat = 91",
-      () => repositories.stores.findById(storeId(1)),
-    ],
-    [
-      "a list of links",
-      "stores",
-      "links = '[]'",
-      () => repositories.stores.findById(storeId(1)),
-    ],
-    [
-      "a link",
-      "stores",
-      `links = '[{"kind":"fax"}]'`,
-      () => repositories.stores.findById(storeId(1)),
-    ],
-    [
-      "a visit",
-      "saves",
-      `visits = '[{"id":"v1"}]'`,
-      () => repositories.saves.find(userId(1), storeId(1)),
-    ],
-    [
-      "a memo",
-      "saves",
-      "memo = ''",
-      () => repositories.saves.find(userId(1), storeId(1)),
-    ],
-  ])("reports %s that breaks the rules", async (_, table, change, read) => {
+  const user = () => repositories.users.findById(userId(1));
+  const store = () => repositories.stores.findById(storeId(1));
+  const storedSave = () => repositories.saves.find(userId(1), storeId(1));
+  const storedReport = () => repositories.reports.findById(reportId(1));
+  const storedSurvey = () => repositories.surveys.findById(surveyId(1));
+  const link = () => repositories.loginLinks.find(loginLink("h1").tokenHash);
+
+  const links = (...given: StoreLink[]) => `links = '${JSON.stringify(given)}'`;
+  const own = instagram("store1");
+  const owned = `owner_provider = 'instagram', owner_account_id = '1'`;
+  const visits = (...ids: string[]) =>
+    `visits = '${JSON.stringify(ids.map((id) => ({ id, visitedAt: 0 })))}'`;
+  const merged = `UPDATE stores SET kind = 'merged', status = NULL, review = NULL, name = NULL,
+    address = NULL, lat = NULL, lng = NULL, category = NULL, links = NULL, favored = NULL, created_at = NULL`;
+
+  const seed = async () => {
     unwrapVoid(await repositories.users.insert(member(1, "a@example.com")));
     unwrap(await repositories.stores.save(publishedStore(1), null));
     unwrapVoid(await repositories.saves.insert(save(1, 1)));
-    await execute(`UPDATE ${table} SET ${change}`);
+    await repositories.reports.insert(report(1, 1));
+    await repositories.surveys.insert(survey(1));
+    await repositories.loginLinks.insert(loginLink("h1"));
+  };
+
+  it.each<[string, string, () => Promise<unknown>]>([
+    ["an email", "UPDATE users SET email = 'broken'", user],
+    [
+      "an email in upper case",
+      "UPDATE users SET email = 'A@example.com'",
+      user,
+    ],
+    ["the email of a login link", "UPDATE login_links SET email = ''", link],
+    ["an empty name", "UPDATE stores SET name = ''", store],
+    ["whitespace around a name", "UPDATE stores SET name = ' Luna'", store],
+    ["a missing name", "UPDATE stores SET name = NULL", store],
+    [
+      "the status of another form",
+      "UPDATE stores SET status = 'rejected'",
+      store,
+    ],
+    [
+      "a review of a closed store",
+      "UPDATE stores SET status = 'closed'",
+      store,
+    ],
+    ["a latitude", "UPDATE stores SET lat = 91", store],
+    [
+      "a location without an address",
+      "UPDATE stores SET address = NULL",
+      store,
+    ],
+    ["an empty bio", "UPDATE stores SET bio = ''", store],
+    [
+      "a bio of 1001 characters",
+      `UPDATE stores SET bio = '${"a".repeat(1001)}'`,
+      store,
+    ],
+    ["an empty place reference", "UPDATE stores SET place_ref = ''", store],
+    ["the version of a store", "UPDATE stores SET version = 0", store],
+    ["no links", "UPDATE stores SET links = '[]'", store],
+    ["a kind of link", `UPDATE stores SET links = '[{"kind":"fax"}]'`, store],
+    ["links that are not JSON", "UPDATE stores SET links = '['", store],
+    [
+      "two links with one key",
+      `UPDATE stores SET ${links(own, website("a.example"), own)}`,
+      store,
+    ],
+    [
+      "a link with the key of another account",
+      `UPDATE stores SET ${links({ ...own, key: linkKey("instagram:b") })}`,
+      store,
+    ],
+    [
+      "an owner whose link the store does not have",
+      `UPDATE stores SET ${owned}, owner_link_key = 'instagram:other'`,
+      store,
+    ],
+    ["an owner without a link", `UPDATE stores SET ${owned}`, store],
+    [
+      "an owner of an unreviewed store",
+      `UPDATE stores SET ${owned}, owner_link_key = '${own.key}', review = 'awaitingReview'`,
+      store,
+    ],
+    ["a photo without an owner", "UPDATE stores SET photo_key = 'p'", store],
+    ["a store merged into itself", `${merged}, merged_into = id`, store],
+    ["a store merged into nothing", merged, store],
+    [
+      "a merged store with links",
+      `UPDATE stores SET kind = 'merged', merged_into = 'x'`,
+      store,
+    ],
+    ["a visit", `UPDATE saves SET visits = '[{"id":"v1"}]'`, storedSave],
+    ["an empty visit id", `UPDATE saves SET ${visits("")}`, storedSave],
+    [
+      "two visits with one id",
+      `UPDATE saves SET ${visits("v", "v")}`,
+      storedSave,
+    ],
+    ["an empty memo", "UPDATE saves SET memo = ''", storedSave],
+    ["the version of a report", "UPDATE reports SET version = 0", storedReport],
+    ["the version of a survey", "UPDATE surveys SET version = 0", storedSurvey],
+    ["a radius", "UPDATE surveys SET radius_meters = 99", storedSurvey],
+    [
+      "the progress of an ended survey",
+      "UPDATE surveys SET status = 'completed', page_token = 'p'",
+      storedSurvey,
+    ],
+  ])("reports %s", async (_, change, read) => {
+    await seed();
+    expect(await read()).not.toBeNull();
+    await execute(change);
     expect(await errorOf(read())).toSatisfy(
+      isSystemErrorWith("DATA_INTEGRITY_ERROR"),
+    );
+  });
+
+  it("accepts a bio of 1000 characters and a store that is merged", async () => {
+    await seed();
+    await execute(`UPDATE stores SET bio = '${"𠮷".repeat(1000)}'`);
+    expect(await store()).toMatchObject({ profile: { iconKey: null } });
+    await execute(`${merged}, bio = NULL, merged_into = 'x'`);
+    expect(await store()).toEqual({
+      kind: "merged",
+      id: storeId(1),
+      mergedInto: "x",
+      version: 1,
+    });
+  });
+
+  it("reports a list whose JSON is broken", async () => {
+    await seed();
+    await execute("UPDATE saves SET visits = '['");
+    expect(await errorOf(repositories.saves.listByUser(userId(1)))).toSatisfy(
       isSystemErrorWith("DATA_INTEGRITY_ERROR"),
     );
   });
