@@ -2,7 +2,7 @@
 
 目標: 利用者が周辺の店を探し、保存し、送れて、店の人と管理者が店を管理できる wynd を、`spec/` の全範囲で動かし、統合検証まで終える。範囲は [brief.md](brief.md)、判断は [design.md](design.md)。
 
-現在地: P1 を委譲。done 0 / 33。review 0。障害: 見た目の項目は Figma の詳細な値の読み取りの許可待ち（brief.md O6）。次: P1 の読み。
+現在地: P1 を検証中。done 0 / 33。review 1。障害: 見た目の項目は Figma の詳細な値の読み取りの許可待ち（brief.md O6）。次: P2。
 
 ## 運用
 
