@@ -1,13 +1,12 @@
 import type { AppConfig } from "@repo/core/application/di/types";
 
-// 1200x630 — `summary_large_image` 互換サイズ。
-const DEFAULT_OG_IMAGE_PATH = "/og-image.png";
 const DEFAULT_LOCALE = "ja_JP";
 
 export type HeadOverrides = Readonly<{
   title?: string;
   description?: string;
   path?: string;
+  /** 1200x630. */
   ogImage?: string;
   ogType?: "website" | "article";
 }>;
@@ -45,10 +44,6 @@ export function buildHead(
   const description = overrides.description ?? config.defaultDescription;
   const ogType = overrides.ogType ?? "website";
   const url = joinUrl(config.appUrl, overrides.path ?? "/");
-  const ogImage = joinUrl(
-    config.appUrl,
-    overrides.ogImage ?? DEFAULT_OG_IMAGE_PATH,
-  );
 
   const meta: MetaTag[] = [
     { charSet: "utf-8" },
@@ -65,16 +60,20 @@ export function buildHead(
     { property: "og:url", content: url },
     { property: "og:title", content: title },
     { property: "og:description", content: description },
-    { property: "og:image", content: ogImage },
     { property: "og:site_name", content: config.siteName },
     { property: "og:locale", content: DEFAULT_LOCALE },
-    { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: title },
     { name: "twitter:description", content: description },
-    { name: "twitter:image", content: ogImage },
   ];
-  if (config.twitterHandle !== undefined) {
-    meta.push({ name: "twitter:site", content: config.twitterHandle });
+  if (overrides.ogImage === undefined) {
+    meta.push({ name: "twitter:card", content: "summary" });
+  } else {
+    const ogImage = joinUrl(config.appUrl, overrides.ogImage);
+    meta.push(
+      { property: "og:image", content: ogImage },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: ogImage },
+    );
   }
 
   const links: LinkTag[] = [{ rel: "canonical", href: url }];

@@ -1,0 +1,55 @@
+import type { D1Database } from "@cloudflare/workers-types";
+import type {
+  Repositories,
+  UnitsOfWork,
+} from "@repo/core/application/di/types";
+import { createUserDirectory } from "@repo/core/domain/account/userDirectory";
+import { createSaverCounter } from "@repo/core/domain/bookmark/saverCounter";
+import { createUserAttachments } from "@repo/core/domain/bookmark/userAttachments";
+import { createLoginLinkRepository } from "./repositories/loginLinkRepository";
+import { createReportRepository } from "./repositories/reportRepository";
+import { createSaveRepository } from "./repositories/saveRepository";
+import { createStoreRepository } from "./repositories/storeRepository";
+import { createSurveyRepository } from "./repositories/surveyRepository";
+import { createUserRepository } from "./repositories/userRepository";
+import type { Scope } from "./scope";
+import { createRepository, createUnitOfWork } from "./unitOfWork";
+
+const createStoreTx = (scope: Scope) => ({
+  stores: createStoreRepository(scope),
+  savers: createSaverCounter(createSaveRepository(scope)),
+});
+
+export function createD1Repositories(d1: D1Database): Repositories {
+  return {
+    stores: createRepository(d1, createStoreRepository),
+    saves: createRepository(d1, createSaveRepository),
+    users: createRepository(d1, createUserRepository),
+    loginLinks: createRepository(d1, createLoginLinkRepository),
+    reports: createRepository(d1, createReportRepository),
+    surveys: createRepository(d1, createSurveyRepository),
+  };
+}
+
+export function createD1UnitsOfWork(d1: D1Database): UnitsOfWork {
+  return {
+    store: createUnitOfWork(d1, createStoreTx),
+    bookmark: createUnitOfWork(d1, (scope) => ({
+      ...createStoreTx(scope),
+      saves: createSaveRepository(scope),
+      users: createUserDirectory(createUserRepository(scope)),
+    })),
+    account: createUnitOfWork(d1, (scope) => ({
+      users: createUserRepository(scope),
+      loginLinks: createLoginLinkRepository(scope),
+      attachments: createUserAttachments(createSaveRepository(scope)),
+    })),
+    report: createUnitOfWork(d1, (scope) => ({
+      reports: createReportRepository(scope),
+    })),
+    survey: createUnitOfWork(d1, (scope) => ({
+      ...createStoreTx(scope),
+      surveys: createSurveyRepository(scope),
+    })),
+  };
+}

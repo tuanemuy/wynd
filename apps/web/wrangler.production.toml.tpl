@@ -25,12 +25,6 @@ binding = "ASSETS"
 
 [vars]
 APP_URL = "${APP_URL}"
-EVENTS_QUEUE_NAME = "${EVENTS_QUEUE_NAME}"
-EVENTS_DLQ_NAME = "${DLQ_QUEUE_NAME}"
-OUTBOX_BATCH_SIZE = "100"
-OUTBOX_LEASE_MS = "300000"   # 5 min — covers worst-case single-batch dispatch
-OUTBOX_MAX_ATTEMPTS = "2"    # relay attempts before quarantine
-OUTBOX_RETENTION_MS = "604800000"   # 7 days
 
 [[d1_databases]]
 binding = "DB"
@@ -38,23 +32,6 @@ database_name = "${D1_DATABASE_NAME}"
 database_id = "${D1_DATABASE_ID}"
 migrations_dir = "../../packages/core/src/adapters/d1/migrations"
 
-[[queues.producers]]
-binding = "EVENTS_QUEUE"
-queue = "${EVENTS_QUEUE_NAME}"
-
-[[queues.consumers]]
-queue = "${EVENTS_QUEUE_NAME}"
-max_batch_size = 25
-max_batch_timeout = 30 # seconds
-max_retries = 3
-dead_letter_queue = "${DLQ_QUEUE_NAME}"
-
-[[queues.consumers]]
-queue = "${DLQ_QUEUE_NAME}"
-max_batch_size = 25
-max_batch_timeout = 30 # seconds
-max_retries = 1
-
-# Must match `RELAY_CRON` / `PRUNE_CRON` in app/worker/cloudflare/handlers.ts.
+# Must list exactly the crons of `SCHEDULE` in app/worker/cloudflare/handlers.ts.
 [triggers]
-crons = ["*/5 * * * *", "0 3 * * *"]
+crons = []

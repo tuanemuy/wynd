@@ -1,0 +1,79 @@
+import { expect, test } from "@playwright/test";
+
+const APP_NAME = "wynd";
+
+test("the home page shows the frame of the app without errors", async ({
+  page,
+}) => {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+
+  const response = await page.goto("/", { waitUntil: "networkidle" });
+
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveTitle(APP_NAME);
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+  await expect(
+    page.getByRole("heading", { level: 1, name: APP_NAME }),
+  ).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("an unknown URL answers 404 and leads back home in the running app", async ({
+  page,
+}) => {
+  const response = await page.goto("/no-such-page", {
+    waitUntil: "networkidle",
+  });
+  expect(response?.status()).toBe(404);
+  await expect(
+    page.getByRole("heading", { name: "ページが見つかりません" }),
+  ).toBeVisible();
+
+  await page.evaluate(() => {
+    document.documentElement.dataset.sameDocument = "true";
+  });
+  await page.getByRole("link", { name: "トップへ戻る" }).click();
+
+  await expect(page).toHaveURL("/");
+  await expect(
+    page.getByRole("heading", { level: 1, name: APP_NAME }),
+  ).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-same-document",
+    "true",
+  );
+});
+
+for (const width of [375, 390, 768, 1280]) {
+  test(`the pages fit a ${width}px wide screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 851 });
+    for (const path of ["/", "/no-such-page"]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({
+        ratio: 1,
+      });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+    }
+  });
+}
+
+test("a server function rejects a request from another site", async ({
+  page,
+  request,
+}) => {
+  const called = page.waitForRequest("**/_serverFn/**");
+  await page.goto("/no-such-page", { waitUntil: "networkidle" });
+  await page.getByRole("link", { name: "トップへ戻る" }).click();
+  const url = (await called).url();
+
+  const sameSite = { "Sec-Fetch-Site": "same-origin" };
+  const crossSite = { "Sec-Fetch-Site": "cross-site" };
+  expect((await request.get(url, { headers: sameSite })).status()).toBe(200);
+  expect((await request.get(url, { headers: crossSite })).status()).toBe(403);
+});

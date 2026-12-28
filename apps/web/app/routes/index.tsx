@@ -1,35 +1,23 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { sanitizeRouteError } from "@/presentation/errorDisplay";
+import { createFileRoute } from "@tanstack/react-router";
+import { Page } from "@/components/ui/Page";
 import { buildHead } from "@/presentation/head";
 
 export const Route = createFileRoute("/")({
   head: ({ match }) => {
     const config = match.context?.config;
-    if (!config) return {};
-    const { meta, links } = buildHead(config, { path: "/" });
-    return { meta, links };
+    return config ? buildHead(config, { path: "/" }) : {};
   },
-  component: LandingPage,
-  errorComponent: ({ error }) => (
-    <div role="alert">
-      <h1>エラーが発生しました</h1>
-      <pre>{sanitizeRouteError(error)}</pre>
-    </div>
-  ),
+  component: HomePage,
 });
 
-function LandingPage() {
+function HomePage() {
+  const { config } = Route.useRouteContext();
   return (
-    <main>
-      <h1>wynd</h1>
-      <p>
-        TanStack Start + RSC + DDD + Cloudflare のリファレンステンプレート。
-      </p>
-      <p>
-        <Link to="/todo" search={{ page: 1, limit: 20 }}>
-          Todo を試す →
-        </Link>
-      </p>
-    </main>
+    <Page>
+      <h1 className="font-latin text-headline font-semibold tracking-[-0.03em]">
+        {config.siteName}
+      </h1>
+      <p>{config.defaultDescription}</p>
+    </Page>
   );
 }

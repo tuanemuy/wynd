@@ -23,38 +23,9 @@ export default defineConfig({
         compatibilityDate: "2026-05-01",
         compatibilityFlags: ["nodejs_compat"],
         d1Databases: ["DB"],
-        queueProducers: {
-          EVENTS_QUEUE: "wynd-events",
-          // Registered so `createMessageBatch("…-events-dlq", …)` is
-          // recognised by the test harness when exercising the DLQ
-          // path; the app does not bind it as a producer.
-          EVENTS_DLQ: "wynd-events-dlq",
-        },
-        // Mirror wrangler.toml so the DLQ routing wiring is the same
-        // shape miniflare sees in production. Tests that go through
-        // `createMessageBatch(...)` bypass dispatch and don't depend on
-        // these values, but registering them keeps the per-batch
-        // disposition (`retryBatch.retry`) consistent with how real
-        // queues would surface the same handler decision, and prevents
-        // silent drift when wrangler.toml is tuned.
-        queueConsumers: {
-          "wynd-events": {
-            maxBatchSize: 25,
-            maxBatchTimeout: 30,
-            maxRetries: 3,
-            deadLetterQueue: "wynd-events-dlq",
-          },
-          "wynd-events-dlq": {
-            maxBatchSize: 25,
-            maxBatchTimeout: 30,
-            maxRetries: 1,
-          },
-        },
         bindings: {
           MIGRATIONS: migrations,
           APP_URL: "http://localhost:3000",
-          EVENTS_QUEUE_NAME: "wynd-events",
-          EVENTS_DLQ_NAME: "wynd-events-dlq",
         },
       },
     }),

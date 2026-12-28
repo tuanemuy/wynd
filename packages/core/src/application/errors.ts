@@ -8,14 +8,6 @@ export type { FieldErrors } from "@repo/core/lib/error";
 
 const APPLICATION_ERROR = Symbol.for("@repo/core/ApplicationError");
 
-export type SerializedNotFoundError = SerializedErrorBase & {
-  kind: "notFound";
-};
-
-export type SerializedConflictError = SerializedErrorBase & {
-  kind: "conflict";
-};
-
 export type SerializedUnauthorizedError = SerializedErrorBase & {
   kind: "unauthorized";
 };
@@ -39,51 +31,9 @@ export function isApplicationError(error: unknown): error is ApplicationError {
   return hasBrand(error, APPLICATION_ERROR);
 }
 
-export class NotFoundError extends ApplicationError {
-  override readonly name = "NotFoundError";
-
-  override toSerialized(): SerializedNotFoundError {
-    return {
-      kind: "notFound",
-      code: this.code,
-      message: this.message,
-      retryable: this.retryable,
-    };
-  }
-}
-
-export function isNotFoundError(error: unknown): error is NotFoundError {
-  return isApplicationError(error) && error.toSerialized().kind === "notFound";
-}
-
-export class ConflictError extends ApplicationError {
-  override readonly name = "ConflictError";
-
-  override toSerialized(): SerializedConflictError {
-    return {
-      kind: "conflict",
-      code: this.code,
-      message: this.message,
-      retryable: this.retryable,
-    };
-  }
-}
-
-export function isConflictError(error: unknown): error is ConflictError {
-  return isApplicationError(error) && error.toSerialized().kind === "conflict";
-}
-
 /**
- * Authorization failures raised by usecases. Distinguished into two kinds:
- * - `UnauthorizedError` — the actor is not authenticated (no / invalid
- *   credentials). Maps to HTTP 401 at the transport boundary.
- * - `ForbiddenError` — the actor is authenticated but lacks permission for
- *   the requested resource / operation. Maps to HTTP 403.
- *
- * These live in the application layer (not presentation) because the
- * decision is a business-rule judgment ("this actor cannot touch this
- * aggregate") that usecases need to throw directly. The HTTP status mapping
- * is a pure transport concern owned by the presentation layer.
+ * The actor is not signed in, or the session is no longer valid.
+ * `ForbiddenError` is for an actor who is signed in but not allowed.
  */
 export class UnauthorizedError extends ApplicationError {
   override readonly name = "UnauthorizedError";
@@ -93,7 +43,6 @@ export class UnauthorizedError extends ApplicationError {
       kind: "unauthorized",
       code: this.code,
       message: this.message,
-      retryable: this.retryable,
     };
   }
 }
@@ -114,7 +63,6 @@ export class ForbiddenError extends ApplicationError {
       kind: "forbidden",
       code: this.code,
       message: this.message,
-      retryable: this.retryable,
     };
   }
 }
@@ -124,50 +72,25 @@ export function isForbiddenError(error: unknown): error is ForbiddenError {
 }
 
 /**
- * Codes for unrecoverable system faults surfaced by adapters.
- * Add a new entry per external resource you integrate; include it in
- * `RETRYABLE_SYSTEM_CODES` below if the failure is transient.
- *
- * Distinguish driver failures (`DatabaseError`) from data-integrity failures
- * (`DataIntegrityError`): the former is "the storage layer threw" (connection
- * dropped, lock timeout exhausted), the latter is "stored data violates the
- * shape we expect" (corrupt row, schema-skewed payload, malformed id). They
- * share `kind: "system"` for transport but separate codes so logs / alerts
- * can route them differently — a flood of `DataIntegrityError` means a
- * migration is broken, not the DB itself.
- *
- * `NetworkError` / `ExternalApiError` are template-only placeholders showing
- * the extension shape — no code throws them today. Delete them when you add
- * your first external adapter, or keep as reference.
+ * `DatabaseError` is a failure of the storage itself. `DataIntegrityError` is a
+ * stored value that breaks the shape or the invariants the code relies on, so
+ * it points at a migration or at a manual change of the data.
  */
 export const SystemErrorCode = {
   DatabaseError: "DATABASE_ERROR",
   DataIntegrityError: "DATA_INTEGRITY_ERROR",
-  NetworkError: "NETWORK_ERROR",
-  ExternalApiError: "EXTERNAL_API_ERROR",
 } as const;
 export type SystemErrorCode =
   (typeof SystemErrorCode)[keyof typeof SystemErrorCode];
 
-const RETRYABLE_SYSTEM_CODES: ReadonlySet<SystemErrorCode> =
-  new Set<SystemErrorCode>([
-    SystemErrorCode.NetworkError,
-    SystemErrorCode.ExternalApiError,
-  ]);
-
 export class SystemError extends ApplicationError<SystemErrorCode> {
   override readonly name = "SystemError";
-
-  override get retryable(): boolean {
-    return RETRYABLE_SYSTEM_CODES.has(this.code);
-  }
 
   override toSerialized(): SerializedSystemError {
     return {
       kind: "system",
       code: this.code,
       message: this.message,
-      retryable: this.retryable,
     };
   }
 }

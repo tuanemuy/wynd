@@ -1,12 +1,14 @@
 import {
   createRootRoute,
   HeadContent,
+  Link,
   Outlet,
   Scripts,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { createServerFn } from "@tanstack/react-start";
 import type { ReactNode } from "react";
+import { Page } from "@/components/ui/Page";
 import { sanitizeRouteError } from "@/presentation/errorDisplay";
 import { errorResponseMiddleware } from "@/presentation/errorResponseMiddleware";
 import { buildHead } from "@/presentation/head";
@@ -22,47 +24,45 @@ export const loadAppContext = createServerFn({ method: "GET" })
     return { config: container.config };
   });
 
-const SITE_ASSET_LINKS = [
-  { rel: "icon", href: "/favicon.ico", sizes: "any" },
-  { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
-  { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-  { rel: "manifest", href: "/site.webmanifest" },
-];
-
 export const Route = createRootRoute({
   staleTime: import.meta.env.DEV ? 0 : Number.POSITIVE_INFINITY,
   beforeLoad: () => loadAppContext(),
   head: ({ match }) => {
-    const stylesheet = { rel: "stylesheet", href: appCss };
-    const baseLinks = [...SITE_ASSET_LINKS, stylesheet];
+    const links = [
+      { rel: "stylesheet", href: appCss },
+      // There is no icon yet, and without this browsers ask for /favicon.ico.
+      { rel: "icon", href: "data:," },
+    ];
     const config = match.context?.config;
-    if (!config) return { links: baseLinks };
-    const { meta, links } = buildHead(config);
-    return { meta, links: [...baseLinks, ...links] };
+    // The canonical link is left to each page: this one has no single URL.
+    return config ? { meta: buildHead(config).meta, links } : { links };
   },
-  component: RootComponent,
+  shellComponent: RootDocument,
+  component: Outlet,
   errorComponent: ({ error }) => (
-    <RootDocument>
-      <div>
-        <h1>Something went wrong</h1>
-        <pre>{sanitizeRouteError(error)}</pre>
-      </div>
-    </RootDocument>
+    <Message title="表示できませんでした">
+      <p role="alert">{sanitizeRouteError(error)}</p>
+    </Message>
   ),
   notFoundComponent: () => (
-    <RootDocument>
-      <div>
-        <h1>404 Not Found</h1>
-      </div>
-    </RootDocument>
+    <Message title="ページが見つかりません">
+      <p>URLが間違っているか、ページがなくなっています。</p>
+    </Message>
   ),
 });
 
-function RootComponent() {
+function Message({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <RootDocument>
-      <Outlet />
-    </RootDocument>
+    <Page>
+      <h1 className="text-section">{title}</h1>
+      {children}
+      <Link
+        to="/"
+        className="inline-flex min-h-11 items-center underline underline-offset-4"
+      >
+        トップへ戻る
+      </Link>
+    </Page>
   );
 }
 

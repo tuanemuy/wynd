@@ -23,7 +23,7 @@
     "test": "pnpm test:unit && pnpm test:integration",
     "test:unit": "vitest run",
     "test:integration": "pnpm test:integration:cf",
-    "test:integration:cf": "pnpm db:generate:cf && vitest run --config vitest.config.integration.ts",
+    "test:integration:cf": "vitest run --config vitest.config.integration.ts",
     "test:e2e": "pnpm --filter @repo/web test:e2e",
     "test:mutation": "stryker run",
     "db:migrate": "pnpm --filter @repo/web db:migrate",

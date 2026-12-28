@@ -1,11 +1,8 @@
 import type {
-  SerializedConflictError,
   SerializedForbiddenError,
-  SerializedNotFoundError,
   SerializedSystemError,
   SerializedUnauthorizedError,
 } from "@repo/core/application/errors";
-import type { SerializedBusinessError } from "@repo/core/domain/error";
 import {
   type FieldErrors,
   hasBrand,
@@ -29,9 +26,6 @@ export type SerializedUnknownError = SerializedErrorBase & {
 };
 
 export type SerializedError =
-  | SerializedBusinessError
-  | SerializedNotFoundError
-  | SerializedConflictError
   | SerializedUnauthorizedError
   | SerializedForbiddenError
   | SerializedValidationError
@@ -41,9 +35,6 @@ export type SerializedError =
 export type SerializedErrorKind = SerializedError["kind"];
 
 const SERIALIZED_ERROR_KINDS = {
-  business: true,
-  notFound: true,
-  conflict: true,
   unauthorized: true,
   forbidden: true,
   validation: true,
@@ -101,9 +92,6 @@ export function redactForClient(serialized: SerializedError): SerializedError {
 // the framework default. This keeps the response status independent of
 // runtime-specific defaults and makes the contract auditable in one place.
 const HTTP_STATUS_BY_KIND: Record<SerializedErrorKind, number> = {
-  business: 422,
-  notFound: 404,
-  conflict: 409,
   unauthorized: 401,
   forbidden: 403,
   validation: 422,

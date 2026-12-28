@@ -12,8 +12,6 @@
  *   ${APP_URL}            — public URL of the deployment
  *   ${D1_DATABASE_ID}     — D1 database id
  *   ${D1_DATABASE_NAME}   — D1 database name
- *   ${EVENTS_QUEUE_NAME}  — primary events queue name
- *   ${DLQ_QUEUE_NAME}     — dead-letter queue name
  *   ${RESOURCE_PREFIX}    — worker / resource name prefix (e.g. `…-staging`)
  *
  * Pulumi outputs are read via `pulumi -C <dir> -s <stage> stack output --json`
@@ -65,8 +63,6 @@ const substitutions: Record<string, string | undefined> = {
   APP_URL: outputs.exportedAppUrl,
   D1_DATABASE_ID: outputs.databaseId,
   D1_DATABASE_NAME: outputs.databaseName,
-  EVENTS_QUEUE_NAME: outputs.eventsQueueName,
-  DLQ_QUEUE_NAME: outputs.dlqQueueName,
   RESOURCE_PREFIX: outputs.exportedPrefix,
 };
 

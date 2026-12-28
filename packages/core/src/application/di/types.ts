@@ -1,58 +1,51 @@
-import type { UnitOfWorkProvider } from "../execution/unitOfWork";
-import type { Clock } from "../ports/clock";
-import type { IdempotencyStore } from "../ports/idempotencyStore";
-import type { IdGenerator } from "../ports/idGenerator";
+import type { LoginLinkRepository } from "@repo/core/domain/account/ports/loginLinkRepository";
+import type { UserRepository } from "@repo/core/domain/account/ports/userRepository";
+import type { AccountTx } from "@repo/core/domain/account/transaction";
+import type { SaveRepository } from "@repo/core/domain/bookmark/ports/saveRepository";
+import type { BookmarkTx } from "@repo/core/domain/bookmark/transaction";
+import type { ReportRepository } from "@repo/core/domain/report/ports/reportRepository";
+import type { ReportTx } from "@repo/core/domain/report/transaction";
+import type { Clock } from "@repo/core/domain/shared/ports/clock";
+import type { IdGenerator } from "@repo/core/domain/shared/ports/idGenerator";
+import type { UnitOfWork } from "@repo/core/domain/shared/ports/unitOfWork";
+import type { StoreRepository } from "@repo/core/domain/store/ports/storeRepository";
+import type { StoreTx } from "@repo/core/domain/store/transaction";
+import type { SurveyRepository } from "@repo/core/domain/survey/ports/surveyRepository";
+import type { SurveyTx } from "@repo/core/domain/survey/transaction";
 import type { Logger } from "../ports/logger";
-import type { OutboxRepository } from "../ports/outboxRepository";
 
 export type AppConfig = Readonly<{
   appUrl: string;
   siteName: string;
   defaultTitle: string;
   defaultDescription: string;
-  twitterHandle?: string;
   themeColor: string;
 }>;
 
-/**
- * Cross-cutting deterministic deps shared between request and worker
- * containers. Held as ports so domain / application code stays free of
- * ambient time, id generation, and IO sinks.
- */
-export type SharedDeps = Readonly<{
+/** For calls outside a unit of work. Each call commits by itself. */
+export type Repositories = Readonly<{
+  stores: StoreRepository;
+  saves: SaveRepository;
+  users: UserRepository;
+  loginLinks: LoginLinkRepository;
+  reports: ReportRepository;
+  surveys: SurveyRepository;
+}>;
+
+export type UnitsOfWork = Readonly<{
+  store: UnitOfWork<StoreTx>;
+  bookmark: UnitOfWork<BookmarkTx>;
+  account: UnitOfWork<AccountTx>;
+  report: UnitOfWork<ReportTx>;
+  survey: UnitOfWork<SurveyTx>;
+}>;
+
+/** What requests and scheduled jobs run with. */
+export type Container = Readonly<{
+  config: AppConfig;
   clock: Clock;
   idGenerator: IdGenerator;
   logger: Logger;
+  repositories: Repositories;
+  unitsOfWork: UnitsOfWork;
 }>;
-
-/**
- * Request-path container. Provided to usecases that mutate aggregates
- * (which must run inside `unitOfWorkProvider.run`) and to the
- * presentation layer for SSR head/meta via `config`.
- *
- * Intentionally does NOT carry `outboxRepository` or
- * `idempotencyStore`: those are worker concerns. A request that needs
- * to enqueue a domain event uses the UoW's `collectEvents`, which
- * funnels through the transactional outbox write inside the unit of
- * work — never touching the repository directly.
- */
-export type RequestContainer = SharedDeps &
-  Readonly<{
-    config: AppConfig;
-    unitOfWorkProvider: UnitOfWorkProvider;
-  }>;
-
-/**
- * Worker-path container. Used by the relay (`processOutboxEvents`),
- * pruner (`pruneOutbox`), queue consumer, and DLQ handler.
- *
- * Intentionally does NOT carry `config` or `unitOfWorkProvider`:
- * `config` is SSR-only metadata, and worker code that reads/writes
- * the outbox does so through `outboxRepository` directly without a
- * unit of work (no aggregate is mutated).
- */
-export type WorkerContainer = SharedDeps &
-  Readonly<{
-    outboxRepository: OutboxRepository;
-    idempotencyStore: IdempotencyStore;
-  }>;

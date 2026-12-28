@@ -1,5 +1,5 @@
 import { installContainerStore } from "@repo/core/application/di/containerStore";
-import type { RequestContainer } from "@repo/core/application/di/types";
+import type { Container } from "@repo/core/application/di/types";
 import { beforeAll, describe, expect, it } from "vitest";
 import { startInstance } from "../start";
 
@@ -27,8 +27,7 @@ async function send(
 describe("start CSRF middleware", () => {
   beforeAll(() => {
     installContainerStore({
-      getStore: () =>
-        ({ config: { appUrl: `${PUBLIC_URL}/` } }) as RequestContainer,
+      getStore: () => ({ config: { appUrl: `${PUBLIC_URL}/` } }) as Container,
     });
   });
 

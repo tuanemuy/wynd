@@ -6,5 +6,4 @@ export const content: Omit<AppConfig, "appUrl"> = {
   defaultDescription:
     "街の店を地図と一覧で探し、それぞれのSNSでフォローするアプリ。",
   themeColor: "#ffffff",
-  // twitterHandle: "@example",
 };
