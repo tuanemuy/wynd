@@ -148,6 +148,7 @@ it("says that the search failed, and tries the same text again", async () => {
   await settle(0, null);
   expect(screen.getByRole("alert")).toBeTruthy();
   tap("再読み込み");
+  expect(screen.queryByRole("alert")).toBeNull();
   await pause();
   expect(queries()).toEqual(["六角", "六角"]);
   await settle(1, BOTH);

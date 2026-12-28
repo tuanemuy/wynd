@@ -184,7 +184,6 @@ test("going back to the stores without a connection fails with the range kept", 
   await page.getByRole("link", { name: "周辺へ" }).click();
   await page.getByRole("button", { name: "一覧" }).click();
   await expect(stores(page)).toHaveCount(5);
-  await page.waitForLoadState("networkidle");
   const opened = page.url();
   await page.getByRole("link", { name: "紙と活字" }).click();
   await expect(

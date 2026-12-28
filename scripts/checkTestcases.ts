@@ -20,6 +20,8 @@ const spec = read(["spec/testcases/**/*.md"]).flatMap(specIds);
 const tests = read([
   "apps/**/*.{test,spec}.{ts,tsx}",
   "packages/**/*.{test,spec}.{ts,tsx}",
+  // What every adapter of a port is tested with.
+  "packages/**/__tests__/*Contract.ts",
 ]).flatMap(testIds);
 const prefixes = process.argv.slice(2).filter((argument) => argument !== "--");
 

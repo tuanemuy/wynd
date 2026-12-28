@@ -51,6 +51,7 @@ it("TC-ports-saveRepository-05 refuses a second save of the same pair", async ()
 - Build data with the functions of `packages/core/src/adapters/d1/__tests__/fixtures.ts` (`publishedStore`, `save`, `member`, …). They make version 1 of a valid entity; pass only what the test is about.
 - There are no fakes of repositories or units of work. An in-memory imitation does not reproduce the rollback and the contention that these tests are for.
 - **Concurrency**: start both calls with `Promise.all`, and assert what must hold whichever comes first. The `race` fixture tells which one succeeded. To fix the interleaving, wrap `env.DB` so that another write goes in right before the commit, as `committingAfter` in `scope.integration.test.ts` does.
+- Write the test cases of a port that also has a fake as a function in `__tests__/<port>Contract.ts`, and run it for the adapter and for the fake (`placeDirectoryContract.ts`).
 - A failure is part of the contract: check that nothing was written, not only the error.
 - An FK violation makes workerd print `internal error` lines. They belong to the test that provokes it.
 

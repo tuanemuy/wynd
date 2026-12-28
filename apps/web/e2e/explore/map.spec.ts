@@ -90,6 +90,9 @@ test("a selected pin comes out from under the card", async ({ page }) => {
       return a && b ? a.y + a.height < b.y : false;
     })
     .toBe(true);
+  // It was the app that moved the map. The pan has to end first.
+  await page.waitForTimeout(1000);
+  await expect(here(page)).toHaveCount(0);
 });
 
 test("moving the map changes the range only on request", async ({ page }) => {

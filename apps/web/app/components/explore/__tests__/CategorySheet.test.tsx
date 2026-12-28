@@ -81,7 +81,10 @@ it("does not show the count of an earlier choice", async () => {
         })
       : Promise.resolve(result(3)),
   );
+  expect(submit().textContent).toBe("表示する");
   await toggle("買い物");
   await act(async () => answer(result(1)));
   expect(submit().textContent).toBe("3件を表示");
+  await toggle("買い物");
+  expect(submit().textContent).toBe("表示する");
 });

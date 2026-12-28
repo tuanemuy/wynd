@@ -46,6 +46,14 @@ describe("rangeAround", () => {
   });
 });
 
+describe("the corners of a range", () => {
+  it("are in the north and the south of the center", () => {
+    const { center, bounds } = rangeAround(TOKYO);
+    expect(bounds.south).toBeLessThan(center.lat);
+    expect(bounds.north).toBeGreaterThan(center.lat);
+  });
+});
+
 describe("parseRange", () => {
   it("reads back what formatRange wrote", () => {
     const range = rangeAround(TOKYO);
@@ -54,6 +62,7 @@ describe("parseRange", () => {
 
   it("accepts the edges of the world", () => {
     expect(parseRange("90,180,-90,-180,90,180")).not.toBeNull();
+    expect(parseRange("1,2,1,2,1,2")).not.toBeNull();
   });
 
   it.each([
@@ -64,6 +73,7 @@ describe("parseRange", () => {
     ["1,2,3,4,5"],
     ["1,2,3,4,5,6,7"],
     ["1,2,,4,5,6"],
+    ["1,2, ,4,5,6"],
     ["1,2,x,4,5,6"],
     ["90.1,0,0,0,0,0"],
     ["0,180.1,0,0,0,0"],
@@ -112,6 +122,9 @@ describe("rangeShown", () => {
   it("holds every longitude when the map shows the whole world", () => {
     expect(
       rangeShown({ lat: 0, lng: 10 }, edges(-85, -200, 85, 200)).bounds,
+    ).toMatchObject({ west: -180, east: 180 });
+    expect(
+      rangeShown({ lat: 0, lng: 10 }, edges(-85, -170, 85, 190)).bounds,
     ).toMatchObject({ west: -180, east: 180 });
   });
 });

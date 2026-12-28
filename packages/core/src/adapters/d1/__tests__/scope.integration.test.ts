@@ -938,7 +938,7 @@ describe("stored data", () => {
   const owned = `owner_provider = 'instagram', owner_account_id = '1'`;
   const visits = (...ids: string[]) =>
     `visits = '${JSON.stringify(ids.map((id) => ({ id, visitedAt: 0 })))}'`;
-  const merged = `UPDATE stores SET kind = 'merged', status = NULL, review = NULL, name = NULL,
+  const merged = `UPDATE stores SET kind = 'merged', status = NULL, review = NULL, name = NULL, search_name = NULL,
     address = NULL, lat = NULL, lng = NULL, category = NULL, links = NULL, favored = NULL, created_at = NULL`;
 
   const seed = async () => {
@@ -960,6 +960,11 @@ describe("stored data", () => {
     ["the email of a login link", "UPDATE login_links SET email = ''", link],
     ["an empty name", "UPDATE stores SET name = ''", store],
     ["whitespace around a name", "UPDATE stores SET name = ' Luna'", store],
+    [
+      "the search name of another name",
+      "UPDATE stores SET search_name = 'x'",
+      store,
+    ],
     ["a missing name", "UPDATE stores SET name = NULL", store],
     [
       "the status of another form",

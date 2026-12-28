@@ -5,6 +5,7 @@ describe("parseByteRange", () => {
   it.each([
     ["bytes=0-0", { offset: 0, length: 1 }],
     ["bytes=5-9", { offset: 5, length: 5 }],
+    ["bytes=1000-1999", { offset: 1000, length: 1000 }],
   ])("reads %s", (header, range) => {
     expect(parseByteRange(header)).toEqual(range);
   });
@@ -22,6 +23,7 @@ describe("parseByteRange", () => {
     "bytes=9-5",
     "bytes=0-1,3-4",
     "items=0-1",
+    "x bytes=0-1",
   ])("asks for the whole file with %s", (header) => {
     expect(parseByteRange(header)).toBeNull();
   });

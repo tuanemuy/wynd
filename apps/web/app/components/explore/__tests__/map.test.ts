@@ -24,6 +24,13 @@ describe("groupPins", () => {
     expect(groups([0, 41], zoomFor(2))).toEqual([[0, 41]]);
   });
 
+  it("measures between the pins, wherever they are", () => {
+    expect(groups([5000, 5030], zoomFor(1))).toEqual([[5000, 5030]]);
+    const south = (lat: number) => ({ location: { lat, lng: 0 } });
+    const near = [south(40), south(40.0001)];
+    expect(groupPins(near, zoomFor(1))).toHaveLength(1);
+  });
+
   it("measures from the first of a group, and keeps the order", () => {
     expect(groups([0, 30, 60, 10], zoomFor(1))).toEqual([[0, 30, 10], [60]]);
   });
@@ -49,6 +56,7 @@ describe("scaleOf", () => {
     [2, "100 m", 50],
     [4, "200 m", 50],
     [100, "5 km", 50],
+    [20, "1 km", 50],
     [10.1, "500 m", 50],
   ])("fits %d meters per pixel", (metersPerPixel, label, width) => {
     expect(scaleOf(0, zoomFor(metersPerPixel))).toEqual({ label, width });

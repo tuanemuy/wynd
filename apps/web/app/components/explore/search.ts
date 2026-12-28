@@ -15,7 +15,7 @@ export type ExploreSearch = Readonly<{
   place?: string;
   /** Joined with commas. Absent for every category. */
   categories?: string;
-  /** Absent for the default one. */
+  /** Absent for `DEFAULT_VIEW`. */
   view?: View;
 }>;
 
@@ -59,8 +59,6 @@ export function validateExploreSearch(
     ...(range ? { range } : {}),
     ...(range && place ? { place } : {}),
     ...(categories ? { categories } : {}),
-    ...((view === "map" || view === "list") && view !== DEFAULT_VIEW
-      ? { view }
-      : {}),
+    ...(view === "list" ? { view } : {}),
   };
 }

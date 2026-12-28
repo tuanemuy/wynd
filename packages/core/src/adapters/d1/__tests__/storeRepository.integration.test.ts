@@ -569,16 +569,20 @@ describe("StoreRepository.searchListedByName", () => {
     expect((await search("Luna")).sort()).toEqual([1, 2]);
   });
 
-  it.each([
-    ["49", "the query inside a name", "Cafe Luna", "Luna"],
-    ["50", "any letter case", "LUNA", "luna"],
-    ["51", "any width", "ＬＵＮＡ", "LUNA"],
-    ["52", "half-width kana", "ｶﾌｪ ﾙﾅ", "カフェ"],
-    ["53", "hiragana for katakana", "カフェ ルナ", "かふぇ"],
-  ])("TC-ports-storeRepository-%s finds %s", async (_, _what, name, query) => {
+  const findsByName = async (name: string, query: string) => {
     await named(1, name);
     expect(await search(query)).toEqual([1]);
-  });
+  };
+  it("TC-ports-storeRepository-49 finds the query inside a name", () =>
+    findsByName("Cafe Luna", "Luna"));
+  it("TC-ports-storeRepository-50 finds any letter case", () =>
+    findsByName("LUNA", "luna"));
+  it("TC-ports-storeRepository-51 finds any width", () =>
+    findsByName("ＬＵＮＡ", "LUNA"));
+  it("TC-ports-storeRepository-52 finds half-width kana", () =>
+    findsByName("ｶﾌｪ ﾙﾅ", "カフェ"));
+  it("TC-ports-storeRepository-53 finds hiragana for katakana", () =>
+    findsByName("カフェ ルナ", "かふぇ"));
 
   it("TC-ports-storeRepository-54 puts the names that start with the query first", async () => {
     await named(1, "Luna Cafe");
