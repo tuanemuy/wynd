@@ -1,0 +1,3 @@
+config:
+  wynd-cf-routes:accountId: REPLACE_WITH_CF_ACCOUNT_ID
+  wynd-cf-routes:resourcesStackRef: organization/wynd-cf-resources/staging
