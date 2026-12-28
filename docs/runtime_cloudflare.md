@@ -103,10 +103,12 @@ Apply a migration before you deploy the code that needs it. The code that is sti
 pnpm db:migrate                        # apply to the local D1 (alias of db:apply:local)
 pnpm db:apply:staging                  # apply to the staging D1
 pnpm db:apply:production               # apply to the production D1
-pnpm db:execute:local --file=...       # run an arbitrary SQL file locally
-pnpm db:execute:staging --file=...     # run an arbitrary SQL file against staging
-pnpm db:execute:production --file=...  # run an arbitrary SQL file against production
+pnpm db:execute:local --file=/abs/path.sql       # run SQL against the local D1
+pnpm db:execute:staging --file=/abs/path.sql     # against staging
+pnpm db:execute:production --file=/abs/path.sql  # against production
 ```
+
+`db:execute` passes its options to `wrangler d1 execute`, so `--command "<SQL>"` works too. A relative path starts from `apps/web`.
 
 ## Scheduled jobs
 
@@ -128,7 +130,7 @@ curl "http://localhost:3000/cdn-cgi/local/scheduled?cron=<url-encoded cron>"
 The app has no screen for it. The person signs in once, and then:
 
 ```bash
-pnpm --filter @repo/web exec wrangler d1 execute wynd-d1 --local --command "UPDATE users SET role = 'admin' WHERE email = '<address in lower case>'"
+pnpm db:execute:production --command "UPDATE users SET role = 'admin' WHERE email = '<address in lower case>'"
 ```
 
-For a stage, use the database name in `wrangler.<stage>.toml`, `--remote` and `--config wrangler.<stage>.toml`. `role = 'member'` takes the role away.
+`role = 'member'` takes the role away.

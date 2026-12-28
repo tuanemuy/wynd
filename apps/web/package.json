@@ -27,9 +27,9 @@
     "db:apply:local": "wrangler d1 migrations apply wynd-d1 --local",
     "db:apply:staging": "wrangler d1 migrations apply wynd-d1-staging --remote --config wrangler.staging.toml",
     "db:apply:production": "wrangler d1 migrations apply wynd-d1-production --remote --config wrangler.production.toml",
-    "db:execute:local": "wrangler d1 execute wynd-d1 --local --file",
-    "db:execute:staging": "wrangler d1 execute wynd-d1-staging --remote --config wrangler.staging.toml --file",
-    "db:execute:production": "wrangler d1 execute wynd-d1-production --remote --config wrangler.production.toml --file"
+    "db:execute:local": "wrangler d1 execute wynd-d1 --local",
+    "db:execute:staging": "wrangler d1 execute wynd-d1-staging --remote --config wrangler.staging.toml",
+    "db:execute:production": "wrangler d1 execute wynd-d1-production --remote --config wrangler.production.toml"
   },
   "dependencies": {
     "@repo/core": "workspace:*",
@@ -44,6 +44,8 @@
     "@cloudflare/vite-plugin": "^1.55.0",
     "@cloudflare/vitest-plugin": "^1.13.2",
     "@cloudflare/workers-types": "^5.20260918.1",
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource-variable/noto-sans-jp": "^6.0.0",
     "@playwright/test": "^1.66.1",
     "@rolldown/plugin-babel": "^0.2.4",
     "@tailwindcss/vite": "^4.3.3",

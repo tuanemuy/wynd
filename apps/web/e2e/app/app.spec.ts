@@ -22,6 +22,28 @@ test("the home page shows the frame of the app without errors", async ({
   expect(problems).toEqual([]);
 });
 
+test("the fonts of the design come from the app itself", async ({
+  page,
+  baseURL,
+}) => {
+  const urls: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "font") urls.push(request.url());
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+
+  const loaded = await page.evaluate(async () =>
+    [...(await document.fonts.ready)]
+      .filter((face) => face.status === "loaded")
+      .map((face) => face.family.replaceAll('"', "")),
+  );
+  expect(new Set(loaded)).toEqual(
+    new Set(["Manrope Variable", "Noto Sans JP Variable"]),
+  );
+  expect(urls.length).toBeGreaterThan(0);
+  expect(urls.every((url) => new URL(url).origin === baseURL)).toBe(true);
+});
+
 test("an unknown URL answers 404 and leads back home in the running app", async ({
   page,
 }) => {

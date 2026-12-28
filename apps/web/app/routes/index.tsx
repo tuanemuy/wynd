@@ -14,7 +14,7 @@ function HomePage() {
   const { config } = Route.useRouteContext();
   return (
     <Page>
-      <h1 className="font-latin text-headline font-semibold tracking-[-0.03em]">
+      <h1 className="font-latin text-headline font-semibold tracking-headline">
         {config.siteName}
       </h1>
       <p>{config.defaultDescription}</p>

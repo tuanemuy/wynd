@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/noto-sans-jp";
 @import "./theme.css";
 
 @layer base {

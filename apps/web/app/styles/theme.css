@@ -12,9 +12,11 @@
   --color-new: #f99f25;
   --color-done: #30dc42;
   --color-urgent: #e01d22;
+  --color-selected: #20201f;
+  --color-scrim: rgb(10 9 9 / 0.3);
 
-  --font-latin: "Manrope", "Noto Sans JP", sans-serif;
-  --font-ja: "Noto Sans JP", sans-serif;
+  --font-latin: "Manrope Variable", "Noto Sans JP Variable", sans-serif;
+  --font-ja: "Noto Sans JP Variable", sans-serif;
 
   --text-*: initial;
   --text-headline: 24.528px;
@@ -34,10 +36,21 @@
   --text-caption: 11.774px;
   --text-caption--line-height: 17.17px;
 
+  /* Latin text only. Japanese has no tracking. */
+  --tracking-*: initial;
+  --tracking-headline: -0.03em;
+  --tracking-latin: -0.02em;
+
   --radius-*: initial;
   --radius-8: 8px;
   --radius-12: 12px;
   --radius-16: 16px;
   --radius-20: 20px;
   --radius-999: 999px;
+  --radius-control: 14.717px;
+
+  --shadow-*: initial;
+  --shadow-raised: 0 4px 12px rgb(10 9 9 / 0.1);
+
+  --border-width-field: 1.5px;
 }

@@ -164,6 +164,7 @@ Each page builds its `head` with `buildHead(config, { title, description, path, 
 ## Styles
 
 - `styles/theme.css` holds the tokens of `spec/design/tokens.md` as Tailwind theme values. Use them (`bg-canvas`, `text-section`), not literal values. Add a missing one there.
+- The fonts are served by the app, from `@fontsource-variable/*`: Noto Sans JP by default, and `font-latin` (Manrope) with `tracking-headline` or `tracking-latin` for text without Japanese. Weights are 400 and 500 in Japanese, 500 and 600 in Latin.
 - Text, lists and sheets go in a column of at most 480px in the center (`components/ui/Page`). The structure doesn't change with the width.
 - A control is at least 44px high and wide.
 
