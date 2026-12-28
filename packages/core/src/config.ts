@@ -1,10 +1,10 @@
 import type { AppConfig } from "@repo/core/application/di/types";
 
 export const content: Omit<AppConfig, "appUrl"> = {
-  siteName: "TanStack Start Template",
-  defaultTitle: "TanStack Start Template",
+  siteName: "wynd",
+  defaultTitle: "wynd",
   defaultDescription:
-    "Hexagonal-architecture starter for TanStack Start with React Server Components.",
+    "街の店を地図と一覧で探し、それぞれのSNSでフォローするアプリ。",
   themeColor: "#ffffff",
   // twitterHandle: "@example",
 };

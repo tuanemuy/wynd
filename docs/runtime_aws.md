@@ -91,20 +91,20 @@ Turso is not managed by CDK — create the database with the `turso` CLI, store 
 
 ```bash
 # 1. Create the database (per stage)
-turso db create tanstack-start-template-staging --location aws-us-east-1
-turso db create tanstack-start-template-production --location aws-us-east-1
+turso db create wynd-staging --location aws-us-east-1
+turso db create wynd-production --location aws-us-east-1
 
 # 2. Mint per-stage auth tokens
-turso db tokens create tanstack-start-template-staging
-turso db tokens create tanstack-start-template-production
+turso db tokens create wynd-staging
+turso db tokens create wynd-production
 
 # 3. Store each token as a Secrets Manager secret (plain string, not JSON)
 aws secretsmanager create-secret \
-  --name tanstack-start-template/staging/turso-auth-token \
+  --name wynd/staging/turso-auth-token \
   --secret-string "<paste token>"
 
 # 4. Record the URL + secret ARN for the CDK env-var contract below.
-turso db show tanstack-start-template-staging --url
+turso db show wynd-staging --url
 ```
 
 **Match the Turso primary region to the Lambda region.** A cross-region hop adds ~50 ms to every round trip: each read, and each UoW commit.

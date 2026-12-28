@@ -26,9 +26,7 @@ import type {
 
 // SSR and RSC are separate module graphs in the same isolate; pin the
 // ALS on `globalThis` so both resolve the same store.
-const ALS_SYMBOL: unique symbol = Symbol.for(
-  "@tanstack-start-template/request-als",
-) as never;
+const ALS_SYMBOL: unique symbol = Symbol.for("@wynd/request-als") as never;
 type AlsGlobalSlot = { [ALS_SYMBOL]?: AsyncLocalStorage<RequestContainer> };
 const alsGlobal = globalThis as unknown as AlsGlobalSlot;
 const storage =

@@ -6,7 +6,7 @@
 # One Worker (`app/server.cloudflare.ts`) serves every role: `fetch` is
 # the app, `queue` consumes the events queue and its DLQ, `scheduled`
 # relays and prunes the outbox.
-name = "tanstack-start-template"
+name = "wynd"
 main = "app/server.cloudflare.ts"
 compatibility_date = "2026-05-01"
 # `nodejs_compat` is required because @tanstack/react-start imports
@@ -26,8 +26,8 @@ binding = "ASSETS"
 APP_URL = "http://localhost:3000"
 # `queue()` routes a batch by these; keep them equal to the queue names
 # in `[[queues.*]]` below.
-EVENTS_QUEUE_NAME = "tanstack-start-template-events"
-EVENTS_DLQ_NAME = "tanstack-start-template-events-dlq"
+EVENTS_QUEUE_NAME = "wynd-events"
+EVENTS_DLQ_NAME = "wynd-events-dlq"
 # Outbox tuning. Strings because wrangler `[vars]` cannot carry numeric
 # types; parsed + validated at the worker boundary by `readRelayTuning` /
 # `readPruneTuning`. Values match the application-layer defaults.
@@ -40,28 +40,28 @@ OUTBOX_RETENTION_MS = "604800000"   # 7 days
 # see packages/core/src/adapters/d1/.
 [[d1_databases]]
 binding = "DB"
-database_name = "tanstack-start-template-d1"
+database_name = "wynd-d1"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "../../packages/core/src/adapters/d1/migrations"
 
 [[queues.producers]]
 binding = "EVENTS_QUEUE"
-queue = "tanstack-start-template-events"
+queue = "wynd-events"
 
 [[queues.consumers]]
-queue = "tanstack-start-template-events"
+queue = "wynd-events"
 max_batch_size = 25
 max_batch_timeout = 30 # seconds
 # `1 + max_retries` deliveries before the DLQ. The relay's own failures
 # are a separate budget (`OUTBOX_MAX_ATTEMPTS`).
 max_retries = 3
-dead_letter_queue = "tanstack-start-template-events-dlq"
+dead_letter_queue = "wynd-events-dlq"
 
 # The DLQ intentionally has no dead-letter target — a re-failure here
 # would loop. `max_retries` is therefore kept low to absorb a transient
 # logger/projection blip without masquerading as automated recovery.
 [[queues.consumers]]
-queue = "tanstack-start-template-events-dlq"
+queue = "wynd-events-dlq"
 max_batch_size = 25
 max_batch_timeout = 30 # seconds
 max_retries = 1

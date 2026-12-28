@@ -21,7 +21,7 @@ export const Route = createFileRoute("/")({
 function LandingPage() {
   return (
     <main>
-      <h1>tanstack-start-template</h1>
+      <h1>wynd</h1>
       <p>
         TanStack Start + RSC + DDD + Cloudflare のリファレンステンプレート。
       </p>

@@ -23,10 +23,9 @@ async function deliver(
   event: DomainEvent,
   handle: (e: DomainEvent) => Promise<void>,
 ) {
-  const batch = createMessageBatch<DomainEvent>(
-    "tanstack-start-template-events",
-    [{ id: "msg", timestamp: new Date(), body: event, attempts: 1 }],
-  );
+  const batch = createMessageBatch<DomainEvent>("wynd-events", [
+    { id: "msg", timestamp: new Date(), body: event, attempts: 1 },
+  ]);
   const ctx = createExecutionContext();
   await handleQueue(batch, env as unknown as ConsumerEnv, ctx, handle);
   return getQueueResult(batch, ctx);

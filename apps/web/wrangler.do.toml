@@ -8,7 +8,7 @@
 # IS the relay and the pruner, so there is no relay Worker, no cron, and
 # no D1 database (the DO schema self-applies in the class constructor —
 # no migration step either).
-name = "tanstack-start-template-do"
+name = "wynd-do"
 main = "app/server.cloudflare-do.ts"
 compatibility_date = "2026-05-01"
 compatibility_flags = ["nodejs_compat"]
@@ -39,12 +39,12 @@ new_sqlite_classes = ["TodoStateObject"]
 # producer binding lives here on the app Worker.
 [[queues.producers]]
 binding = "EVENTS_QUEUE"
-queue = "tanstack-start-template-do-events"
+queue = "wynd-do-events"
 
 
 # === Consumer ===========================================================
 [env.consumer]
-name = "tanstack-start-template-do-consumer"
+name = "wynd-do-consumer"
 main = "app/worker/cloudflare-do/consumer.ts"
 compatibility_date = "2026-05-01"
 compatibility_flags = ["nodejs_compat"]
@@ -60,22 +60,22 @@ APP_URL = "http://localhost:8787"
 [[env.consumer.durable_objects.bindings]]
 name = "TODO_STATE"
 class_name = "TodoStateObject"
-script_name = "tanstack-start-template-do"
+script_name = "wynd-do"
 
 [[env.consumer.queues.consumers]]
-queue = "tanstack-start-template-do-events"
+queue = "wynd-do-events"
 max_batch_size = 25
 max_batch_timeout = 30 # seconds
 # `1 + max_retries` deliveries before the DLQ. The relay's own failures
 # are a separate budget (`OUTBOX_MAX_ATTEMPTS`).
 max_retries = 3
-dead_letter_queue = "tanstack-start-template-do-events-dlq"
+dead_letter_queue = "wynd-do-events-dlq"
 
 
 # === DLQ ================================================================
 # No further dead-letter target — a re-failure here would loop.
 [env.dlq]
-name = "tanstack-start-template-do-dlq"
+name = "wynd-do-dlq"
 main = "app/worker/cloudflare-do/dlq.ts"
 compatibility_date = "2026-05-01"
 compatibility_flags = ["nodejs_compat"]
@@ -87,10 +87,10 @@ APP_URL = "http://localhost:8787"
 [[env.dlq.durable_objects.bindings]]
 name = "TODO_STATE"
 class_name = "TodoStateObject"
-script_name = "tanstack-start-template-do"
+script_name = "wynd-do"
 
 [[env.dlq.queues.consumers]]
-queue = "tanstack-start-template-do-events-dlq"
+queue = "wynd-do-events-dlq"
 max_batch_size = 25
 max_batch_timeout = 30 # seconds
 max_retries = 1

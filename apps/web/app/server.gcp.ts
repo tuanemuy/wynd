@@ -24,9 +24,7 @@ import { fetch as dlqFetch } from "@/worker/gcp/dlq";
 import { fetch as prunerFetch } from "@/worker/gcp/pruner";
 import { fetch as relayFetch } from "@/worker/gcp/relay";
 
-const ALS_SYMBOL: unique symbol = Symbol.for(
-  "@tanstack-start-template/request-als",
-) as never;
+const ALS_SYMBOL: unique symbol = Symbol.for("@wynd/request-als") as never;
 type AlsHotData = { als?: AsyncLocalStorage<RequestContainer> };
 type AlsGlobalSlot = { [ALS_SYMBOL]?: AsyncLocalStorage<RequestContainer> };
 const alsHotData: AlsHotData = (import.meta.hot?.data ?? {}) as AlsHotData;

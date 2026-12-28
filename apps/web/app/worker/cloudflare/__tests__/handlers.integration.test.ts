@@ -36,8 +36,8 @@ import {
 // `../handlers` directly; `server.integration.test.ts` covers the
 // entry that forwards to them.
 
-const EVENTS_QUEUE_NAME = "tanstack-start-template-events";
-const EVENTS_DLQ_NAME = "tanstack-start-template-events-dlq";
+const EVENTS_QUEUE_NAME = "wynd-events";
+const EVENTS_DLQ_NAME = "wynd-events-dlq";
 
 let counter = 0;
 const nextEventId = (): EventId => {

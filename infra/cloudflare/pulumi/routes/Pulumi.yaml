@@ -1,4 +1,4 @@
-name: tanstack-start-template-cf-routes
+name: wynd-cf-routes
 runtime:
   name: nodejs
   options:

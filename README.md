@@ -1,13 +1,10 @@
-# tanstack-start-template
+# wynd
 
-A reference template for building applications with **TanStack Start + React 19 (RSC)** on a **DDD / Hexagonal architecture** foundation.
+街をフォローするためのアプリ。SNSをやっている街の店を地図と一覧で探し、それぞれのSNSでフォローする。
 
-The goal is to give you a worked example of:
+設計は [`spec/index.md`](spec/index.md) にある。
 
-- file-based routing and server components as the default data-fetching path,
-- a strict inward dependency flow (`domain → application → adapters → presentation`),
-- side effects pushed to the boundary via port / adapter separation,
-- structured, layer-tagged error serialization across the stack.
+コードは [tanstack-start-template](https://github.com/tuanemuy/tanstack-start-template) を土台にしている。以下は、その構成と使い方の説明。
 
 ## Features
 

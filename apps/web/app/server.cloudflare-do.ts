@@ -23,9 +23,7 @@ import { TodoStateObject } from "./durable-objects/todoState";
 // wrangler resolves DO classes against the main module's exports.
 export { TodoStateObject };
 
-const ALS_SYMBOL: unique symbol = Symbol.for(
-  "@tanstack-start-template/request-als",
-) as never;
+const ALS_SYMBOL: unique symbol = Symbol.for("@wynd/request-als") as never;
 type AlsHotData = { als?: AsyncLocalStorage<RequestContainer> };
 type AlsGlobalSlot = { [ALS_SYMBOL]?: AsyncLocalStorage<RequestContainer> };
 const alsHotData: AlsHotData = (import.meta.hot?.data ?? {}) as AlsHotData;

@@ -31,11 +31,11 @@ export default defineConfig({
           TODO_STATE: { className: "TodoStateObject", useSQLite: true },
         },
         queueProducers: {
-          EVENTS_QUEUE: "tanstack-start-template-events",
+          EVENTS_QUEUE: "wynd-events",
           // Registered so `createMessageBatch("…-events-dlq", …)` is
           // recognised by the test harness when exercising the DLQ
           // path; the app does not bind it as a producer.
-          EVENTS_DLQ: "tanstack-start-template-events-dlq",
+          EVENTS_DLQ: "wynd-events-dlq",
         },
         // Mirror wrangler.toml so the DLQ routing wiring is the same
         // shape miniflare sees in production. Tests that go through
@@ -45,13 +45,13 @@ export default defineConfig({
         // queues would surface the same handler decision, and prevents
         // silent drift when wrangler.toml is tuned.
         queueConsumers: {
-          "tanstack-start-template-events": {
+          "wynd-events": {
             maxBatchSize: 25,
             maxBatchTimeout: 30,
             maxRetries: 3,
-            deadLetterQueue: "tanstack-start-template-events-dlq",
+            deadLetterQueue: "wynd-events-dlq",
           },
-          "tanstack-start-template-events-dlq": {
+          "wynd-events-dlq": {
             maxBatchSize: 25,
             maxBatchTimeout: 30,
             maxRetries: 1,
@@ -60,8 +60,8 @@ export default defineConfig({
         bindings: {
           MIGRATIONS: migrations,
           APP_URL: "http://localhost:3000",
-          EVENTS_QUEUE_NAME: "tanstack-start-template-events",
-          EVENTS_DLQ_NAME: "tanstack-start-template-events-dlq",
+          EVENTS_QUEUE_NAME: "wynd-events",
+          EVENTS_DLQ_NAME: "wynd-events-dlq",
         },
       },
     }),

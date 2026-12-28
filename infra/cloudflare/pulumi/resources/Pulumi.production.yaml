@@ -1,6 +1,6 @@
 config:
-  tanstack-start-template-cf-resources:accountId: REPLACE_WITH_CF_ACCOUNT_ID
-  tanstack-start-template-cf-resources:zoneName: example.com
-  tanstack-start-template-cf-resources:appHostname: app.example.com
-  tanstack-start-template-cf-resources:appUrl: https://app.example.com
-  tanstack-start-template-cf-resources:resourcePrefix: tanstack-start-template-production
+  wynd-cf-resources:accountId: REPLACE_WITH_CF_ACCOUNT_ID
+  wynd-cf-resources:zoneName: example.com
+  wynd-cf-resources:appHostname: app.example.com
+  wynd-cf-resources:appUrl: https://app.example.com
+  wynd-cf-resources:resourcePrefix: wynd-production
