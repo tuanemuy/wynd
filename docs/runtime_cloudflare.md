@@ -1,6 +1,6 @@
-# Runtime: Cloudflare Workers (D1 + Queues)
+# Runtime: Cloudflare Workers (D1)
 
-`pnpm dev` / `pnpm build` / `pnpm start` alias to the `:cf` variants. One Worker serves HTTP, consumes the queues and runs the crons, over one D1 database. See [`storage_design.md`](./storage_design.md) for D1's limits.
+`pnpm dev` / `pnpm build` / `pnpm start` alias to the `:cf` variants. One Worker serves HTTP and runs the crons, over one D1 database. See [`storage_design.md`](./storage_design.md) for D1's limits and the unit of work.
 
 ## Table of contents
 
@@ -11,17 +11,14 @@
 - [Secrets and vars](#secrets-and-vars)
 - [Deployment](#deployment)
 - [D1 migrations](#d1-migrations)
-- [Queues](#queues)
-- [Outbox relay and cron triggers](#outbox-relay-and-cron-triggers)
-- [Retry budget](#retry-budget)
-- [Transactions on D1](#transactions-on-d1)
+- [Scheduled jobs](#scheduled-jobs)
+- [Granting the admin role](#granting-the-admin-role)
 
 ## Quick start
 
 ```bash
 pnpm install
-pnpm db:generate                       # generate SQL from the Drizzle schema
-pnpm db:migrate                        # apply migrations to the local D1
+pnpm db:migrate                        # apply the migrations to the local D1
 pnpm dev                               # vite dev backed by workerd, http://localhost:3000
 ```
 
@@ -32,25 +29,18 @@ pnpm build
 pnpm start                             # wrangler dev over the build output
 ```
 
-`dev` and `start` share the local D1 state under `apps/web/.wrangler/`, and the local queues run inside the same process.
+`dev` and `start` share the local D1 state under `apps/web/.wrangler/`.
 
 Secrets for local dev go in `apps/web/.dev.vars` (copy `apps/web/.dev.vars.example`), mirroring `wrangler secret put` in production. Without that file, wrangler reads `apps/web/.env` instead, and its values override `[vars]` such as `APP_URL`. Non-secret config belongs in the matching `apps/web/wrangler*.toml` `[vars]`.
 
 ## The Worker
 
-`apps/web/app/server.cloudflare.ts` exports every handler; the work is in `apps/web/app/worker/cloudflare/handlers.ts`.
+`apps/web/app/server.cloudflare.ts` exports both handlers. Each builds a container from the bindings (`createContainer`).
 
-| Handler     | Input                   | Responsibility                                            |
-| ----------- | ----------------------- | --------------------------------------------------------- |
-| `fetch`     | HTTP                    | TanStack Start; relays the committed events               |
-| `queue`     | `events`                | Consume events (projections / notifications)              |
-| `queue`     | `events-dlq`            | Log events that exhausted the consumer's retry budget     |
-| `scheduled` | every 5 minutes         | Relay the outbox rows the request path missed             |
-| `scheduled` | daily at 03:00 UTC      | Prune processed outbox rows beyond retention              |
-
-`queue` tells the two queues apart by name (`EVENTS_QUEUE_NAME` / `EVENTS_DLQ_NAME`), and `scheduled` tells the crons apart by expression (`RELAY_CRON` / `PRUNE_CRON`).
-
-No subscriber exists yet. Pass yours as the `handle` argument of `handleQueue` in `server.cloudflare.ts`; it must be idempotent (see the delivery contract in [`backend_implementation_example.md`](./backend_implementation_example.md#delivery-contract-pitfalls-the-consumer-implementation-must-guard-against)).
+| Handler     | Input | Responsibility                                                        |
+| ----------- | ----- | --------------------------------------------------------------------- |
+| `fetch`     | HTTP  | TanStack Start                                                        |
+| `scheduled` | cron  | Run the jobs of the cron (`apps/web/app/worker/cloudflare/handlers.ts`) |
 
 ## Wrangler config layout
 
@@ -60,16 +50,13 @@ No subscriber exists yet. Pass yours as the `handle` argument of `handleQueue` i
 | `apps/web/wrangler.staging.toml`    | Generated staging config (`pnpm cf:render:staging`).                                                           |
 | `apps/web/wrangler.production.toml` | Generated production config (`pnpm cf:render:production`).                                                     |
 
-Each stage file is rendered from its `.tpl` and suffixes every Cloudflare resource name (Worker, D1 database, queues) so the stages never collide inside one account. A config holds two kinds of repetition to keep in step:
-
-- `EVENTS_QUEUE_NAME` / `EVENTS_DLQ_NAME` in `[vars]` equal the queue names in `[[queues.*]]`.
-- `[triggers] crons` equals `RELAY_CRON` / `PRUNE_CRON` in the handlers.
+Each stage file is rendered from its `.tpl` and suffixes every Cloudflare resource name (Worker, D1 database) so the stages never collide inside one account. `[triggers] crons` of each config lists exactly the crons of `SCHEDULE`; `wranglerConfig.test.ts` checks it.
 
 `pnpm cf:types` (re)generates `worker-configuration.d.ts` from `wrangler.toml`; it also runs on `postinstall` and before `pnpm dev`.
 
 ## One-time Cloudflare resource creation
 
-Cloudflare Queues and D1 databases are provisioned by the `@repo/infra-cloudflare` Pulumi package. Update the matching `infra/cloudflare/pulumi/resources/Pulumi.<stage>.yaml`, authenticate the Pulumi and Cloudflare CLIs, then create the persistent resources:
+The D1 databases are provisioned by the `@repo/infra-cloudflare` Pulumi package. Update the matching `infra/cloudflare/pulumi/resources/Pulumi.<stage>.yaml`, authenticate the Pulumi and Cloudflare CLIs, then create the persistent resources:
 
 ```bash
 pnpm --filter @repo/infra-cloudflare exec pulumi -C resources -s staging up
@@ -94,8 +81,6 @@ pnpm --filter @repo/web exec wrangler secret put MY_SECRET --config wrangler.sta
 pnpm --filter @repo/web exec wrangler secret put MY_SECRET --config wrangler.production.toml
 ```
 
-The outbox tuning variables (`OUTBOX_BATCH_SIZE`, `OUTBOX_LEASE_MS`, `OUTBOX_MAX_ATTEMPTS`, `OUTBOX_RETENTION_MS`) live in `[vars]`; their schema is in `packages/core/src/application/di/env.ts`. Keep `OUTBOX_BATCH_SIZE` at 100 or below: the relay publishes a batch with one `sendBatch`, which takes at most 100 messages (256 KB in total).
-
 ## Deployment
 
 ```bash
@@ -110,7 +95,9 @@ These name the stage config to the build (`WRANGLER_CONFIG`), and `wrangler depl
 
 ## D1 migrations
 
-SQL lands in `packages/core/src/adapters/d1/migrations/`, which starts empty — generate it with `pnpm db:generate` from `packages/core/src/adapters/d1/schema.ts` before applying anything.
+The migrations are in `packages/core/src/adapters/d1/migrations/`, committed. To change the schema, edit `packages/core/src/adapters/d1/schema.ts`, run `pnpm db:generate --name=<what_changes>`, review the SQL, and commit both. CI fails when they differ. Never edit a migration that has been deployed.
+
+Apply a migration before you deploy the code that needs it. The code that is still running has to work on the new schema too, so remove a column only in a later release than the last code that reads it.
 
 ```bash
 pnpm db:migrate                        # apply to the local D1 (alias of db:apply:local)
@@ -121,37 +108,27 @@ pnpm db:execute:staging --file=...     # run an arbitrary SQL file against stagi
 pnpm db:execute:production --file=...  # run an arbitrary SQL file against production
 ```
 
-## Queues
+## Scheduled jobs
 
-Two queues per stage:
+A job is an entry of `SCHEDULE` in `apps/web/app/worker/cloudflare/handlers.ts`, under its cron expression. There is none yet. To add one:
 
-- `events` — the main event stream, produced by the relay.
-- `events-dlq` — receives messages that the consumer's `1 + max_retries` budget could not deliver.
+1. Add `{ name, run }` to the cron in `SCHEDULE`. `run` receives the container.
+2. Add the cron to `[triggers] crons` in `wrangler.toml` and both `.tpl` files.
 
-Queue parameters (`max_retries`, `max_batch_size`, `max_batch_timeout`) live in the `[[queues.consumers]]` blocks of each config; redeploy to apply them. A message waits up to `max_batch_timeout` (30 s) for its batch to fill, locally too.
-
-## Outbox relay and cron triggers
-
-A request that commits events relays them under `ctx.waitUntil`, without holding up its response. The platform cancels that work 30 seconds after the response, so this path drains a single batch. The relay cron picks up whatever it missed — a failed or cancelled run, or a backlog — draining several batches per tick.
+The jobs of a cron run one after another, and one that fails is logged and does not stop the next. The invocation then fails, which shows in the Worker's cron events. Cloudflare does not repeat a failed invocation, so a job has to pick up at its next run what an earlier one left.
 
 Local crons do not fire on their own. Trigger them against the running `pnpm dev` / `pnpm start`:
 
 ```bash
-curl "http://localhost:3000/cdn-cgi/local/scheduled?cron=*%2F5+*+*+*+*"   # relay
-curl "http://localhost:3000/cdn-cgi/local/scheduled?cron=0+3+*+*+*"       # prune
+curl "http://localhost:3000/cdn-cgi/local/scheduled?cron=<url-encoded cron>"
 ```
 
-## Retry budget
+## Granting the admin role
 
-A message reaches the DLQ only after the consumer's budget is exhausted; a row the relay cannot publish is quarantined instead:
+The app has no screen for it. The person signs in once, and then:
 
-| Budget                       | Default | Source                                                  |
-| ---------------------------- | ------- | ------------------------------------------------------- |
-| Relay attempts per row       | 2       | `DEFAULT_MAX_ATTEMPTS` / `OUTBOX_MAX_ATTEMPTS` var      |
-| Consumer deliveries          | 4       | `1 + max_retries` from the `[[queues.consumers]]` block |
+```bash
+pnpm --filter @repo/web exec wrangler d1 execute wynd-d1 --local --command "UPDATE users SET role = 'admin' WHERE email = '<address in lower case>'"
+```
 
-The two budgets cover different failures: the relay's is spent on rows it fails to decode or publish, the consumer's on deliveries that fail. A relay that dies between publishing and marking the row publishes it again. Once the relay budget is exhausted on a row, `processOutboxEvents` stamps `failed_at`, and the row stays out of the queue until manually re-driven.
-
-## Transactions on D1
-
-D1 cannot run an interactive transaction inside a Worker invocation: the only atomic primitive is `db.batch`, which is why the UoW pre-collects statements into a `PendingBatch`.
+For a stage, use the database name in `wrangler.<stage>.toml`, `--remote` and `--config wrangler.<stage>.toml`. `role = 'member'` takes the role away.

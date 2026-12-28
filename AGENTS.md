@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for coding agents working in this repository.
+Guidance for coding agents working in this repository. What to build is in `spec/`: read `spec/index.md` first. The names in the code are those of `spec/domains/`.
 
 ## Principles
 
@@ -16,9 +16,9 @@ Guidance for coding agents working in this repository.
 pnpm monorepo. One lockfile at the root; packages resolve each other via package `exports` pointing straight at `.ts` sources (no build step for internal packages). `@repo/core` exposes a single flat rule — `"./*": "./src/*.ts"` — so every subpath maps 1:1 to a file and there is no barrel to import from.
 
 - `packages/core` (`@repo/core`) — domain / application / adapters + shared `lib/` primitives. Framework-free; imported everywhere as `@repo/core/*`.
-- `apps/web` (`@repo/web`) — the TanStack Start app: routes, components, the presentation layer, the server entry and worker, `scripts/`, and the runtime configs (vite / wrangler / drizzle).
+- `apps/web` (`@repo/web`) — the TanStack Start app: routes, components, the presentation layer, the server entry, the scheduled jobs, `scripts/`, and the runtime configs (vite / wrangler / drizzle).
 - `infra/cloudflare/pulumi` (`@repo/infra-cloudflare`) — Pulumi resources and Wrangler-config rendering. Pinned to TypeScript 6 on purpose: `@pulumi/pulumi` peers on `typescript <7` because its Node runtime uses the compiler's programmatic API, which TypeScript 7.0 does not ship. Do not bump it with the rest of the workspace until Pulumi widens that range.
-- Root — shared tooling only: Biome, TypeScript, vitest orchestration configs, delegating scripts. `apps/web` and `packages/core` declare no `typescript` of their own — their `tsc` is the root's (pnpm puts the workspace root's `node_modules/.bin` on every package script's `PATH`), so there is one compiler version to bump; only `infra/cloudflare/pulumi` pins its own. `@types/*` are publicly hoisted (see `pnpm-workspace.yaml`) so `.d.ts` files inside the pnpm store can resolve `react` / `vitest` types.
+- Root — shared tooling only: Biome, TypeScript, vitest orchestration configs, delegating scripts, and `scripts/` for checks over the whole repo. `apps/web` and `packages/core` declare no `typescript` of their own — their `tsc` is the root's (pnpm puts the workspace root's `node_modules/.bin` on every package script's `PATH`), so there is one compiler version to bump; only `infra/cloudflare/pulumi` pins its own. `@types/*` are publicly hoisted (see `pnpm-workspace.yaml`) so `.d.ts` files inside the pnpm store can resolve `react` / `vitest` types.
 
 A future app (MCP server, CLI, …) is a new `apps/*` package that declares `"@repo/core": "workspace:*"` and owns its DI wiring or reuses one from `packages/core/src/application/di/`. No tsconfig `paths` mirror is needed.
 
@@ -28,9 +28,11 @@ Run from the repo root — root scripts delegate to `@repo/web` where relevant:
 
 - `pnpm dev` / `pnpm build` / `pnpm start`
 - `pnpm lint` / `pnpm lint:fix` / `pnpm format` / `pnpm format:check` (Biome, whole repo)
-- `pnpm typecheck` (root `tsc` for the vitest configs + `pnpm -r typecheck` across packages)
+- `pnpm typecheck` (root `tsc` for the vitest configs and `scripts/` + `pnpm -r typecheck` across packages)
 - `pnpm test` / `pnpm test:unit` / `pnpm test:integration` (vitest runs at the root, spanning `apps/web` and `packages/core`)
 - `pnpm test:e2e` (Playwright over the Cloudflare D1 build; not part of `pnpm test`)
+- `pnpm check:testcases [ID prefix…]` (matches the IDs in `spec/testcases/` with the names of the tests)
+- `pnpm db:generate --name=<what_changes>` (writes a migration from `schema.ts`; commit it) / `pnpm db:migrate` (applies the migrations to the local D1)
 - Read `docs/test.md` before writing or changing a test
 - Web-only scripts not delegated at the root: `pnpm --filter @repo/web <script>` (or run inside `apps/web`)
 
@@ -42,54 +44,57 @@ Hexagonal architecture with DDD. Dependencies point inward: presentation → app
 
 ### Layers
 
-- **Domain** (`packages/core/src/domain/`) — Pure business logic: entities, value objects, domain services, port interfaces, domain events. No I/O, no framework, no ambient time / id generation. Throws `BusinessRuleError` for invariant violations.
-- **Application** (`packages/core/src/application/`) — Use cases that orchestrate the domain. Defines ports for cross-cutting concerns (clock, id generation, logging), the unit-of-work abstraction, and application-level errors. DTO projection for the presentation layer lives here.
-- **Adapters** (`packages/core/src/adapters/`) — Concrete implementations of ports per provider (DB, external APIs, etc). Translate driver-specific errors into the shared error contracts.
+- **Domain** (`packages/core/src/domain/`) — Pure business logic: entities, value objects, domain services, and the ports for storage and for other domains. One directory per domain of `spec/domains/`, and `shared/` for the shared kernel. No I/O, no framework, no ambient time / id generation. Returns `Result` for the failures the spec names.
+- **Application** (`packages/core/src/application/`) — Use cases that orchestrate the domain, the container types and their wiring (`di/`), the `Logger` port, and application-level errors. DTO projection for the presentation layer lives here.
+- **Adapters** (`packages/core/src/adapters/`) — Concrete implementations of ports per provider (`d1/`, `system/`, external APIs). Translate driver-specific errors into the shared error contracts.
 - **Presentation** (`apps/web/app/presentation/`) — Framework-specific cross-cutting utilities for TanStack Start: server-function entry point, error-response middleware, transport-boundary input validation, error display helpers. The full `SerializedError` union is assembled here from each layer's variants.
 
 ### Not a layer
 
-- `packages/core/src/lib/` — Shared structural primitives (e.g. the `CodedError` base, structural pieces of the serialized-error contract) that every layer may extend. Living outside the layered tree is what lets all four layers depend on it without violating the inward-only direction.
+- `packages/core/src/lib/` — Shared structural primitives (`Result`, the `CodedError` base, structural pieces of the serialized-error contract) that every layer may use. Living outside the layered tree is what lets all four layers depend on it without violating the inward-only direction.
 
 ### Frontend
 
-TanStack Start with React 19 / RSC, TanStack Router (file-based routes), Tailwind v4. Components live under `apps/web/app/components/`, routes under `apps/web/app/routes/`. React Compiler memoizes the browser code, so don't write `useMemo`, `useCallback`, or `memo` in new code; the exceptions are in `docs/frontend_implementation_example.md`. Default to async server components for data fetching and usecase invocation; use server functions (via the presentation-layer entry point) for mutations and loader bridges; drive client mutations through React 19 primitives directly rather than custom wrappers.
+TanStack Start with React 19 / RSC, TanStack Router (file-based routes), Tailwind v4. Components live under `apps/web/app/components/`, routes under `apps/web/app/routes/`, and the design tokens of `spec/design/tokens.md` in `apps/web/app/styles/theme.css`. React Compiler memoizes the browser code, so don't write `useMemo`, `useCallback`, or `memo` in new code; the exceptions are in `docs/frontend_implementation_example.md`.
 
-Mutations are a three-layer concern: server component fetches → `"use client"` island for interaction → React 19 primitives (`useActionState` / `useTransition` / `useOptimistic`) for instant feedback. The third layer is mandatory — a server function wired straight to a `<form>` with no optimistic/pending UI is the default failure mode that yields a sluggish, round-trip-only app.
+- Fetch data and invoke usecases in async server components. Use server functions for mutations and loader bridges.
+- Drive client mutations through React 19 primitives (`useActionState` / `useTransition` / `useOptimistic`) directly, not through custom wrappers. Every mutation shows a pending or optimistic state at once: a server function wired straight to a `<form>` without one is the default failure mode.
+- A change inside an item belongs to the item, and a change of list membership to the owner of the list, a client island.
+- A mutation of what a loader shows ends by awaiting `useReconcile()` inside its transition, not a bare `router.invalidate()`.
+- Stream a fragment that belongs to the URL under `Deferred`, not under a bare `<Suspense>` + `use()`. The router's pending component is only for a loader that blocks.
 
-Ownership follows the kind of change. **In-item mutations** (a field toggle, an inline rename) don't change list membership and the leaf survives them, so the leaf owns its server function, its item-local `useOptimistic`, and its error UI. **List-membership changes** (add/remove) can't use an item-local `useOptimistic` — they're a parent-state change — so move list ownership to a client island seeded by the loader (`apps/web/app/components/todo/TodoBoard`) and have the owner run the server function for them. Delete in particular must run in the owner: the optimistic removal unmounts the leaf before the request settles, so a leaf-owned delete would discard its own error UI. Add is dispatched from the form's action because the form lives outside the list and survives the round trip. Every mutation reconciles by awaiting `useReconcile()` (`apps/web/app/presentation/reconcile.ts`) inside its transition — `router.invalidate({ sync: true })`, not a bare `router.invalidate()`. A bare call treats a loaded route as stale-while-revalidate and resolves before the fresh data exists, so the transition ends early and the optimistic state reverts to stale data until the background refresh lands. With `sync` it resolves once the fresh data is committed, and the optimistic revert and the refetched data land in one commit. Keep the UI operable while a mutation is pending: don't disable controls for it (use `aria-busy`), send mutations of the same target through one `useActionState`, and apply the optimistic update beside `dispatch` rather than inside the action. `docs/frontend_implementation_example.md` has the full rules, and `apps/web/app/components/todo/` is the reference for all of this.
-
-Loading fallbacks come in two kinds, by scope. **Per-fragment streaming** is for content tied 1:1 to a URL (lists, details): the loader forwards the `renderServerComponent(...)` promise **without awaiting** it, so navigation settles instantly and the fragment streams in under `<Suspense fallback={<Skeleton/>}>` (resolved client-side by `Deferred`/`use()`). `apps/web/app/routes/todo/index.tsx` is the reference; skeletons live under `apps/web/app/components/ui/Skeleton` (generic) and `apps/web/app/components/todo/TodoListSkeleton` (shaped to the real DOM so it swaps in without layout shift). **Route-level pending** (`router.tsx`'s `defaultPendingComponent` + `defaultPendingMs`/`defaultPendingMinMs`) is the navigation fallback for any route whose loader genuinely *blocks*; a route that streams (like `/todo`) settles its loader immediately and never triggers it. Keep the two roles distinct: skeletons cover the initial/streaming load, the optimistic primitives above cover post-mount mutations. `apps/web/app/components/ui/Deferred` encodes the rules that keep them from colliding — use it rather than a bare `<Suspense>` + `use()`. It adopts each new loader promise inside a transition, because the fresh unresolved promise a reconcile yields would otherwise re-suspend the boundary, flash the skeleton, and remount the island along with its optimistic state; that same adoption, scheduled while the mutation is pending, is what lets React fold the optimistic revert into the commit that shows the new data (`useDeferredValue` does not — its render is not entangled with the mutation). And it wraps only the fallback → content reveal in `<ViewTransition>`: `useOptimistic` commits are urgent, so React never animates them, and a transition around mutating content just holds the reconciling commit back.
+The rules in full, with the reasons, are in `docs/frontend_implementation_example.md`.
 
 ## Key concepts
 
-Each of these is enforced in code and documented in library-level JSDoc at the relevant module — read there for the details.
-
-- **Unit of Work** — every transactional usecase runs inside `UnitOfWorkProvider.run(fn)`; the context exposes the repositories the callback may touch and the only path to enqueue domain events.
-- **Outbox / domain events** — events collected during a UoW are persisted transactionally and dispatched out-of-band by a relay worker. Delivery is at-least-once with no ordering guarantee; consumers must be idempotent. The relay worker claims rows under a lease so multiple workers cannot dispatch the same row, and a crashed worker's claim is reclaimable once the lease lapses.
-- **Idempotent create** — the caller mints the aggregate id and resends the same one on failure; the creating usecase answers "same id, same content" as a replay (no write, no event) and "same id, different content" as a `ConflictError`. The client keeps the id across a failed attempt — a fresh id per submit would defeat it. `packages/core/src/application/todo/createTodo.ts` and `apps/web/app/components/todo/CreateTodoForm` are the reference.
-- **Retry strategy** — a failed database operation is never retried, in the adapter or above it. Adapters translate the driver error (`SystemError("DATABASE_ERROR")`, `ConflictError`) and let it surface; the caller may resend, which OCC and idempotent create make safe. Contention is designed out instead of retried: every atomic write goes out in one `db.batch()`, and transient conditions are left to the D1 binding. Redelivering a domain event is the outbox relay's job, not a retry of the write. There is intentionally no application-level OCC retry decorator.
-- **Input validation** — validated at exactly two points: the transport boundary (shape / DoS) and value-object construction (business invariants). Usecases trust the static type in between. On the frontend the transport boundary is the route's `validateSearch` (URL params) or `serverAction`'s `validator` (client-posted payloads); `serverData` is **internal-only** and intentionally schemaless — never feed unvalidated external input through it. A caller-chosen aggregate id follows the same rule: its format is owned by the `IdGenerator` port, so the transport boundary parses it (`parseGeneratedId`, `apps/web/app/presentation/validator.ts`) into the `GeneratedId` brand the creating usecase requires — an id adapters would refuse to rehydrate cannot be passed to it.
+- **Aggregate = one row** — one statement reads all of an aggregate. Lists inside it (links, visits) are JSON in the row. A side table exists only for uniqueness or for a search.
+- **Unit of Work** — a transactional usecase runs inside `unitsOfWork.<domain>.run((tx) => …)`; `tx` holds the repositories it may touch. Scopes are serializable: a commit validates every read of the scope, and when one no longer holds, `work` runs again from the start, four times in all before `Conflict`. So `work` has no effects outside the scope, awaits each call before the next, and doesn't call the repositories of the container. A `Result` with an error does not roll back; throw to roll back. The rules are in `docs/backend_implementation_example.md`, how it works on D1 in `docs/storage_design.md`.
+- **Calls outside a unit of work** — a method of `container.repositories` is a scope of its own. It runs again up to 20 times under contention, then throws a `SystemError`.
+- **Versions** — `save(entity, expectedVersion)` returns `VersionConflict` when the caller decided on an old version. That is an outcome for the user; contention between scopes never shows up as one.
+- **Retry strategy** — contention is the only thing that is retried, in one place (`adapters/d1/unitOfWork.ts`). A failure of the database or of an external service is not retried: it surfaces as a `SystemError`.
+- **Ids** — made by the `IdGenerator` port (UUIDv7). The format has no meaning: every other place takes any non-empty string.
+- **Input validation** — validated at exactly two points: the transport boundary (shape / DoS) and value-object construction (business invariants). Usecases trust the static type in between. On the frontend the transport boundary is the route's `validateSearch` (URL params) or a server function's `.validator(validateInput(schema))` (client-posted payloads); `serverData` is **internal-only** and intentionally schemaless — never feed unvalidated external input through it.
+- **Migrations are committed** — `packages/core/src/adapters/d1/migrations/`. Change `schema.ts`, generate, review the SQL, and commit both. Never edit a migration that has been deployed.
 
 ## Error handling
 
-- Errors are class hierarchies that each carry their own `kind`-tagged serialized form (`toSerialized()`). The presentation layer serializes structurally — no `instanceof` enumeration of concrete classes.
+A failure is either expected or not:
+
+- **Expected** (the spec names it): a value. Domain and ports return `Result<T, E>` (`packages/core/src/lib/result.ts`) with errors of the form `{ kind: "…" }`. Usecases return a discriminated union on `kind`, with the names of `spec/usecases/`.
+- **A defect or an outage**: an exception. `SystemError` for a failure of the storage or an external service, a plain `Error` for a broken precondition.
+
+`Conflict` and `NestedUnitOfWork` are exceptions too, because they end a scope from outside of `work`. A usecase turns `Conflict` into its `Conflict` result.
+
+- Exceptions that cross to the client carry their own `kind`-tagged serialized form (`toSerialized()`). The presentation layer serializes structurally — no enumeration of concrete classes.
 - Identify an error with its `isXxx` guard, never `instanceof` (`biome/noErrorInstanceof.grit` enforces it). SSR and RSC are separate module graphs in one process, so the same class exists twice and `instanceof` is false across them.
 - HTTP status mapping is presentation-only, driven by the serialized `kind`. Errors themselves do not carry transport concerns.
-- Avoid broad `try / catch` in ordinary application logic. Use it only at explicit boundaries (server-function serialization, per-row tolerance in workers).
-
-### Cross-layer catch policy
-
-- **adapter → application**: adapters catch driver-specific errors and translate them into the shared error contracts. Application code never sees provider-native errors.
-- **domain → application**: domain errors flow through usecases unchanged. Do not re-translate at the usecase boundary — invariant violations and transport-shape violations are intentionally distinct kinds.
-- **application → presentation**: the server-function boundary catches and serializes any thrown error structurally via its `kind`-tagged form. Usecases themselves do not serialize.
-- **worker → root**: workers wrap per-row processing in `try / catch` for partial-failure tolerance. This is the only place a broad `catch` is expected in application-layer code.
+- Avoid broad `try / catch` in ordinary application logic. Use it only at explicit boundaries: adapters translating driver errors, the server-function middleware (`errorResponseMiddleware`), and `handleScheduled`, which runs the remaining jobs of a cron after one fails.
 
 ## Runtime
 
-Cloudflare Workers + D1 + Queues. One Worker — `apps/web/app/server.cloudflare.ts` (fetch / queue / scheduled) over `apps/web/app/worker/cloudflare/handlers.ts`, wired by `packages/core/src/application/di/serverCloudflare.ts`. The root `dev` / `build` / `start` scripts alias the `:cf` ones.
+Cloudflare Workers + D1. One Worker — `apps/web/app/server.cloudflare.ts` (fetch / scheduled) over `apps/web/app/worker/cloudflare/handlers.ts`, wired by `packages/core/src/application/di/serverCloudflare.ts`. The root `dev` / `build` / `start` scripts alias the `:cf` ones.
 
-Operational guidance is in `docs/runtime_cloudflare.md`; D1's limits are in `docs/storage_design.md`.
+Operational guidance is in `docs/runtime_cloudflare.md`; D1's limits and the unit of work on D1 are in `docs/storage_design.md`.
 
 ## Examples
 
