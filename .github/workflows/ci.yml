@@ -61,6 +61,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Migrations match the schema
+        run: |
+          pnpm db:generate
+          test -z "$(git status --porcelain -- packages/core/src/adapters/d1/migrations | tee /dev/stderr)"
+
       - name: Integration tests
         run: pnpm test:integration
 
