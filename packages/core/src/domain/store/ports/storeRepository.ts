@@ -32,6 +32,16 @@ export interface StoreRepository {
     limit: number,
   ): Promise<Readonly<{ stores: readonly PublishedStore[]; hasMore: boolean }>>;
   /**
+   * The stores of `Store.isExplorable` whose name contains the query, whatever
+   * its width, letter case or kana. The names that start with it come first,
+   * and each part is in the order of the name, then of the id. `limit` is 1 to
+   * 20.
+   */
+  searchListedByName(
+    query: string,
+    limit: number,
+  ): Promise<readonly PublishedStore[]>;
+  /**
    * Adds the store when `expectedVersion` is `null`, and otherwise replaces the
    * stored one if it still has that version. Returns the store as saved, with
    * its new version; the given `store.version` is ignored.

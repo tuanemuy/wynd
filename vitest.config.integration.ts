@@ -23,7 +23,7 @@ export default defineConfig({
         compatibilityDate: "2026-05-01",
         compatibilityFlags: ["nodejs_compat"],
         d1Databases: ["DB"],
-        r2Buckets: ["IMAGES"],
+        r2Buckets: ["IMAGES", "MAP"],
         bindings: {
           MIGRATIONS: migrations,
           APP_URL: "http://localhost:3000",

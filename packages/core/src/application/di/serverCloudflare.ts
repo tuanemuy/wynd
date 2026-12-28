@@ -3,7 +3,9 @@ import {
   createD1Repositories,
   createD1UnitsOfWork,
 } from "@repo/core/adapters/d1/persistence";
+import { createD1PlaceDirectory } from "@repo/core/adapters/d1/placeDirectory";
 import { createR2ImageStorage } from "@repo/core/adapters/r2/imageStorage";
+import { createR2MapArchive } from "@repo/core/adapters/r2/mapArchive";
 import { SystemClock } from "@repo/core/adapters/system/clock";
 import { UuidV7Generator } from "@repo/core/adapters/system/idGenerator";
 import { content } from "@repo/core/config";
@@ -14,6 +16,7 @@ import type { Container } from "./types";
 export type ServerEnv = Readonly<{
   DB: D1Database;
   IMAGES: R2Bucket;
+  MAP: R2Bucket;
   APP_URL: string;
 }>;
 
@@ -24,6 +27,8 @@ export function createContainer(env: ServerEnv): Container {
     idGenerator: UuidV7Generator,
     logger: ConsoleLogger,
     images: createR2ImageStorage(env.IMAGES),
+    places: createD1PlaceDirectory(env.DB, ConsoleLogger),
+    mapArchive: createR2MapArchive(env.MAP),
     repositories: createD1Repositories(env.DB),
     unitsOfWork: createD1UnitsOfWork(env.DB),
   };

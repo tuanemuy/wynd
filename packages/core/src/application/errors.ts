@@ -80,6 +80,7 @@ export const SystemErrorCode = {
   DatabaseError: "DATABASE_ERROR",
   DataIntegrityError: "DATA_INTEGRITY_ERROR",
   ImageStorageError: "IMAGE_STORAGE_ERROR",
+  MapStorageError: "MAP_STORAGE_ERROR",
 } as const;
 export type SystemErrorCode =
   (typeof SystemErrorCode)[keyof typeof SystemErrorCode];

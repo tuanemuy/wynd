@@ -18,6 +18,7 @@ import {
   StoreName,
   StoreProfile,
 } from "@repo/core/domain/store/valueObject";
+import { toSearchText } from "@repo/core/lib/searchText";
 import { z } from "zod";
 import type { stores } from "../schema";
 import {
@@ -58,6 +59,7 @@ const EMPTY_ROW = {
   review: null,
   wasClosed: null,
   name: null,
+  searchName: null,
   address: null,
   lat: null,
   lng: null,
@@ -104,6 +106,7 @@ export function toStoreRow(store: Store): StoreRow {
     kind,
     version,
     name: store.name,
+    searchName: store.name === null ? null : toSearchText(store.name),
     address: place?.address ?? null,
     lat: place?.location.lat ?? null,
     lng: place?.location.lng ?? null,

@@ -8,6 +8,7 @@ declare global {
     interface Env {
       DB: D1Database;
       IMAGES: R2Bucket;
+      MAP: R2Bucket;
       APP_URL: string;
       MIGRATIONS: D1Migration[];
     }

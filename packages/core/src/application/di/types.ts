@@ -9,11 +9,13 @@ import type { Clock } from "@repo/core/domain/shared/ports/clock";
 import type { IdGenerator } from "@repo/core/domain/shared/ports/idGenerator";
 import type { UnitOfWork } from "@repo/core/domain/shared/ports/unitOfWork";
 import type { ImageStorage } from "@repo/core/domain/store/ports/imageStorage";
+import type { PlaceDirectory } from "@repo/core/domain/store/ports/placeDirectory";
 import type { StoreRepository } from "@repo/core/domain/store/ports/storeRepository";
 import type { StoreTx } from "@repo/core/domain/store/transaction";
 import type { SurveyRepository } from "@repo/core/domain/survey/ports/surveyRepository";
 import type { SurveyTx } from "@repo/core/domain/survey/transaction";
 import type { Logger } from "../ports/logger";
+import type { MapArchive } from "../ports/mapArchive";
 
 export type AppConfig = Readonly<{
   appUrl: string;
@@ -48,6 +50,8 @@ export type Container = Readonly<{
   idGenerator: IdGenerator;
   logger: Logger;
   images: ImageStorage;
+  places: PlaceDirectory;
+  mapArchive: MapArchive;
   repositories: Repositories;
   unitsOfWork: UnitsOfWork;
 }>;

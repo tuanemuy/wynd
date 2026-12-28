@@ -16,12 +16,14 @@ import type {
 } from "@repo/core/domain/store/ports/storeRepository";
 import type { LinkKey } from "@repo/core/domain/store/valueObject";
 import { err, ok, type Result } from "@repo/core/lib/result";
+import { toSearchText } from "@repo/core/lib/searchText";
 import {
   and,
   asc,
   between,
   eq,
   getTableColumns,
+  gt,
   gte,
   inArray,
   lte,
@@ -157,6 +159,22 @@ export function createStoreRepository(scope: Scope): StoreRepository {
         stores: rows.slice(0, count).map(toPublishedStore),
         hasMore: rows.length > count,
       };
+    },
+
+    searchListedByName: async (query, limit) => {
+      const count = limitWithin(limit, 20);
+      const position = sql<number>`instr(${stores.searchName}, ${toSearchText(query)})`;
+      const rows = await scope.read((db) =>
+        db
+          .select()
+          .from(stores)
+          .where(
+            and(inArray(stores.status, EXPLORABLE_STATUSES), gt(position, 0)),
+          )
+          .orderBy(asc(sql`${position} > 1`), asc(stores.name), asc(stores.id))
+          .limit(count),
+      );
+      return rows.map(toPublishedStore);
     },
 
     // Links and owners are unique among all stores, so they share one turn.

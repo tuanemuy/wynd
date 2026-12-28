@@ -33,10 +33,17 @@ const images = new cloudflare.R2Bucket(
   { protect: true },
 );
 
+// Holds only a copy of the map data, so it may be destroyed.
+const map = new cloudflare.R2Bucket("map", {
+  accountId,
+  name: `${prefix}-map`,
+});
+
 export const zoneId = zone.id;
 export const databaseId = db.id;
 export const databaseName = db.name;
 export const imagesBucketName = images.name;
+export const mapBucketName = map.name;
 export const exportedAppUrl = appUrl;
 export const exportedAppHostname = appHostname;
 export const exportedPrefix = prefix;

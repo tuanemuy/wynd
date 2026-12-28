@@ -37,6 +37,11 @@ migrations_dir = "../../packages/core/src/adapters/d1/migrations"
 binding = "IMAGES"
 bucket_name = "${R2_IMAGES_BUCKET_NAME}"
 
+# The map of `MapArchive`, served by the app at `/map/tiles.pmtiles`.
+[[r2_buckets]]
+binding = "MAP"
+bucket_name = "${R2_MAP_BUCKET_NAME}"
+
 # Must list exactly the crons of `SCHEDULE` in app/worker/cloudflare/handlers.ts.
 [triggers]
 crons = []

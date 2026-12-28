@@ -83,7 +83,7 @@ const addAwayFromCenter = async (count: number) => {
   // A save takes several statements, so the rows are copied instead.
   await add(listedAt(1, 35.5, 139.5));
   await env.DB.prepare(
-    `INSERT INTO stores SELECT ${COPIED_COLUMNS} FROM stores, (
+    `INSERT INTO stores (${COLUMNS}) SELECT ${COPIED_COLUMNS} FROM stores, (
        WITH RECURSIVE numbers(n) AS (SELECT 2 UNION ALL SELECT n + 1 FROM numbers WHERE n < ?)
        SELECT n FROM numbers
      )`,
@@ -92,6 +92,10 @@ const addAwayFromCenter = async (count: number) => {
     .run();
 };
 
+// The table has them in another order.
+const COLUMNS = Object.values(getTableColumns(storesTable))
+  .map(({ name }) => name)
+  .join(", ");
 const COPIED_COLUMNS = Object.entries(getTableColumns(storesTable))
   .map(([property, { name }]) => {
     if (property === "id") return "printf('00000000-0000-4000-8000-%012d', n)";
@@ -536,6 +540,107 @@ describe("StoreRepository", () => {
       failure("LinkConflict", { storeId: id1 }),
     );
     expect(await stores.findById(id2)).toBeNull();
+  });
+});
+
+const named = (n: number, name: string, publication = LISTED) =>
+  add(publishedStore(n, name, {}, publication));
+
+const search = async (query: string, limit = 20) =>
+  numbers(await stores.searchListedByName(query, limit));
+
+const addNumbered = async (count: number) => {
+  for (let n = 1; n <= count; n++) {
+    // Saved in the opposite order of the names.
+    const number = count + 1 - n;
+    await named(number, `Luna ${String(number).padStart(2, "0")}`);
+  }
+};
+const oneTo = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
+
+describe("StoreRepository.searchListedByName", () => {
+  it("TC-ports-storeRepository-48 finds only listed stores", async () => {
+    await named(1, "Luna Cafe", AWAITING_REVIEW);
+    await named(2, "Luna Bar");
+    await named(3, "Luna Closed", CLOSED);
+    await named(4, "Luna Gone", WITHDRAWN);
+    await add(draftStore(5, undefined, { name: storeName("Luna Draft") }));
+    await named(6, "Sol");
+    expect((await search("Luna")).sort()).toEqual([1, 2]);
+  });
+
+  it.each([
+    ["49", "the query inside a name", "Cafe Luna", "Luna"],
+    ["50", "any letter case", "LUNA", "luna"],
+    ["51", "any width", "ＬＵＮＡ", "LUNA"],
+    ["52", "half-width kana", "ｶﾌｪ ﾙﾅ", "カフェ"],
+    ["53", "hiragana for katakana", "カフェ ルナ", "かふぇ"],
+  ])("TC-ports-storeRepository-%s finds %s", async (_, _what, name, query) => {
+    await named(1, name);
+    expect(await search(query)).toEqual([1]);
+  });
+
+  it("TC-ports-storeRepository-54 puts the names that start with the query first", async () => {
+    await named(1, "Luna Cafe");
+    await named(2, "Cafe Luna");
+    await named(3, "Luna Bar");
+    expect(await search("Luna")).toEqual([3, 1, 2]);
+  });
+
+  it("TC-ports-storeRepository-55 finds nothing for another name", async () => {
+    await named(1, "Sol");
+    expect(await search("Luna")).toEqual([]);
+  });
+
+  it("TC-ports-storeRepository-56 finds a single store", async () => {
+    const luna = await named(1, "Luna");
+    await named(2, "Sol");
+    expect(await stores.searchListedByName("Luna", 20)).toEqual([luna]);
+  });
+
+  it("TC-ports-storeRepository-57 finds as many as the limit", async () => {
+    await addNumbered(20);
+    expect(await search("Luna")).toEqual(oneTo(20));
+  });
+
+  it("TC-ports-storeRepository-58 leaves out what is over the limit", async () => {
+    await addNumbered(21);
+    expect(await search("Luna")).toEqual(oneTo(20));
+  });
+
+  it("TC-ports-storeRepository-80 leaves out a store as soon as it is closed", async () => {
+    const luna = await add(listedAt(1, 35.5, 139.5));
+    unwrap(await stores.save({ ...luna, ...CLOSED }, 1));
+    expect((await listed(Bd, C0, null, 500)).stores).toEqual([]);
+    expect(await search("Luna")).toEqual([]);
+  });
+
+  it("TC-ports-storeRepository-88 orders by name, then by id", async () => {
+    await named(4, "Luna");
+    await named(3, "Luna");
+    await named(1, "Cafe Luna");
+    await named(2, "Bar Luna");
+    expect(await search("Luna")).toEqual([3, 4, 2, 1]);
+  });
+
+  it("TC-ports-storeRepository-94 refuses a limit over 20", async () => {
+    await named(1, "Luna");
+    await expect(stores.searchListedByName("Luna", 21)).rejects.toThrow(
+      "limit",
+    );
+  });
+
+  it("finds a store by its new name only", async () => {
+    const luna = await named(1, "Luna");
+    unwrap(await stores.save({ ...luna, name: storeName("Sol") }, 1));
+    expect(await search("Luna")).toEqual([]);
+    expect(await search("Sol")).toEqual([1]);
+  });
+
+  it.each(["%", "_", "'", "\\"])("takes %s literally", async (query) => {
+    await named(1, "Luna");
+    await named(2, `a${query}b`);
+    expect(await search(query)).toEqual([2]);
   });
 });
 

@@ -77,6 +77,8 @@ export const stores = sqliteTable(
     review: text("review", { enum: ["awaitingReview", "settled"] }),
     wasClosed: flag("was_closed"),
     name: text("name"),
+    /** `name` in the form of `toSearchText`. */
+    searchName: text("search_name"),
     address: text("address"),
     lat: real("lat"),
     lng: real("lng"),
@@ -144,6 +146,18 @@ export const reports = sqliteTable(
   },
   (table) => [index("reports_store").on(table.storeId)],
 );
+
+/** The data of `PlaceDirectory`, replaced as a whole by `locationData.ts`. */
+export const locations = sqliteTable("locations", {
+  id: integer("id").primaryKey(),
+  kind: text("kind", { enum: ["area", "station"] }).notNull(),
+  label: text("label").notNull(),
+  // Both in the form of `toSearchText`. The reading is empty where unknown.
+  searchLabel: text("search_label").notNull(),
+  searchReading: text("search_reading").notNull(),
+  lat: real("lat").notNull(),
+  lng: real("lng").notNull(),
+});
 
 /** `page_token` is set only while the survey is running. */
 export const surveys = sqliteTable("surveys", {

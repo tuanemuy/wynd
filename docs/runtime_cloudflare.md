@@ -1,6 +1,6 @@
 # Runtime: Cloudflare Workers (D1, R2)
 
-`pnpm dev` / `pnpm build` / `pnpm start` alias to the `:cf` variants. One Worker serves HTTP and runs the crons, over one D1 database and one R2 bucket. See [`storage_design.md`](./storage_design.md) for D1's limits and the unit of work.
+`pnpm dev` / `pnpm build` / `pnpm start` alias to the `:cf` variants. One Worker serves HTTP and runs the crons, over one D1 database and two R2 buckets, one for images and one for the map. See [`storage_design.md`](./storage_design.md) for D1's limits and the unit of work.
 
 ## Table of contents
 
@@ -11,6 +11,7 @@
 - [Secrets and vars](#secrets-and-vars)
 - [Deployment](#deployment)
 - [D1 migrations](#d1-migrations)
+- [Map and locations](#map-and-locations)
 - [Scheduled jobs](#scheduled-jobs)
 - [Granting the admin role](#granting-the-admin-role)
 
@@ -32,7 +33,9 @@ pnpm start                             # wrangler dev over the build output
 
 `dev` and `start` share the local D1 and R2 state under `apps/web/.wrangler/`.
 
-`pnpm db:seed` fills that state with the stores of `apps/web/seed/stores.ts`: listed ones, a closed, a withdrawn, a draft and a merged one around (35.0089, 135.7663), and more than the nearby screen shows around (35.6595, 139.7005). It works on local files only, and can be run again. Set the location of the browser there to see them.
+`pnpm db:seed` fills that state with the stores of `apps/web/seed/stores.ts`: listed ones, a closed, a withdrawn, a draft and a merged one around (35.0089, 135.7663), and more than the nearby screen shows around (35.6595, 139.7005). It also puts a made-up map of the streets around those stores and a few locations to search for (`seed/locations.csv`). It works on local files only, and can be run again. Set the location of the browser there to see them.
+
+The tables check their rows when they are read, so rows from before a migration that adds a column can be invalid. Start over with `rm -rf apps/web/.wrangler/state`, then migrate and seed.
 
 Secrets for local dev go in `apps/web/.dev.vars` (copy `apps/web/.dev.vars.example`), mirroring `wrangler secret put` in production. Without that file, wrangler reads `apps/web/.env` instead, and its values override `[vars]` such as `APP_URL`. Non-secret config belongs in the matching `apps/web/wrangler*.toml` `[vars]`.
 
@@ -112,6 +115,23 @@ pnpm db:execute:production --file=/abs/path.sql  # against production
 ```
 
 `db:execute` passes its options to `wrangler d1 execute`, so `--command "<SQL>"` works too. A relative path starts from `apps/web`.
+
+## Map and locations
+
+Both are data that a deployment needs and the repository does not hold.
+
+The map is one PMTiles archive with the layers of the [Protomaps basemap](https://docs.protomaps.com/basemaps/layers), under the key `map.pmtiles` of the `MAP` bucket. The app serves it in ranges at `/map/tiles.pmtiles`, and shows the `attribution` of its metadata on the map. Extract Japan from a build of Protomaps, then upload it with any S3 client, since it is over the size that `wrangler r2 object put` takes:
+
+```bash
+pmtiles extract https://build.protomaps.com/<date>.pmtiles map.pmtiles --bbox=122.9,24.0,146.0,45.6
+```
+
+The locations are areas and stations, in a CSV with the header `kind,label,reading,lat,lng`. `kind` is `area` or `station`, and `reading` is in kana or empty. Loading them replaces all earlier ones:
+
+```bash
+node apps/web/scripts/locations.ts data.csv > /tmp/locations.sql
+pnpm db:execute:staging --file=/tmp/locations.sql
+```
 
 ## Scheduled jobs
 

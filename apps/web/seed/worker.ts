@@ -1,10 +1,18 @@
+import { createSampleMap } from "@repo/core/adapters/map/sampleMap";
+import { MAP_ARCHIVE_KEY } from "@repo/core/adapters/r2/mapArchive";
 import {
   createContainer,
   type ServerEnv,
 } from "@repo/core/application/di/serverCloudflare";
 import { VisitId } from "@repo/core/domain/bookmark/valueObject";
 import { UserId } from "@repo/core/domain/shared/id";
-import { COUNTS, STORES } from "./stores";
+import {
+  COUNTS,
+  CROWDED_TOWN,
+  STORES,
+  TOWN,
+  TOWN_WITHOUT_PHOTOS,
+} from "./stores";
 
 const SAVED_AT = new Date("2026-01-02T00:00:00.000Z");
 
@@ -44,14 +52,28 @@ async function saveCounts(env: ServerEnv): Promise<void> {
   }
 }
 
-/** `PUT /{key}` stores an image, and `POST /` everything else. */
+/**
+ * `PUT /{key}` stores an image, `POST /locations` runs the statements that load
+ * the locations, and `POST /` does everything else.
+ */
 export default {
   async fetch(request: Request, env: ServerEnv): Promise<Response> {
+    const key = new URL(request.url).pathname.slice(1);
     if (request.method === "PUT") {
-      const key = new URL(request.url).pathname.slice(1);
       await env.IMAGES.put(key, await request.arrayBuffer());
       return new Response();
     }
+    if (key === "locations") {
+      const statements: string[] = await request.json();
+      await env.DB.batch(
+        statements.map((statement) => env.DB.prepare(statement)),
+      );
+      return new Response();
+    }
+    await env.MAP.put(
+      MAP_ARCHIVE_KEY,
+      createSampleMap([TOWN, TOWN_WITHOUT_PHOTOS, CROWDED_TOWN]),
+    );
     await saveStores(env);
     await saveCounts(env);
     return new Response(`Seeded ${STORES.length} stores`);

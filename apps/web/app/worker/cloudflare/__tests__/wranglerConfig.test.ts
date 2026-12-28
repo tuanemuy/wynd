@@ -23,6 +23,16 @@ describe.each([
     ).toEqual(Object.keys(SCHEDULE).sort());
   });
 
+  it("binds the buckets the app reads", () => {
+    const buckets = [
+      ...toml.matchAll(
+        /^\[\[r2_buckets\]\]\nbinding = "(\w+)"\nbucket_name = "(.+)"/gm,
+      ),
+    ];
+    expect(buckets.map(([, binding]) => binding)).toEqual(["IMAGES", "MAP"]);
+    expect(new Set(buckets.map(([, , name]) => name)).size).toBe(2);
+  });
+
   it("declares a single Worker", () => {
     expect(toml).not.toMatch(/^\[\[?(env|services)\b/m);
   });
