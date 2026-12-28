@@ -1,0 +1,181 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint-typecheck-unit:
+    name: Lint / Format / Typecheck / Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Format check
+        run: pnpm format:check
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test:unit
+
+  integration:
+    name: Integration tests (${{ matrix.runtime }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [cf, node]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Integration tests
+        run: pnpm test:integration:${{ matrix.runtime }}
+
+  build:
+    name: Build (${{ matrix.runtime }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [cf, node, aws, gcp]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build:${{ matrix.runtime }}
+
+      - name: Check the Lambda stack and load its artifacts outside the repository
+        if: matrix.runtime == 'aws'
+        # Unlike the default shell, `bash` fails a pipeline whose first command fails.
+        shell: bash
+        env:
+          ARTIFACTS: ${{ runner.temp }}/cdk.out
+          TURSO_URL_PRODUCTION: libsql://example.turso.io
+          TURSO_AUTH_TOKEN_SECRET_ARN_PRODUCTION: arn:aws:secretsmanager:us-east-1:123456789012:secret:example-AbCdEf
+          APP_URL_PRODUCTION: https://example.com
+        run: |
+          pnpm --filter @repo/infra-aws exec cdk synth --quiet --output "$ARTIFACTS"
+          # `Template` throws on a dependency cycle, which CloudFormation rejects.
+          pnpm --filter @repo/infra-aws exec node -e \
+            'require("aws-cdk-lib/assertions").Template.fromJSON(require(process.argv[1]))' "$ARTIFACTS"/*.template.json
+          # Stand-in for the AWS SDK that the Lambda runtime provides.
+          mkdir "$ARTIFACTS/node_modules"
+          ln -s "$PWD/packages/core/node_modules/@aws-sdk" "$ARTIFACTS/node_modules/@aws-sdk"
+          # Features that the Lambda Node.js 22 runtime turns off.
+          export NODE_OPTIONS="--no-experimental-detect-module --no-experimental-require-module"
+          # Lambda splits `Handler` at the first dot into module and export.
+          jq -er '.Resources[].Properties | select(.Runtime? // "" | startswith("nodejs"))
+            | "asset.\(.Code.S3Key | rtrimstr(".zip")) \(.Handler)"' "$ARTIFACTS"/*.template.json |
+            while read -r asset handler; do
+              node --input-type=module -e "import { ${handler#*.} } from '$ARTIFACTS/$asset/${handler%%.*}.js'"
+              for file in $(find "$ARTIFACTS/$asset" -name '*.js'); do node "$file"; done
+            done
+
+  changes:
+    name: Detect E2E-relevant changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      e2e: ${{ steps.diff.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # On a pull request HEAD is the merge commit, so HEAD^1 is the base.
+      # A push with no usable `before` makes `git diff` fail, which runs E2E.
+      - id: diff
+        env:
+          BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+        run: |
+          if git diff --quiet "$BASE" HEAD -- . ':!docs' ':!infra' ':!*.md'; then
+            echo "e2e=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "e2e=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  e2e:
+    name: E2E tests
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm --filter @repo/web exec playwright install --with-deps chromium
+
+      - name: E2E tests
+        run: pnpm test:e2e
+
+      - name: Upload report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/

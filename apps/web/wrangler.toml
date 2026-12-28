@@ -1,0 +1,74 @@
+# LOCAL DEV ONLY — `pnpm dev` / `pnpm build` auto-discover this file via
+# `@cloudflare/vite-plugin`. Do NOT run `wrangler deploy` against it:
+# the resource names below lack the stage suffix that keeps environments
+# from colliding. Deploy via `wrangler.staging.toml` / `wrangler.production.toml`.
+#
+# One Worker (`app/server.cloudflare.ts`) serves every role: `fetch` is
+# the app, `queue` consumes the events queue and its DLQ, `scheduled`
+# relays and prunes the outbox.
+name = "tanstack-start-template"
+main = "app/server.cloudflare.ts"
+compatibility_date = "2026-05-01"
+# `nodejs_compat` is required because @tanstack/react-start imports
+# `node:async_hooks` / `node:stream` / `node:crypto` / `node:util`.
+compatibility_flags = ["nodejs_compat"]
+
+# `pnpm start` listens where `pnpm dev` does, matching `APP_URL`.
+[dev]
+port = 3000
+
+# Static assets produced by `vite build` (`dist/client`).
+[assets]
+directory = "./dist/client"
+binding = "ASSETS"
+
+[vars]
+APP_URL = "http://localhost:3000"
+# `queue()` routes a batch by these; keep them equal to the queue names
+# in `[[queues.*]]` below.
+EVENTS_QUEUE_NAME = "tanstack-start-template-events"
+EVENTS_DLQ_NAME = "tanstack-start-template-events-dlq"
+# Outbox tuning. Strings because wrangler `[vars]` cannot carry numeric
+# types; parsed + validated at the worker boundary by `readRelayTuning` /
+# `readPruneTuning`. Values match the application-layer defaults.
+OUTBOX_BATCH_SIZE = "100"
+OUTBOX_LEASE_MS = "300000"   # 5 min — covers worst-case single-batch dispatch
+OUTBOX_MAX_ATTEMPTS = "2"    # relay attempts before quarantine
+OUTBOX_RETENTION_MS = "604800000"   # 7 days
+
+# D1: aggregate writes and outbox rows are committed transactionally —
+# see packages/core/src/adapters/d1/.
+[[d1_databases]]
+binding = "DB"
+database_name = "tanstack-start-template-d1"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../packages/core/src/adapters/d1/migrations"
+
+[[queues.producers]]
+binding = "EVENTS_QUEUE"
+queue = "tanstack-start-template-events"
+
+[[queues.consumers]]
+queue = "tanstack-start-template-events"
+max_batch_size = 25
+max_batch_timeout = 30 # seconds
+# `1 + max_retries` deliveries before the DLQ. The relay's own failures
+# are a separate budget (`OUTBOX_MAX_ATTEMPTS`).
+max_retries = 3
+dead_letter_queue = "tanstack-start-template-events-dlq"
+
+# The DLQ intentionally has no dead-letter target — a re-failure here
+# would loop. `max_retries` is therefore kept low to absorb a transient
+# logger/projection blip without masquerading as automated recovery.
+[[queues.consumers]]
+queue = "tanstack-start-template-events-dlq"
+max_batch_size = 25
+max_batch_timeout = 30 # seconds
+max_retries = 1
+
+# Must match `RELAY_CRON` / `PRUNE_CRON` in app/worker/cloudflare/handlers.ts.
+# The relay normally runs right after a request commits events; its cron
+# picks up what that missed. Pruning runs daily (03:00 UTC) and leaves
+# quarantined rows (`failed_at IS NOT NULL`) for operator inspection.
+[triggers]
+crons = ["*/5 * * * *", "0 3 * * *"]
