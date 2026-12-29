@@ -1,4 +1,4 @@
-import type { GeoPoint } from "@repo/core/domain/shared/geo";
+import { Circle, GeoPoint } from "@repo/core/domain/shared/geo";
 import type {
   LocationCandidate,
   PlaceDirectory,
@@ -6,7 +6,7 @@ import type {
   PlaceMatch,
 } from "@repo/core/domain/store/ports/placeDirectory";
 import { Address, type Category } from "@repo/core/domain/store/valueObject";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { failure, placeRef, point, storeName, unwrap } from "./fixtures";
 
 type Setup = Readonly<{
@@ -21,6 +21,8 @@ type Setup = Readonly<{
   unreachable(): PlaceDirectory;
   /** Refuses every search because of a limit. */
   refusing(): PlaceDirectory;
+  /** A token that the directory no longer takes, made from one that it gave. */
+  outdated(token: string): string;
 }>;
 
 const SHIBUYA_WARD: LocationCandidate = {
@@ -65,6 +67,22 @@ const matchOf = (
 const P1 = matchOf("p1", "Cafe Luna", "東京都渋谷区神南1-1-1", "cafe", [
   "https://cafe-luna.example",
 ]);
+
+const A1 = unwrap(
+  Circle.create({ center: point(35.664, 139.699), radiusMeters: 1000 }),
+);
+/** `count` places in A1. */
+const inA1 = (count: number): PlaceMatch[] =>
+  Array.from({ length: count }, (_, i) => ({
+    ...matchOf(`a${i}`, `店${i}`, `東京都渋谷区神南1-1-${i + 1}`, "cafe"),
+    place: {
+      address: unwrap(Address.parse(`東京都渋谷区神南1-1-${i + 1}`)),
+      // Several on one parallel, and in another order than the ids.
+      location: point(35.664 - Math.floor(i / 3) / 10_000, 139.699),
+    },
+  }));
+const refsOf = (places: readonly PlaceMatch[]) =>
+  places.map(({ placeRef }) => placeRef).sort();
 
 const address = (raw: string) => unwrap(Address.parse(raw));
 const JINNAN = address("東京都渋谷区神南1-1-1");
@@ -254,6 +272,88 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
 
     it("TC-ports-placeDirectory-21 is unavailable when it refuses", async () => {
       expect(await setup.refusing().searchLocations("渋谷", 5)).toEqual(
+        failure("DirectoryUnavailable"),
+      );
+    });
+
+    it("TC-ports-placeDirectory-22 finds the places in the area", async () => {
+      const outside = {
+        ...matchOf("far", "Far", "東京都渋谷区広尾1-1-1", "cafe"),
+        place: {
+          address: address("東京都渋谷区広尾1-1-1"),
+          location: point(35.646, 139.699),
+        },
+      };
+      const places = inA1(3);
+      const directory = await setup.holdingPlaces([outside, ...places]);
+      const page = unwrap(await directory.searchArea(A1, null));
+      expect(page.nextPageToken).toBeNull();
+      expect(page.places).toHaveLength(3);
+      expect(page.places).toEqual(expect.arrayContaining(places));
+      for (const { place } of page.places) {
+        expect(
+          GeoPoint.distance(place.location, A1.center),
+        ).toBeLessThanOrEqual(A1.radiusMeters);
+      }
+    });
+
+    it.each([
+      ["TC-ports-placeDirectory-23 finds no place in an empty area", 0],
+      ["TC-ports-placeDirectory-24 finds the only place of an area", 1],
+      ["TC-ports-placeDirectory-25 has no more after exactly one page", 20],
+    ])("%s", async (_, count) => {
+      const directory = await setup.holdingPlaces(inA1(count));
+      const page = unwrap(await directory.searchArea(A1, null));
+      expect(refsOf(page.places)).toEqual(refsOf(inA1(count)));
+      expect(page.nextPageToken).toBeNull();
+    });
+
+    const firstOf21 = async () => {
+      const directory = await setup.holdingPlaces(inA1(21));
+      const page = unwrap(await directory.searchArea(A1, null));
+      if (page.nextPageToken === null) throw new Error("There is no more");
+      return { directory, places: page.places, token: page.nextPageToken };
+    };
+
+    it("TC-ports-placeDirectory-26 reads on after a page", async () => {
+      const { directory, places, token } = await firstOf21();
+      expect(places).toHaveLength(20);
+      const next = unwrap(await directory.searchArea(A1, token));
+      expect(next.places).toHaveLength(1);
+      expect(next.nextPageToken).toBeNull();
+      expect(refsOf([...places, ...next.places])).toEqual(refsOf(inA1(21)));
+    });
+
+    it("TC-ports-placeDirectory-27 searches no area when it cannot be reached", async () => {
+      expect(await setup.unreachable().searchArea(A1, null)).toEqual(
+        failure("DirectoryUnavailable"),
+      );
+    });
+
+    it("TC-ports-placeDirectory-28 searches no area when it refuses", async () => {
+      expect(await setup.refusing().searchArea(A1, null)).toEqual(
+        failure("DirectoryUnavailable"),
+      );
+    });
+
+    it("TC-ports-placeDirectory-31 takes a token for 5 minutes", async () => {
+      const { directory, token } = await firstOf21();
+      vi.useFakeTimers({
+        toFake: ["Date"],
+        now: Date.now() + 5 * 60 * 1000,
+      });
+      try {
+        const next = unwrap(await directory.searchArea(A1, token));
+        expect(next.places).toHaveLength(1);
+        expect(next.nextPageToken).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("TC-ports-placeDirectory-32 is unavailable for an outdated token", async () => {
+      const { directory, token } = await firstOf21();
+      expect(await directory.searchArea(A1, setup.outdated(token))).toEqual(
         failure("DirectoryUnavailable"),
       );
     });

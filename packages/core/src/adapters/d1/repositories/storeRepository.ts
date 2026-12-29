@@ -1,9 +1,5 @@
 import type { OwnerIdentity } from "@repo/core/domain/shared/actor";
-import {
-  EARTH_RADIUS_METERS,
-  type GeoBounds,
-  type GeoPoint,
-} from "@repo/core/domain/shared/geo";
+import type { GeoBounds } from "@repo/core/domain/shared/geo";
 import { StoreId } from "@repo/core/domain/shared/id";
 import {
   EXPLORABLE_STATUSES,
@@ -17,7 +13,7 @@ import type {
   SaveStoreError,
   StoreRepository,
 } from "@repo/core/domain/store/ports/storeRepository";
-import type { LinkKey } from "@repo/core/domain/store/valueObject";
+import type { ImageKey, LinkKey } from "@repo/core/domain/store/valueObject";
 import { err, ok, type Result } from "@repo/core/lib/result";
 import { toSearchText } from "@repo/core/lib/searchText";
 import {
@@ -35,6 +31,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import { distanceFrom } from "../distance";
 import { storeLinks, stores } from "../schema";
 import type { Scope } from "../scope";
 import { after, oldestFirst, toPage } from "./cursor";
@@ -56,15 +53,6 @@ const inBounds = ({ south, west, north, east }: GeoBounds) =>
       : or(gte(stores.lng, west), lte(stores.lng, east)),
   );
 
-/**
- * The great-circle distance of `GeoPoint.distance`. It is rounded to a
- * micrometer, below which only the arithmetic makes equal distances differ.
- */
-const distanceTo = ({ lat, lng }: GeoPoint) => {
-  const haversine = sql`pow(sin(radians(${stores.lat} - ${lat}) / 2), 2) + cos(radians(${stores.lat})) * cos(radians(${lat})) * pow(sin(radians(${stores.lng} - ${lng}) / 2), 2)`;
-  return sql`round(${2 * EARTH_RADIUS_METERS} * asin(sqrt(min(1, ${haversine}))), 6)`;
-};
-
 function toPublishedStore(row: StoreRow): PublishedStore {
   const store = toStore(row);
   if (store.kind !== "published") {
@@ -78,6 +66,26 @@ function toLiveStore(row: StoreRow): LiveStore {
   if (store.kind === "merged")
     throw new Error(`The store ${store.id} is merged`);
   return store;
+}
+
+/** Those of the images that a store shows as its icon or its photo. */
+export async function readReferencedImages(
+  scope: Scope,
+  keys: readonly ImageKey[],
+): Promise<ReadonlySet<string | null>> {
+  const given = sql`(SELECT value FROM json_each(${JSON.stringify(keys)}))`;
+  const rows = await scope.read((db) =>
+    db
+      .select({ iconKey: stores.iconKey, photoKey: stores.photoKey })
+      .from(stores)
+      .where(
+        or(
+          sql`${stores.iconKey} IN ${given}`,
+          sql`${stores.photoKey} IN ${given}`,
+        ),
+      ),
+  );
+  return new Set(rows.flatMap(({ iconKey, photoKey }) => [iconKey, photoKey]));
 }
 
 export function createStoreRepository(scope: Scope): StoreRepository {
@@ -212,7 +220,7 @@ export function createStoreRepository(scope: Scope): StoreRepository {
               categories ? inArray(stores.category, categories) : undefined,
             ),
           )
-          .orderBy(asc(distanceTo(center)), asc(stores.id))
+          .orderBy(asc(distanceFrom(stores, center)), asc(stores.id))
           .limit(count + 1),
       );
       return {
@@ -293,17 +301,8 @@ export function createStoreRepository(scope: Scope): StoreRepository {
       return { stores: rows.map(toLiveStore), nextCursor };
     },
 
-    isImageReferenced: async (key) => {
-      const row = await scope.read((db) =>
-        db
-          .select({ id: stores.id })
-          .from(stores)
-          .where(or(eq(stores.iconKey, key), eq(stores.photoKey, key)))
-          .limit(1)
-          .get(),
-      );
-      return row !== undefined;
-    },
+    isImageReferenced: async (key) =>
+      (await readReferencedImages(scope, [key])).has(key),
 
     // Links and owners are unique among all stores, so they share one turn.
     save: (store, expectedVersion) =>

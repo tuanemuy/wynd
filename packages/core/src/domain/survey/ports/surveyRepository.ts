@@ -15,4 +15,8 @@ export interface SurveyRepository {
     survey: Survey,
     expectedVersion: number,
   ): Promise<Result<Survey, VersionConflict | NotFound>>;
+  /** In no promised order. */
+  listRunning(): Promise<readonly Survey[]>;
+  /** The newest first, then by id. `limit` is 1 to 50. */
+  listRecent(limit: number): Promise<readonly Survey[]>;
 }

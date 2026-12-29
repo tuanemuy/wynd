@@ -88,4 +88,4 @@ simple = { limit = 10, period = 60 }
 
 # Must list exactly the crons of `SCHEDULE` in app/worker/cloudflare/handlers.ts.
 [triggers]
-crons = []
+crons = ["* * * * *", "0 * * * *"]

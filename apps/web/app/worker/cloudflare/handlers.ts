@@ -1,5 +1,8 @@
 import type { ScheduledController } from "@cloudflare/workers-types";
+import { cleanUpAccountTokens } from "@repo/core/application/account/cleanUpAccountTokens";
 import type { Container } from "@repo/core/application/di/types";
+import { cleanUpImages } from "@repo/core/application/store/cleanUpImages";
+import { runSurveySteps } from "@repo/core/application/survey/runSurveySteps";
 
 export type Job = Readonly<{
   name: string;
@@ -12,7 +15,21 @@ export type Job = Readonly<{
  */
 export type Schedule = Readonly<Record<string, readonly Job[]>>;
 
-export const SCHEDULE: Schedule = {};
+export const SCHEDULE: Schedule = {
+  "* * * * *": [
+    {
+      name: "runSurveySteps",
+      run: (container) => runSurveySteps({ container }),
+    },
+  ],
+  "0 * * * *": [
+    { name: "cleanUpImages", run: (container) => cleanUpImages({ container }) },
+    {
+      name: "cleanUpAccountTokens",
+      run: (container) => cleanUpAccountTokens({ container }),
+    },
+  ],
+};
 
 /**
  * Runs every job of the cron that fired, even after one fails, and fails the

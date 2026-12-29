@@ -1,4 +1,4 @@
-import type { GeoPoint } from "@repo/core/domain/shared/geo";
+import { GeoPoint } from "@repo/core/domain/shared/geo";
 import type {
   LocationCandidate,
   PlaceDirectory,
@@ -8,7 +8,8 @@ import { err, ok } from "@repo/core/lib/result";
 
 /**
  * Finds the locations whose label contains the query, the place that alone has
- * exactly the name and the address of the hint, and the given addresses.
+ * exactly the name and the address of the hint, and the given addresses. The
+ * token of `searchArea` is where the next page starts.
  */
 export function createFakePlaceDirectory(
   locations: readonly LocationCandidate[] | "unavailable",
@@ -42,6 +43,21 @@ export function createFakePlaceDirectory(
       return ok(
         locations.filter(({ label }) => label.includes(query)).slice(0, limit),
       );
+    },
+    searchArea: async ({ center, radiusMeters }, pageToken) => {
+      const start = Number(pageToken ?? 0);
+      if (locations === "unavailable" || !Number.isInteger(start)) {
+        return err({ kind: "DirectoryUnavailable" });
+      }
+      const inArea = places.filter(
+        ({ place }) =>
+          GeoPoint.distance(center, place.location) <= radiusMeters,
+      );
+      const end = start + 20;
+      return ok({
+        places: inArea.slice(start, end),
+        nextPageToken: end < inArea.length ? String(end) : null,
+      });
     },
   };
 }

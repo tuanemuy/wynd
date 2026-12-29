@@ -1,4 +1,4 @@
-import type { GeoPoint } from "@repo/core/domain/shared/geo";
+import type { Circle, GeoPoint } from "@repo/core/domain/shared/geo";
 import type { Result } from "@repo/core/lib/result";
 import type {
   Address,
@@ -32,6 +32,12 @@ export type PlaceMatch = Readonly<{
   links: readonly string[];
 }>;
 
+export type PlacePage = Readonly<{
+  places: readonly PlaceMatch[];
+  /** `null` when there are no more. */
+  nextPageToken: string | null;
+}>;
+
 /** The service cannot be reached, or refuses because of a limit. */
 export type DirectoryUnavailable = Readonly<{ kind: "DirectoryUnavailable" }>;
 
@@ -53,4 +59,12 @@ export interface PlaceDirectory {
     query: string,
     limit: number,
   ): Promise<Result<readonly LocationCandidate[], DirectoryUnavailable>>;
+  /**
+   * The places in the area, up to 20 at a time. A token is good for at least 5
+   * minutes, and one that no longer is makes the directory unavailable.
+   */
+  searchArea(
+    area: Circle,
+    pageToken: string | null,
+  ): Promise<Result<PlacePage, DirectoryUnavailable>>;
 }

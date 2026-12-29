@@ -191,7 +191,7 @@ node apps/web/scripts/locations.ts data.csv > /tmp/locations.sql
 pnpm db:execute:staging --file=/tmp/locations.sql
 ```
 
-The places are the stores that a save by URL can find an address and a category for. They are lines of JSON such as `{"id":"…","name":"Cafe Luna","address":"東京都渋谷区神南1-1-1","lat":35.664,"lng":139.699,"type":"cafe","links":["https://cafe-luna.example"]}`. `type` is a category of [Overture Maps](https://docs.overturemaps.org/guides/places/) or `null`, and the store keeps `id` as its reference to the place. Loading them replaces all earlier ones:
+The places are the stores that a save by URL can find an address and a category for, and that a survey of an area finds. They are lines of JSON such as `{"id":"…","name":"Cafe Luna","address":"東京都渋谷区神南1-1-1","lat":35.664,"lng":139.699,"type":"cafe","links":["https://cafe-luna.example"]}`. `type` is a category of [Overture Maps](https://docs.overturemaps.org/guides/places/) or `null`, and the store keeps `id` as its reference to the place. Loading them replaces all earlier ones:
 
 ```bash
 node apps/web/scripts/places.ts data.jsonl > /tmp/places.sql
@@ -219,12 +219,20 @@ pnpm db:execute:staging --file=/tmp/addresses.sql
 
 ## Scheduled jobs
 
-A job is an entry of `SCHEDULE` in `apps/web/app/worker/cloudflare/handlers.ts`, under its cron expression. There is none yet. To add one:
+A job is an entry of `SCHEDULE` in `apps/web/app/worker/cloudflare/handlers.ts`, under its cron expression. To add one:
 
 1. Add `{ name, run }` to the cron in `SCHEDULE`. `run` receives the container.
 2. Add the cron to `[triggers] crons` in `wrangler.toml` and both `.tpl` files.
 
 The jobs of a cron run one after another, and one that fails is logged and does not stop the next. The invocation then fails, which shows in the Worker's cron events. Cloudflare does not repeat a failed invocation, so a job has to pick up at its next run what an earlier one left.
+
+| Cron | Job | What one run takes on |
+| --- | --- | --- |
+| every minute | `runSurveySteps` | One page of 20 places of each running survey, up to 10 surveys, and none that starts after a minute. A page writes its stores and the progress of the survey in one unit of work. Runs may overlap: only the first one on a page writes. |
+| every hour | `cleanUpImages` | Every image that is a day old, 500 per query, and up to 500 deletions |
+| every hour | `cleanUpAccountTokens` | Up to 50,000 expired owner sessions and as many used or expired login links |
+
+What is over a portion is left to the next run. A run of `runSurveySteps` with 10 full pages takes about 1,500 queries of D1, which needs the Workers Paid plan.
 
 Local crons do not fire on their own. Trigger them against the running `pnpm dev` / `pnpm start`:
 

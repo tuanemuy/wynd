@@ -1,7 +1,7 @@
 import type { Container } from "@repo/core/application/di/types";
 import type { LogMeta } from "@repo/core/application/ports/logger";
 import { describe, expect, it } from "vitest";
-import { handleScheduled, type Job } from "../handlers";
+import { handleScheduled, type Job, SCHEDULE } from "../handlers";
 
 function setup() {
   const ran: string[] = [];
@@ -53,5 +53,18 @@ describe("handleScheduled", () => {
     await expect(
       handleScheduled({ cron: "5 * * * *" }, container, {}),
     ).rejects.toThrow('No job is scheduled for "5 * * * *"');
+  });
+});
+
+describe("SCHEDULE", () => {
+  it("moves the surveys on every minute and cleans up every hour", () => {
+    const names = Object.entries(SCHEDULE).map(([cron, jobs]) => [
+      cron,
+      jobs.map(({ name }) => name),
+    ]);
+    expect(names).toEqual([
+      ["* * * * *", ["runSurveySteps"]],
+      ["0 * * * *", ["cleanUpImages", "cleanUpAccountTokens"]],
+    ]);
   });
 });

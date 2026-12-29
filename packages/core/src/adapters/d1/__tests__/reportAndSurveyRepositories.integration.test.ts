@@ -292,4 +292,102 @@ describe("SurveyRepository", () => {
     expect(results[winner]).toEqual({ ok: true, value: next });
     expect(await surveys.findById(sv1)).toEqual(next);
   });
+
+  type SurveyValue = typeof running;
+  const insert = async (...given: SurveyValue[]) => {
+    for (const each of given) await surveys.insert(each);
+  };
+  const end = async (n: number, kind: "completed" | "cancelled" | "failed") => {
+    const stored = await surveys.findById(surveyId(n));
+    if (!stored) throw new Error("There is no such survey");
+    unwrap(await surveys.save({ ...stored, status: { kind } }, 1));
+  };
+  const idsOf = (found: readonly SurveyValue[]) => found.map(({ id }) => id);
+  const ids = (...given: number[]) => given.map(surveyId);
+  const on = (n: number, time: string) => survey(n, { startedAt: at(time) });
+  /** The newest first. */
+  const minutes = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      survey(i + 1, {
+        startedAt: new Date(at("10:00").getTime() - i * 60_000),
+      }),
+    );
+
+  it("TC-ports-surveyRepository-05 lists only the running ones", async () => {
+    await insert(survey(1), survey(2), survey(3), survey(4));
+    await end(1, "completed");
+    await end(2, "cancelled");
+    await end(3, "failed");
+    expect(await surveys.listRunning()).toEqual([survey(4)]);
+  });
+
+  it("TC-ports-surveyRepository-11 lists no running one", async () => {
+    expect(await surveys.listRunning()).toEqual([]);
+  });
+
+  it("TC-ports-surveyRepository-12 lists the running one", async () => {
+    await insert(running);
+    expect(await surveys.listRunning()).toEqual([running]);
+  });
+
+  it("TC-ports-surveyRepository-13 leaves out one just completed", async () => {
+    await insert(running);
+    await end(1, "completed");
+    expect(await surveys.listRunning()).toEqual([]);
+  });
+
+  it("TC-ports-surveyRepository-23 lists all running ones", async () => {
+    await insert(survey(1), survey(2));
+    expect(idsOf(await surveys.listRunning()).sort()).toEqual(ids(1, 2));
+  });
+
+  it("TC-ports-surveyRepository-14 lists no recent one", async () => {
+    expect(await surveys.listRecent(50)).toEqual([]);
+  });
+
+  it("TC-ports-surveyRepository-15 lists the only one", async () => {
+    await insert(running);
+    expect(await surveys.listRecent(50)).toEqual([running]);
+  });
+
+  it("TC-ports-surveyRepository-16 lists the newest first in any state", async () => {
+    await insert(
+      on(1, "10:00"),
+      on(2, "12:00"),
+      on(3, "11:00"),
+      on(4, "13:00"),
+    );
+    await end(1, "completed");
+    await end(2, "failed");
+    await end(3, "cancelled");
+    expect(idsOf(await surveys.listRecent(50))).toEqual(ids(4, 2, 3, 1));
+  });
+
+  it.each([
+    ["TC-ports-surveyRepository-17 lists the newest one", 3, 1],
+    ["TC-ports-surveyRepository-18 lists as many as the limit", 50, 50],
+    ["TC-ports-surveyRepository-19 lists no more than the limit", 51, 50],
+  ])("%s", async (_, stored, limit) => {
+    await insert(...minutes(stored).reverse());
+    expect(await surveys.listRecent(limit)).toEqual(
+      minutes(stored).slice(0, limit),
+    );
+  });
+
+  it.each([
+    [
+      "TC-ports-surveyRepository-20 puts those of one time by id",
+      50,
+      [1, 3, 2],
+    ],
+    ["TC-ports-surveyRepository-21 cuts those of one time by id", 1, [1]],
+  ])("%s", async (_, limit, expected) => {
+    await insert(on(3, "10:00"), on(1, "10:00"), on(2, "09:00"));
+    expect(idsOf(await surveys.listRecent(limit))).toEqual(ids(...expected));
+  });
+
+  it("TC-ports-surveyRepository-22 refuses a limit over 50", async () => {
+    await insert(running);
+    await expect(surveys.listRecent(51)).rejects.toThrow();
+  });
 });

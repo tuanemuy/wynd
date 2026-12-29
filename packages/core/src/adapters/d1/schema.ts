@@ -124,6 +124,8 @@ export const stores = sqliteTable(
     index("stores_review").on(table.review),
     index("stores_place_ref").on(table.placeRef),
     index("stores_merged_into").on(table.mergedInto),
+    index("stores_icon").on(table.iconKey),
+    index("stores_photo").on(table.photoKey),
   ],
 );
 
@@ -207,6 +209,7 @@ export const places = sqliteTable(
   (table) => [
     index("places_name").on(table.nameKey),
     index("places_address").on(table.addressKey),
+    index("places_lat").on(table.lat, table.id),
   ],
 );
 

@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import { createFakePlaceDirectory } from "@repo/core/application/__tests__/placeDirectory";
+import { Circle, EARTH_RADIUS_METERS } from "@repo/core/domain/shared/geo";
 import type { LocationCandidate } from "@repo/core/domain/store/ports/placeDirectory";
 import { Address } from "@repo/core/domain/store/valueObject";
 import { describe, expect, it, vi } from "vitest";
@@ -89,6 +90,8 @@ describePlaceDirectory("D1", {
   },
   unreachable: () => failing("D1_ERROR: Network connection lost."),
   refusing: () => failing("D1 DB is overloaded. Too many requests queued."),
+  // Its tokens do not expire. One of another form is not taken.
+  outdated: (token) => `v0:${token}`,
 });
 
 describePlaceDirectory("the fake", {
@@ -98,6 +101,7 @@ describePlaceDirectory("the fake", {
     createFakePlaceDirectory([], [], addresses),
   unreachable: () => createFakePlaceDirectory("unavailable"),
   refusing: () => createFakePlaceDirectory("unavailable"),
+  outdated: (token) => `v0:${token}`,
 });
 
 describe("createD1PlaceDirectory", () => {
@@ -356,6 +360,93 @@ describe("geocode of createD1PlaceDirectory", () => {
 
   it("logs why an address could not be located", async () => {
     await failing("down").geocode(unwrap(Address.parse("a")));
+    expect(logger.error).toHaveBeenLastCalledWith(expect.any(String), {
+      cause: expect.objectContaining({ message: "down" }),
+    });
+  });
+});
+
+describe("searchArea of createD1PlaceDirectory", () => {
+  const CENTER = point(35, 139);
+  const RADIUS = 5000;
+  const area = unwrap(Circle.create({ center: CENTER, radiusMeters: RADIUS }));
+  const degreesOf = (meters: number) =>
+    (meters / EARTH_RADIUS_METERS) * (180 / Math.PI);
+  const at = (id: string, lat: number, lng: number): PlaceData => ({
+    id,
+    name: id,
+    address: "a",
+    lat,
+    lng,
+    type: null,
+    links: [],
+  });
+  const search = async (token: string | null = null) => {
+    const { places, nextPageToken } = unwrap(
+      await directory.searchArea(area, token),
+    );
+    return { ids: places.map(({ placeRef }) => placeRef), nextPageToken };
+  };
+
+  it("takes the places up to the edge, and no corner of the square", async () => {
+    const reach = degreesOf(RADIUS);
+    await loadPlaces([
+      at("north", 35 + reach - 1e-9, 139),
+      at("tooFarNorth", 35 + reach + 1e-6, 139),
+      at("south", 35 - reach + 1e-9, 139),
+      at("tooFarSouth", 35 - reach - 1e-6, 139),
+      at(
+        "east",
+        35,
+        139 + degreesOf(RADIUS - 1) / Math.cos(Math.PI * (35 / 180)),
+      ),
+      at("corner", 35 + reach * 0.9, 139 + reach * 0.9),
+    ]);
+    expect((await search()).ids).toEqual(["south", "east", "north"]);
+  });
+
+  it("neither skips nor repeats a place while others come and go", async () => {
+    const all = Array.from({ length: 45 }, (_, i) =>
+      at(`p_${String(i).padStart(2, "0")}`, 35 + Math.floor(i / 7) / 999, 139),
+    );
+    await loadPlaces(all);
+    const first = await search();
+    // The token stands for a place, which may be gone by the next page.
+    await loadPlaces([at("new", 34.99, 139), ...all.slice(20)]);
+    const second = await search(first.nextPageToken);
+    const third = await search(second.nextPageToken);
+    expect([...first.ids, ...second.ids, ...third.ids]).toEqual(
+      all.map(({ id }) => id),
+    );
+    expect(third.nextPageToken).toBeNull();
+  });
+
+  it("reads the places in the order of an index", async () => {
+    const statements: string[] = [];
+    const recording = {
+      prepare: (sql: string) => {
+        statements.push(sql);
+        return env.DB.prepare(sql);
+      },
+    } as unknown as typeof env.DB;
+    await createD1PlaceDirectory(recording, logger).searchArea(area, "35_a");
+    const { results } = await env.DB.prepare(
+      `EXPLAIN QUERY PLAN ${statements[0]}`,
+    )
+      .bind(
+        ...Array.from(
+          { length: statements[0]?.split("?").length ?? 1 },
+          () => 0,
+        ).slice(1),
+      )
+      .all();
+    expect(
+      (results as { detail: string }[]).map(({ detail }) => detail),
+    ).toEqual([expect.stringContaining("places_lat (lat>? AND lat<?)")]);
+  });
+
+  it("logs why it is unavailable", async () => {
+    await failing("down").searchArea(area, null);
     expect(logger.error).toHaveBeenLastCalledWith(expect.any(String), {
       cause: expect.objectContaining({ message: "down" }),
     });

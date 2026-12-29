@@ -1,6 +1,10 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { Logger } from "@repo/core/application/ports/logger";
-import { GeoPoint } from "@repo/core/domain/shared/geo";
+import {
+  type Circle,
+  EARTH_RADIUS_METERS,
+  GeoPoint,
+} from "@repo/core/domain/shared/geo";
 import type {
   PlaceDirectory,
   PlaceHint,
@@ -13,9 +17,21 @@ import {
 } from "@repo/core/domain/store/valueObject";
 import { err, ok } from "@repo/core/lib/result";
 import { toSearchText } from "@repo/core/lib/searchText";
-import { asc, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  between,
+  desc,
+  eq,
+  gt,
+  inArray,
+  lte,
+  or,
+  sql,
+} from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
+import { distanceFrom } from "./distance";
 import { categoryOf } from "./placeCategory";
 import {
   addressKey,
@@ -34,6 +50,18 @@ import { addresses, locations, places } from "./schema";
 const NEAR_METERS = 1000;
 /** A name of more places than this says nothing about one of them. */
 const MAX_MATCHES = 200;
+const PAGE_SIZE = 20;
+
+type Position = Readonly<{ lat: number; id: string }>;
+const tokenOf = ({ lat, id }: Position) => `${lat}_${id}`;
+
+function positionOf(token: string): Position {
+  const [, lat, id] = /^(-?\d+(?:\.\d+)?(?:e-\d+)?)_(.+)$/s.exec(token) ?? [];
+  if (lat === undefined || id === undefined) {
+    throw new Error("The token is not one of a search");
+  }
+  return { lat: Number(lat), id };
+}
 
 function toMatch(row: typeof places.$inferSelect): PlaceMatch {
   const { id, name, address, lat, lng, type, links } = row;
@@ -139,6 +167,33 @@ export function createD1PlaceDirectory(
     return first && sure.size === 1 ? valid(GeoPoint.create(first)) : null;
   };
 
+  /** From south to north, so that the index leads on from the last page. */
+  const placesIn = (
+    { center, radiusMeters }: Circle,
+    after: Position | null,
+  ) => {
+    const reach = (radiusMeters / EARTH_RADIUS_METERS) * (180 / Math.PI);
+    return db
+      .select()
+      .from(places)
+      .where(
+        and(
+          // A bit wider than the circle, whose edge the arithmetic may miss.
+          between(
+            places.lat,
+            Math.max(center.lat - reach - 1e-6, after?.lat ?? -90),
+            center.lat + reach + 1e-6,
+          ),
+          lte(distanceFrom(places, center), radiusMeters),
+          after
+            ? or(gt(places.lat, after.lat), gt(places.id, after.id))
+            : undefined,
+        ),
+      )
+      .orderBy(asc(places.lat), asc(places.id))
+      .limit(PAGE_SIZE + 1);
+  };
+
   return {
     geocode: async (address) => {
       try {
@@ -169,6 +224,21 @@ export function createD1PlaceDirectory(
         );
       } catch (cause) {
         logger.error("Failed to search the locations", { cause });
+        return err({ kind: "DirectoryUnavailable" });
+      }
+    },
+    searchArea: async (area, pageToken) => {
+      try {
+        const after = pageToken === null ? null : positionOf(pageToken);
+        const rows = await placesIn(area, after);
+        const page = rows.slice(0, PAGE_SIZE);
+        const last = page.at(-1);
+        return ok({
+          places: page.map(toMatch),
+          nextPageToken: rows.length > PAGE_SIZE && last ? tokenOf(last) : null,
+        });
+      } catch (cause) {
+        logger.error("Failed to search an area", { cause });
         return err({ kind: "DirectoryUnavailable" });
       }
     },

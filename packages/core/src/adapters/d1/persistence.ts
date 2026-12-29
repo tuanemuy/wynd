@@ -7,11 +7,16 @@ import { createUserDirectory } from "@repo/core/domain/account/userDirectory";
 import { createSaverCounter } from "@repo/core/domain/bookmark/saverCounter";
 import { createStoreAttachments } from "@repo/core/domain/bookmark/storeAttachments";
 import { createUserAttachments } from "@repo/core/domain/bookmark/userAttachments";
+import type { ImageKey } from "@repo/core/domain/store/valueObject";
+import { joined } from "./joined";
 import { createLoginLinkRepository } from "./repositories/loginLinkRepository";
 import { createOwnerSessionRepository } from "./repositories/ownerSessionRepository";
 import { createReportRepository } from "./repositories/reportRepository";
 import { createSaveRepository } from "./repositories/saveRepository";
-import { createStoreRepository } from "./repositories/storeRepository";
+import {
+  createStoreRepository,
+  readReferencedImages,
+} from "./repositories/storeRepository";
 import { createSurveyRepository } from "./repositories/surveyRepository";
 import { createUserRepository } from "./repositories/userRepository";
 import { createUserSessionRepository } from "./repositories/userSessionRepository";
@@ -33,8 +38,18 @@ const inTurn = <T extends { moveTo(from: never, to: never): Promise<void> }>(
 });
 
 export function createD1Repositories(d1: D1Database): Repositories {
+  const { referencedImages } = createRepository(d1, (scope) => ({
+    referencedImages: (keys: readonly ImageKey[]) =>
+      readReferencedImages(scope, keys),
+  }));
   return {
-    stores: createRepository(d1, createStoreRepository),
+    stores: {
+      ...createRepository(d1, createStoreRepository),
+      isImageReferenced: joined(async (keys: readonly ImageKey[]) => {
+        const referenced = await referencedImages(keys);
+        return (key) => referenced.has(key);
+      }),
+    },
     saves: createRepository(d1, createSaveRepository),
     users: createRepository(d1, createUserRepository),
     sessions: createRepository(d1, createUserSessionRepository),
