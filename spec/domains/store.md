@@ -125,8 +125,8 @@ URLから自動で埋めた、新しい店の情報。
 
 ### PreviewContent
 
-- フィールド: `storeId: StoreId`, `revision: string`（プレビューの版）, `name: StoreName`, `category: Category`, `location: GeoPoint`, `photoKey: ImageKey | null`
-- `revision` は `name`・`category`・`location`・`photoKey` から決まる文字列。4 つが同じなら同じ文字列、どれかが違えば違う文字列になる
+- フィールド: `storeId: StoreId`, `revision: string`（プレビューの版）, `name: StoreName`, `category: Category`, `address: Address`, `location: GeoPoint`, `photoKey: ImageKey | null`
+- `revision` は `name`・`category`・`address`・`location`・`photoKey` から決まる文字列。5 つが同じなら同じ文字列、どれかが違えば違う文字列になる
 - 等価性: 全フィールドが同じ
 
 ## エンティティ
@@ -461,7 +461,7 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
 | --- | --- | --- |
 | `render` | `content: PreviewContent`, `photo: Uint8Array \| null` | `Uint8Array` |
 
-- 1200×630 の PNG を返す。店名・カテゴリー・`location` の周りの路地らしい地図・wyndのしるしを描き、`photo` があれば写真も描く
+- 1200×630 の PNG を返す。店名・カテゴリー・地域名（`address` から都道府県と番地より後ろを除いたもの。導けなければ描かない）・`location` の周りの路地らしい地図・wyndのしるしを描き、`photo` があれば写真も描く
 - `photo` は `ImageFormat` の形式を受け付ける。読めないバイト列なら、写真なしで描く
 - 同じ引数には同じ画像を返す。何も書かない
 - 路地らしい地図の元になる道路のデータを読めなければ、障害として例外を投げる。地図の欠けた画像は返さない

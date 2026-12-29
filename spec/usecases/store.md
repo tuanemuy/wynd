@@ -72,7 +72,7 @@
 ### 入出力
 
 - 入力: `storeId: StoreId`, `revision: string`
-- 出力: 結果の種類 `Image`（PNG のバイト列）、`NotFound`
+- 出力: 結果の種類 `Image`（PNG のバイト列、`revision` が今の版と同じか）、`NotFound`
 
 ### 使用するドメインの振る舞い・ポート
 
