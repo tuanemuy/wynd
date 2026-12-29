@@ -25,6 +25,5 @@
 
 ## 画面
 
-- `addStoreByUrl` が `Conflict` を返したときの状態／pages/index.md#確認の一覧
 - `cancelSurvey` が `Conflict` を返したときの状態／pages/index.md#自動調査
 - ログアウトした後に移る状態／pages/index.md#アカウント

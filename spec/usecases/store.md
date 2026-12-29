@@ -113,7 +113,7 @@
 ### 入出力
 
 - 入力: `admin: AdminActor`, `storeId: StoreId`
-- 出力: 結果の種類 `Found`（店の全情報と本人確認の有無、店の `version`）、`Redirect`（今の店の ID）、`NotFound`
+- 出力: 結果の種類 `Found`（店の全情報と写真、本人確認の有無、外せるリンク、店の `version`）、`Redirect`（今の店の ID）、`NotFound`
 
 ### 使用するドメインの振る舞い・ポート
 
