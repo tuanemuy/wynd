@@ -1,4 +1,8 @@
-import type { User, UserSession } from "@repo/core/domain/account/entity";
+import type {
+  LoginLink,
+  User,
+  UserSession,
+} from "@repo/core/domain/account/entity";
 import type { TokenHash } from "@repo/core/domain/account/valueObject";
 import type { UserId } from "@repo/core/domain/shared/id";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -281,5 +285,81 @@ describe("LoginLinkRepository", () => {
     );
     expect(await loginLinks.find(h1)).toBeNull();
     expect(await loginLinks.find(h2)).toEqual(M);
+  });
+
+  const pending = (hash: string, expiresAt: string): LoginLink => ({
+    ...loginLink(hash),
+    expiresAt: at(expiresAt),
+  });
+  const add = async (...links: readonly LoginLink[]) => {
+    for (const link of links) await loginLinks.insert(link);
+  };
+  const addUsed = async (link: LoginLink) => {
+    await add(link);
+    unwrapVoid(await loginLinks.markUsed(used(link, "09:30")));
+  };
+  const kept = async (...hashes: readonly string[]) => {
+    const found = await Promise.all(
+      hashes.map((hash) => loginLinks.find(tokenHash(hash))),
+    );
+    return hashes.filter((_, index) => found[index] !== null);
+  };
+
+  it("TC-ports-loginLinkRepository-07 deletes the expired and the used links", async () => {
+    await add(pending("h1", "09:59"), pending("h2", "10:00"));
+    await add(pending("h3", "10:01"));
+    await addUsed(pending("h4", "10:30"));
+    expect(await loginLinks.deleteStale(at("10:00"), 1000)).toBe(3);
+    expect(await kept("h1", "h2", "h3", "h4")).toEqual(["h3"]);
+  });
+
+  it("TC-ports-loginLinkRepository-08 keeps a link that can be used", async () => {
+    await add(pending("h1", "10:15"));
+    expect(await loginLinks.deleteStale(at("10:00"), 1000)).toBe(0);
+    expect(await kept("h1")).toEqual(["h1"]);
+  });
+
+  it("TC-ports-loginLinkRepository-09 deletes nothing where there is nothing", async () => {
+    expect(await loginLinks.deleteStale(at("10:00"), 1000)).toBe(0);
+  });
+
+  it("TC-ports-loginLinkRepository-10 deletes one link", async () => {
+    await add(pending("h1", "09:00"));
+    expect(await loginLinks.deleteStale(at("10:00"), 1)).toBe(1);
+    expect(await kept("h1")).toEqual([]);
+  });
+
+  it("TC-ports-loginLinkRepository-11 deletes as many as the limit", async () => {
+    await add(...["h1", "h2", "h3"].map((hash) => pending(hash, "09:00")));
+    expect(await loginLinks.deleteStale(at("10:00"), 3)).toBe(3);
+    expect(await kept("h1", "h2", "h3")).toEqual([]);
+  });
+
+  it("TC-ports-loginLinkRepository-12 goes on where the limit stopped it", async () => {
+    await add(pending("h1", "09:00"), pending("h2", "09:00"));
+    await addUsed(pending("h3", "10:30"));
+    await addUsed(pending("h4", "10:30"));
+    await add(pending("h9", "10:30"));
+    expect(await loginLinks.deleteStale(at("10:00"), 3)).toBe(3);
+    expect(await loginLinks.deleteStale(at("10:00"), 3)).toBe(1);
+    expect(await kept("h1", "h2", "h3", "h4", "h9")).toEqual(["h9"]);
+  });
+
+  it("TC-ports-loginLinkRepository-13 deletes 1000 links at once", async () => {
+    const hashes = Array.from({ length: 1001 }, (_, index) => `h${index}`);
+    await Promise.all(hashes.map((hash) => add(pending(hash, "09:00"))));
+    expect(await loginLinks.deleteStale(at("10:00"), 1000)).toBe(1000);
+    expect(await loginLinks.deleteStale(at("10:00"), 1000)).toBe(1);
+  });
+
+  it("TC-ports-loginLinkRepository-15 refuses a limit of zero", async () => {
+    await add(pending("h1", "09:00"));
+    await expect(loginLinks.deleteStale(at("10:00"), 0)).rejects.toThrow(
+      "limit",
+    );
+    await expect(loginLinks.deleteStale(at("10:00"), 1001)).rejects.toThrow(
+      "limit",
+    );
+    expect(await kept("h1")).toEqual(["h1"]);
   });
 });

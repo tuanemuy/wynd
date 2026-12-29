@@ -2,8 +2,10 @@ import type { LoginLink } from "@repo/core/domain/account/entity";
 import type { LoginLinkRepository } from "@repo/core/domain/account/ports/loginLinkRepository";
 import { Email, type TokenHash } from "@repo/core/domain/account/valueObject";
 import { err, ok } from "@repo/core/lib/result";
+import { asc, isNotNull, lte, or } from "drizzle-orm";
 import { loginLinks } from "../schema";
 import type { Scope } from "../scope";
+import { limitWithin } from "./limit";
 import { rehydrate, valid } from "./rehydrate";
 
 type LoginLinkRow = typeof loginLinks.$inferSelect;
@@ -47,6 +49,25 @@ export function createLoginLinkRepository(scope: Scope): LoginLinkRepository {
         if (stored.status.kind === "used") return err({ kind: "AlreadyUsed" });
         scope.put(loginLinks, toRow(link));
         return ok();
+      }),
+
+    deleteStale: (now, limit) =>
+      scope.inTurn("stale login links", async () => {
+        const most = limitWithin(limit, 1000);
+        const stale = await scope.read((db) =>
+          db
+            .select({ tokenHash: loginLinks.tokenHash })
+            .from(loginLinks)
+            .where(
+              or(lte(loginLinks.expiresAt, now), isNotNull(loginLinks.usedAt)),
+            )
+            .orderBy(asc(loginLinks.tokenHash))
+            .limit(most),
+        );
+        for (const { tokenHash } of stale) {
+          scope.remove(loginLinks, { tokenHash });
+        }
+        return stale.length;
       }),
   };
 }
