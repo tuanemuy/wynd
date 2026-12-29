@@ -1,9 +1,17 @@
 import { createHash } from "node:crypto";
-import type { OwnerIdentity } from "@repo/core/domain/shared/actor";
+import type {
+  AdminActor,
+  OwnerActor,
+  OwnerIdentity,
+  StoreManager,
+} from "@repo/core/domain/shared/actor";
+import type { GeoPoint } from "@repo/core/domain/shared/geo";
 import type { StoreId } from "@repo/core/domain/shared/id";
 import type { Instant } from "@repo/core/domain/shared/instant";
+import { err, ok, type Result } from "@repo/core/lib/result";
 import { type IntakeOrigin, RegistrationPolicy } from "./registrationPolicy";
 import type {
+  Address,
   Category,
   ImageKey,
   IntakeFacts,
@@ -11,6 +19,7 @@ import type {
   Place,
   PreviewContent,
   SourceFacts,
+  StoreFacts,
   StoreLink,
   StoreName,
 } from "./valueObject";
@@ -77,6 +86,24 @@ export const EXPLORABLE_STATUSES = [
   "listed",
 ] as const satisfies readonly PublishedStore["status"]["kind"][];
 
+/** The states and the review of the stores that wait for an admin. */
+export const QUEUED_STATUSES = [
+  "awaitingConfirmation",
+  "awaitingAddress",
+] as const satisfies readonly DraftStatus["kind"][];
+export const QUEUED_REVIEW = "awaitingReview";
+
+export type Forbidden = Readonly<{ kind: "Forbidden" }>;
+export type MissingFacts = Readonly<{ kind: "MissingFacts" }>;
+export type NotRegistrable = Readonly<{ kind: "NotRegistrable" }>;
+export type NotRejectable = Readonly<{ kind: "NotRejectable" }>;
+export type NotAwaitingReview = Readonly<{ kind: "NotAwaitingReview" }>;
+export type NotClosable = Readonly<{ kind: "NotClosable" }>;
+export type NotReopenable = Readonly<{ kind: "NotReopenable" }>;
+export type NotRemovable = Readonly<{ kind: "NotRemovable" }>;
+export type NotRevocable = Readonly<{ kind: "NotRevocable" }>;
+export type NotMergeable = Readonly<{ kind: "NotMergeable" }>;
+
 const isOneOf = <T extends string>(
   values: readonly T[],
   value: string,
@@ -99,6 +126,27 @@ type AddedSources = Omit<SourceFacts, "links"> &
 
 const waitingWith = (place: Place | null): DraftStatus =>
   place ? { kind: "awaitingConfirmation", place } : { kind: "awaitingAddress" };
+
+/** What every form of a store has, without what only one form has. */
+const baseOf = ({
+  id,
+  links,
+  category,
+  profile,
+  placeRef,
+  favored,
+  createdAt,
+  version,
+}: LiveStore): StoreBase => ({
+  id,
+  links,
+  category,
+  profile,
+  placeRef,
+  favored,
+  createdAt,
+  version,
+});
 
 /** The form of a store that the registration policy lists. */
 const listByPolicy = (
@@ -128,6 +176,33 @@ export const Store = {
       ? store.status.kind !== "rejected"
       : Store.isPublic(store),
 
+  /** Whether users may report errors of the store. */
+  isReportable: (store: Store): boolean => store.kind === "published",
+
+  /** Whether the store waits for an admin. */
+  isInReviewQueue: (store: Store): boolean => {
+    if (store.kind === "draft")
+      return isOneOf(QUEUED_STATUSES, store.status.kind);
+    return (
+      store.kind === "published" &&
+      store.status.kind === "listed" &&
+      store.status.review === QUEUED_REVIEW
+    );
+  },
+
+  isHeldBy: (store: LiveStore, { identity }: OwnerActor): boolean =>
+    store.kind === "published" &&
+    store.ownership?.identity.provider === identity.provider &&
+    store.ownership.identity.accountId === identity.accountId,
+
+  canManage: (store: LiveStore, manager: StoreManager): boolean =>
+    manager.kind === "admin" || Store.isHeldBy(store, manager.owner),
+
+  /** Whether an admin may reject the store or merge it into another one. */
+  isAdminRemovable: (store: LiveStore): boolean =>
+    store.kind === "draft" ||
+    (store.ownership === null && store.status.kind !== "withdrawn"),
+
   savedStatus: (store: LiveStore): SavedStatus => {
     if (store.kind === "published") return store.status.kind;
     return store.status.kind === "rejected" ? "rejected" : "awaiting";
@@ -137,6 +212,151 @@ export const Store = {
     if (store.kind === "published") return store.place;
     return store.status.kind === "awaitingAddress" ? null : store.status.place;
   },
+
+  /** Where the address is, when it is the one the store has. */
+  locationFor: (store: LiveStore, address: Address): GeoPoint | null => {
+    const place = Store.placeOf(store);
+    return place?.address === address ? place.location : null;
+  },
+
+  applyFacts: <T extends LiveStore>(
+    store: T,
+    { name, place, category }: StoreFacts,
+  ): T => {
+    const named = { ...store, name, category };
+    if (store.kind === "published") return { ...named, place };
+    const status: DraftStatus =
+      store.status.kind === "rejected"
+        ? { kind: "rejected", place }
+        : waitingWith(place);
+    return { ...named, status };
+  },
+
+  register: (
+    store: LiveStore,
+    facts: StoreFacts | null,
+    _admin: AdminActor,
+  ): Result<PublishedStore, MissingFacts | NotRegistrable> => {
+    if (store.kind !== "draft") return err({ kind: "NotRegistrable" });
+    const filled = facts ? Store.applyFacts(store, facts) : store;
+    const needed = { name: filled.name, place: Store.placeOf(filled) };
+    return RegistrationPolicy.hasListingFacts(needed)
+      ? ok({
+          ...filled,
+          ...needed,
+          kind: "published",
+          status: { kind: "listed", review: "settled" },
+          ownership: null,
+        })
+      : err({ kind: "MissingFacts" });
+  },
+
+  reject: (
+    store: LiveStore,
+    _admin: AdminActor,
+  ): Result<DraftStore, NotRejectable> => {
+    if (!Store.isAdminRemovable(store) || store.status.kind === "rejected")
+      return err({ kind: "NotRejectable" });
+    return ok({
+      ...baseOf(store),
+      kind: "draft",
+      name: store.name,
+      status: { kind: "rejected", place: Store.placeOf(store) },
+    });
+  },
+
+  markReviewed: (
+    store: LiveStore,
+    facts: StoreFacts | null,
+  ): Result<PublishedStore, NotAwaitingReview> => {
+    if (store.kind !== "published" || !Store.isInReviewQueue(store))
+      return err({ kind: "NotAwaitingReview" });
+    return ok({
+      ...(facts ? Store.applyFacts(store, facts) : store),
+      status: { kind: "listed", review: "settled" },
+    });
+  },
+
+  editFacts: (
+    store: LiveStore,
+    facts: StoreFacts,
+    manager: StoreManager,
+  ): Result<LiveStore, Forbidden> =>
+    Store.canManage(store, manager)
+      ? ok(Store.applyFacts(store, facts))
+      : err({ kind: "Forbidden" }),
+
+  close: (
+    store: LiveStore,
+    manager: StoreManager,
+  ): Result<PublishedStore, Forbidden | NotClosable> => {
+    if (!Store.canManage(store, manager)) return err({ kind: "Forbidden" });
+    return store.kind === "published" && store.status.kind === "listed"
+      ? ok({ ...store, status: { kind: "closed" } })
+      : err({ kind: "NotClosable" });
+  },
+
+  reopen: (
+    store: LiveStore,
+    manager: StoreManager,
+  ): Result<PublishedStore, Forbidden | NotReopenable> => {
+    if (!Store.canManage(store, manager)) return err({ kind: "Forbidden" });
+    return store.kind === "published" && store.status.kind === "closed"
+      ? ok({ ...store, status: { kind: "listed", review: "settled" } })
+      : err({ kind: "NotReopenable" });
+  },
+
+  /** Takes a wrong link off. The store may no longer be a favored one. */
+  removeLink: (
+    store: LiveStore,
+    key: LinkKey,
+    _admin: AdminActor,
+  ): Result<LiveStore, NotRemovable> => {
+    const removed = store.links.find((link) => link.key === key);
+    const [first, ...rest] = store.links.filter((link) => link !== removed);
+    const isOwners =
+      store.kind === "published" && store.ownership?.linkKey === key;
+    if (!removed || !first || isOwners) return err({ kind: "NotRemovable" });
+    return ok({
+      ...store,
+      links: [first, ...rest],
+      favored: store.favored && !RegistrationPolicy.favorable(removed),
+    });
+  },
+
+  /** Takes off a verification that was wrong, with the photo of the owner. */
+  revokeOwnership: (
+    store: LiveStore,
+    _admin: AdminActor,
+  ): Result<PublishedStore, NotRevocable> =>
+    store.kind === "published" && store.ownership
+      ? ok({ ...store, ownership: null })
+      : err({ kind: "NotRevocable" }),
+
+  /** `source` is the duplicate, and `target` the store that stays. */
+  mergeInto: (
+    source: LiveStore,
+    target: LiveStore,
+  ): Result<
+    Readonly<{ source: MergedStore; target: LiveStore }>,
+    NotMergeable
+  > =>
+    source.id === target.id || !Store.isAdminRemovable(source)
+      ? err({ kind: "NotMergeable" })
+      : ok({
+          source: {
+            kind: "merged",
+            id: source.id,
+            mergedInto: target.id,
+            version: source.version,
+          },
+          target: { ...target, ...Store.combineSources(target, source) },
+        }),
+
+  redirect: (merged: MergedStore, target: StoreId): MergedStore => ({
+    ...merged,
+    mergedInto: target,
+  }),
 
   /**
    * Lists a store that awaits confirmation once it meets the registration

@@ -250,6 +250,13 @@ export type IntakeFacts = SourceFacts &
     category: Category;
   }>;
 
+/** What an admin and the owner may correct. */
+export type StoreFacts = Readonly<{
+  name: StoreName;
+  place: Place;
+  category: Category;
+}>;
+
 const startsWith = (bytes: Uint8Array, signature: string, offset = 0) =>
   [...signature].every(
     (character, i) => bytes[offset + i] === character.charCodeAt(0),

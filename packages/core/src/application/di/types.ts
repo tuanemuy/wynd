@@ -15,7 +15,10 @@ import type { ImageStorage } from "@repo/core/domain/store/ports/imageStorage";
 import type { LinkProfileSource } from "@repo/core/domain/store/ports/linkProfileSource";
 import type { PlaceDirectory } from "@repo/core/domain/store/ports/placeDirectory";
 import type { StoreRepository } from "@repo/core/domain/store/ports/storeRepository";
-import type { StoreTx } from "@repo/core/domain/store/transaction";
+import type {
+  StoreMergeTx,
+  StoreTx,
+} from "@repo/core/domain/store/transaction";
 import type { SurveyRepository } from "@repo/core/domain/survey/ports/surveyRepository";
 import type { SurveyTx } from "@repo/core/domain/survey/transaction";
 import type { Logger } from "../ports/logger";
@@ -44,6 +47,7 @@ export type Repositories = Readonly<{
 
 export type UnitsOfWork = Readonly<{
   store: UnitOfWork<StoreTx>;
+  storeMerge: UnitOfWork<StoreMergeTx>;
   bookmark: UnitOfWork<BookmarkTx>;
   account: UnitOfWork<AccountTx>;
   report: UnitOfWork<ReportTx>;

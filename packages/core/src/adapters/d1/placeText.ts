@@ -29,15 +29,30 @@ const withPlainBlocks = (text: string) =>
     .replace(KANJI_BLOCK, fromKanji)
     .replace(/(\d)(?:丁目|番地の|番地|番|号|[‐‑–—−ーの])(?=\d)/g, "$1-");
 
+const withoutPostalCode = (address: string) =>
+  withPlainBlocks(address).replace(/^〒?\d{3}[-‐‑–—−ー]\d{4}/, "");
+
 /**
  * Two addresses with the same key are the same block. The prefecture, the
  * postal code and what follows the block, such as a building, do not count.
  */
 export function addressKey(address: string): string {
-  const text = withPlainBlocks(address)
-    .replace(/^〒?\d{3}[-‐‑–—−ー]\d{4}/, "")
-    .replace(PREFECTURE, "");
+  const text = withoutPostalCode(address).replace(PREFECTURE, "");
   return BLOCK.exec(text)?.[0] ?? text;
+}
+
+/** `null` when the address leaves it out. */
+export const prefectureOf = (address: string): string | null =>
+  PREFECTURE.exec(withoutPostalCode(address))?.[0] ?? null;
+
+/** The key, then those of the larger blocks that the block is a part of. */
+export function enclosingKeys(key: string): string[] {
+  const keys = [key];
+  for (let rest = key; /\d-\d+$/.test(rest); ) {
+    rest = rest.replace(/-\d+$/, "");
+    keys.push(rest);
+  }
+  return keys;
 }
 
 /**

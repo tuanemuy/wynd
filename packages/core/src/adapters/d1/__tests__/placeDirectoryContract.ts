@@ -1,3 +1,4 @@
+import type { GeoPoint } from "@repo/core/domain/shared/geo";
 import type {
   LocationCandidate,
   PlaceDirectory,
@@ -13,6 +14,10 @@ type Setup = Readonly<{
   holding(locations: readonly LocationCandidate[]): Promise<PlaceDirectory>;
   /** A directory that holds exactly these places. */
   holdingPlaces(places: readonly PlaceMatch[]): Promise<PlaceDirectory>;
+  /** A directory that holds exactly these addresses. */
+  holdingAddresses(
+    addresses: Readonly<Record<string, GeoPoint>>,
+  ): Promise<PlaceDirectory>;
   unreachable(): PlaceDirectory;
   /** Refuses every search because of a limit. */
   refusing(): PlaceDirectory;
@@ -60,6 +65,9 @@ const matchOf = (
 const P1 = matchOf("p1", "Cafe Luna", "東京都渋谷区神南1-1-1", "cafe", [
   "https://cafe-luna.example",
 ]);
+
+const address = (raw: string) => unwrap(Address.parse(raw));
+const JINNAN = address("東京都渋谷区神南1-1-1");
 
 const hint = (values: Partial<PlaceHint>): PlaceHint => ({
   name: null,
@@ -156,6 +164,37 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       expect(
         await setup.refusing().lookup(hint({ name: "Cafe Luna" })),
       ).toEqual(failure("DirectoryUnavailable"));
+    });
+
+    it("TC-ports-placeDirectory-10 locates an address", async () => {
+      const directory = await setup.holdingAddresses({
+        [JINNAN]: point(35.664, 139.699),
+      });
+      expect(await directory.geocode(JINNAN)).toEqual({
+        ok: true,
+        value: point(35.664, 139.699),
+      });
+    });
+
+    it("TC-ports-placeDirectory-11 locates no unknown address", async () => {
+      const directory = await setup.holdingAddresses({
+        [JINNAN]: point(35.664, 139.699),
+      });
+      expect(
+        await directory.geocode(address("存在しない県存在しない市")),
+      ).toEqual({ ok: true, value: null });
+    });
+
+    it("TC-ports-placeDirectory-12 locates nothing when it cannot be reached", async () => {
+      expect(await setup.unreachable().geocode(JINNAN)).toEqual(
+        failure("DirectoryUnavailable"),
+      );
+    });
+
+    it("TC-ports-placeDirectory-13 locates nothing when it refuses", async () => {
+      expect(await setup.refusing().geocode(JINNAN)).toEqual(
+        failure("DirectoryUnavailable"),
+      );
     });
 
     it("TC-ports-placeDirectory-29 hints at no category for another kind", async () => {

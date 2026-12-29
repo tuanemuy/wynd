@@ -1,3 +1,4 @@
+import type { OwnerIdentity } from "@repo/core/domain/shared/actor";
 import type {
   NotFound,
   VersionConflict,
@@ -25,6 +26,9 @@ export interface StoreRepository {
    * first by id.
    */
   findByPlaceRef(ref: PlaceRef): Promise<LiveStore | null>;
+  findByOwner(owner: OwnerIdentity): Promise<PublishedStore | null>;
+  /** The merged stores that point to the store, in no promised order. */
+  listMergedInto(id: StoreId): Promise<readonly StoreId[]>;
   /** Those that exist, in the order of `ids`. */
   findManyByIds(ids: readonly StoreId[]): Promise<readonly Store[]>;
   /**
@@ -48,6 +52,24 @@ export interface StoreRepository {
     query: string,
     limit: number,
   ): Promise<readonly PublishedStore[]>;
+  /**
+   * The stores in any state but merged whose name, compared as in
+   * `searchListedByName`, or one of whose link keys contains the query. In the
+   * order of the name, then of the id, those without a name last. `limit` is 1
+   * to 50.
+   */
+  searchForAdmin(query: string, limit: number): Promise<readonly LiveStore[]>;
+  /**
+   * The stores of `Store.isInReviewQueue`, oldest first, then by id. `limit` is
+   * 1 to 100. `nextCursor` reads on after the last store, whatever became of
+   * it, and is `null` when there are no more.
+   */
+  listReviewQueue(
+    cursor: string | null,
+    limit: number,
+  ): Promise<
+    Readonly<{ stores: readonly LiveStore[]; nextCursor: string | null }>
+  >;
   /** Whether a store shows the image as its icon or its photo. */
   isImageReferenced(key: ImageKey): Promise<boolean>;
   /**

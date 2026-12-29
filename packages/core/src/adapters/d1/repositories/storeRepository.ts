@@ -7,7 +7,10 @@ import {
 import { StoreId } from "@repo/core/domain/shared/id";
 import {
   EXPLORABLE_STATUSES,
+  type LiveStore,
   type PublishedStore,
+  QUEUED_REVIEW,
+  QUEUED_STATUSES,
   type Store,
 } from "@repo/core/domain/store/entity";
 import type {
@@ -26,6 +29,7 @@ import {
   gt,
   gte,
   inArray,
+  isNull,
   lte,
   ne,
   or,
@@ -33,6 +37,7 @@ import {
 } from "drizzle-orm";
 import { storeLinks, stores } from "../schema";
 import type { Scope } from "../scope";
+import { after, oldestFirst, toPage } from "./cursor";
 import { limitWithin } from "./limit";
 import { type StoreRow, toStore, toStoreRow } from "./storeRow";
 import { nextVersion } from "./version";
@@ -65,6 +70,13 @@ function toPublishedStore(row: StoreRow): PublishedStore {
   if (store.kind !== "published") {
     throw new Error(`The store ${store.id} is not published`);
   }
+  return store;
+}
+
+function toLiveStore(row: StoreRow): LiveStore {
+  const store = toStore(row);
+  if (store.kind === "merged")
+    throw new Error(`The store ${store.id} is merged`);
   return store;
 }
 
@@ -154,6 +166,32 @@ export function createStoreRepository(scope: Scope): StoreRepository {
       return store?.kind === "merged" ? null : store;
     },
 
+    findByOwner: async ({ provider, accountId }) => {
+      const row = await scope.read((db) =>
+        db
+          .select()
+          .from(stores)
+          .where(
+            and(
+              eq(stores.ownerProvider, provider),
+              eq(stores.ownerAccountId, accountId),
+            ),
+          )
+          .get(),
+      );
+      return row ? toPublishedStore(row) : null;
+    },
+
+    listMergedInto: async (id) => {
+      const rows = await scope.read((db) =>
+        db
+          .select({ id: stores.id })
+          .from(stores)
+          .where(eq(stores.mergedInto, id)),
+      );
+      return rows.map((row) => StoreId.create(row.id));
+    },
+
     findManyByIds: async (ids) => {
       const rows = await Promise.all(
         ids.map((id) => scope.lookup(stores, { id })),
@@ -193,10 +231,66 @@ export function createStoreRepository(scope: Scope): StoreRepository {
           .where(
             and(inArray(stores.status, EXPLORABLE_STATUSES), gt(position, 0)),
           )
-          .orderBy(asc(sql`${position} > 1`), asc(stores.name), asc(stores.id))
+          .orderBy(
+            asc(sql`${position} > 1`),
+            asc(stores.searchName),
+            asc(stores.id),
+          )
           .limit(count),
       );
       return rows.map(toPublishedStore);
+    },
+
+    searchForAdmin: async (query, limit) => {
+      const count = limitWithin(limit, 50);
+      const text = toSearchText(query);
+      const rows = await scope.read((db) =>
+        db
+          .select()
+          .from(stores)
+          .where(
+            // A merged store has neither a name nor links.
+            or(
+              gt(sql<number>`instr(${stores.searchName}, ${text})`, 0),
+              inArray(
+                stores.id,
+                db
+                  .select({ storeId: storeLinks.storeId })
+                  .from(storeLinks)
+                  .where(gt(sql<number>`instr(${storeLinks.key}, ${text})`, 0)),
+              ),
+            ),
+          )
+          .orderBy(
+            asc(isNull(stores.searchName)),
+            asc(stores.searchName),
+            asc(stores.id),
+          )
+          .limit(count),
+      );
+      return rows.map(toLiveStore);
+    },
+
+    listReviewQueue: async (cursor, limit) => {
+      const count = limitWithin(limit, 100);
+      const found = await scope.read((db) =>
+        db
+          .select()
+          .from(stores)
+          .where(
+            and(
+              or(
+                inArray(stores.status, QUEUED_STATUSES),
+                eq(stores.review, QUEUED_REVIEW),
+              ),
+              after(stores, cursor),
+            ),
+          )
+          .orderBy(...oldestFirst(stores))
+          .limit(count + 1),
+      );
+      const { rows, nextCursor } = toPage(found, count);
+      return { stores: rows.map(toLiveStore), nextCursor };
     },
 
     isImageReferenced: async (key) => {

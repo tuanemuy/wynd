@@ -1,7 +1,9 @@
 import { env } from "cloudflare:test";
 import { createFakePlaceDirectory } from "@repo/core/application/__tests__/placeDirectory";
 import type { LocationCandidate } from "@repo/core/domain/store/ports/placeDirectory";
+import { Address } from "@repo/core/domain/store/valueObject";
 import { describe, expect, it, vi } from "vitest";
+import { addressStatements } from "../addressData";
 import { locationStatements } from "../locationData";
 import { placeStatements } from "../placeData";
 import { createD1PlaceDirectory } from "../placeDirectory";
@@ -30,6 +32,13 @@ const loadPlaces = (places: readonly PlaceData[]) =>
 const load = (lines: readonly string[]) =>
   env.DB.batch(
     locationStatements(["kind,label,reading,lat,lng", ...lines].join("\n")).map(
+      (statement) => env.DB.prepare(statement),
+    ),
+  );
+
+const loadAddresses = (lines: readonly string[]) =>
+  env.DB.batch(
+    addressStatements(["address,lat,lng", ...lines].join("\n")).map(
       (statement) => env.DB.prepare(statement),
     ),
   );
@@ -70,6 +79,14 @@ describePlaceDirectory("D1", {
     );
     return directory;
   },
+  holdingAddresses: async (addresses) => {
+    await loadAddresses(
+      Object.entries(addresses).map(
+        ([address, { lat, lng }]) => `${address},${lat},${lng}`,
+      ),
+    );
+    return directory;
+  },
   unreachable: () => failing("D1_ERROR: Network connection lost."),
   refusing: () => failing("D1 DB is overloaded. Too many requests queued."),
 });
@@ -77,6 +94,8 @@ describePlaceDirectory("D1", {
 describePlaceDirectory("the fake", {
   holding: async (locations) => createFakePlaceDirectory(locations),
   holdingPlaces: async (places) => createFakePlaceDirectory([], places),
+  holdingAddresses: async (addresses) =>
+    createFakePlaceDirectory([], [], addresses),
   unreachable: () => createFakePlaceDirectory("unavailable"),
   refusing: () => createFakePlaceDirectory("unavailable"),
 });
@@ -247,5 +266,59 @@ describe("lookup of createD1PlaceDirectory", () => {
       ),
     );
     expect(await found({ name: "l'avenue 1499" })).toBe("p1499");
+  });
+});
+
+describe("geocode of createD1PlaceDirectory", () => {
+  const locate = async (address: string) => {
+    const result = await directory.geocode(unwrap(Address.parse(address)));
+    if (!result.ok) throw new Error("The directory is unavailable");
+    return result.value;
+  };
+
+  it.each([
+    "台東区谷中1-2-3",
+    "〒110-0001 東京都台東区谷中一丁目２番３号 谷中ビル2F",
+    "東京都 台東区 谷中 1丁目2-3",
+  ])("finds the address written as %j", async (address) => {
+    await loadAddresses(["東京都台東区谷中1-2-3,35.72,139.766"]);
+    expect(await locate(address)).toEqual(point(35.72, 139.766));
+  });
+
+  it("takes the block for an address in it that is not known", async () => {
+    await loadAddresses([
+      "東京都台東区谷中1-2,35.72,139.766",
+      "東京都台東区谷中1-2-3,35.721,139.767",
+    ]);
+    expect(await locate("台東区谷中1-2-3-401")).toEqual(point(35.721, 139.767));
+    expect(await locate("台東区谷中1-2-4")).toEqual(point(35.72, 139.766));
+    expect(await locate("台東区谷中1-3-4")).toBeNull();
+    expect(await locate("台東区谷中1")).toBeNull();
+    expect(await locate("台東区谷中")).toBeNull();
+  });
+
+  it("does not choose between towns of the same name", async () => {
+    await loadAddresses([
+      "東京都府中市本町1-1,35.67,139.47",
+      "広島県府中市本町1-1,34.57,133.23",
+    ]);
+    expect(await locate("府中市本町1-1")).toBeNull();
+    expect(await locate("広島県府中市本町1-1")).toEqual(point(34.57, 133.23));
+    expect(await locate("大阪府府中市本町1-1")).toBeNull();
+  });
+
+  it("takes the first of two rows of one block", async () => {
+    await loadAddresses([
+      "東京都台東区谷中1-2,35.72,139.766",
+      "東京都台東区谷中1丁目2番,35.73,139.77",
+    ]);
+    expect(await locate("台東区谷中1-2")).toEqual(point(35.72, 139.766));
+  });
+
+  it("logs why an address could not be located", async () => {
+    await failing("down").geocode(unwrap(Address.parse("a")));
+    expect(logger.error).toHaveBeenLastCalledWith(expect.any(String), {
+      cause: expect.objectContaining({ message: "down" }),
+    });
   });
 });

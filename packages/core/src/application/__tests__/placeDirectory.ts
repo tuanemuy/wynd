@@ -1,3 +1,4 @@
+import type { GeoPoint } from "@repo/core/domain/shared/geo";
 import type {
   LocationCandidate,
   PlaceDirectory,
@@ -6,14 +7,19 @@ import type {
 import { err, ok } from "@repo/core/lib/result";
 
 /**
- * Finds the locations whose label contains the query, and the place that alone
- * has exactly the name and the address of the hint.
+ * Finds the locations whose label contains the query, the place that alone has
+ * exactly the name and the address of the hint, and the given addresses.
  */
 export function createFakePlaceDirectory(
   locations: readonly LocationCandidate[] | "unavailable",
   places: readonly PlaceMatch[] = [],
+  addresses: Readonly<Record<string, GeoPoint>> = {},
 ): PlaceDirectory {
   return {
+    geocode: async (address) =>
+      locations === "unavailable"
+        ? err({ kind: "DirectoryUnavailable" })
+        : ok(addresses[address] ?? null),
     lookup: async ({ name, address }) => {
       if (locations === "unavailable") {
         return err({ kind: "DirectoryUnavailable" });

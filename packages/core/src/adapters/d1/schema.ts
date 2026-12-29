@@ -111,7 +111,9 @@ export const stores = sqliteTable(
   (table) => [
     uniqueIndex("stores_owner").on(table.ownerProvider, table.ownerAccountId),
     index("stores_status_lat").on(table.status, table.lat),
+    index("stores_review").on(table.review),
     index("stores_place_ref").on(table.placeRef),
+    index("stores_merged_into").on(table.mergedInto),
   ],
 );
 
@@ -157,7 +159,10 @@ export const reports = sqliteTable(
     createdAt: instant("created_at").notNull(),
     version: integer("version").notNull(),
   },
-  (table) => [index("reports_store").on(table.storeId)],
+  (table) => [
+    index("reports_store").on(table.storeId),
+    index("reports_status").on(table.status, table.createdAt, table.id),
+  ],
 );
 
 /** The data of `PlaceDirectory`, replaced as a whole by `locationData.ts`. */
@@ -193,6 +198,20 @@ export const places = sqliteTable(
     index("places_name").on(table.nameKey),
     index("places_address").on(table.addressKey),
   ],
+);
+
+/** The data of `PlaceDirectory.geocode`, replaced as a whole by `addressData.ts`. */
+export const addresses = sqliteTable(
+  "addresses",
+  {
+    id: integer("id").primaryKey(),
+    address: text("address").notNull(),
+    /** In the form of `placeText.ts`. */
+    addressKey: text("address_key").notNull(),
+    lat: real("lat").notNull(),
+    lng: real("lng").notNull(),
+  },
+  (table) => [index("addresses_key").on(table.addressKey)],
 );
 
 /** `page_token` is set only while the survey is running. */

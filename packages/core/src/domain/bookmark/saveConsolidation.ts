@@ -1,4 +1,4 @@
-import type { UserId } from "@repo/core/domain/shared/id";
+import type { StoreId, UserId } from "@repo/core/domain/shared/id";
 import { Save, type SaveKey } from "./entity";
 
 export type ConsolidationPlan = Readonly<{
@@ -7,27 +7,52 @@ export type ConsolidationPlan = Readonly<{
   delete: readonly SaveKey[];
 }>;
 
+/** Plans how the saves of `moving` come under another key. */
+function plan(
+  staying: readonly Save[],
+  moving: readonly Save[],
+  matchOf: (save: Save) => string,
+  rekey: (save: Save) => Save,
+): ConsolidationPlan {
+  const stayingOf = new Map(staying.map((save) => [matchOf(save), save]));
+  const insert: Save[] = [];
+  const update: Save[] = [];
+  for (const save of moving) {
+    const primary = stayingOf.get(matchOf(save));
+    if (primary) update.push(Save.combine(primary, save));
+    else insert.push(rekey(save));
+  }
+  return {
+    insert,
+    update,
+    delete: moving.map(({ userId, storeId }) => ({ userId, storeId })),
+  };
+}
+
 export const SaveConsolidation = {
   /** Plans how the saves of a guest become those of an account. */
   planUserMerge: (
     accountSaves: readonly Save[],
     guestSaves: readonly Save[],
     accountUserId: UserId,
-  ): ConsolidationPlan => {
-    const accountSaveOf = new Map(
-      accountSaves.map((save) => [save.storeId, save]),
-    );
-    const insert: Save[] = [];
-    const update: Save[] = [];
-    for (const guestSave of guestSaves) {
-      const accountSave = accountSaveOf.get(guestSave.storeId);
-      if (accountSave) update.push(Save.combine(accountSave, guestSave));
-      else insert.push({ ...guestSave, userId: accountUserId });
-    }
-    return {
-      insert,
-      update,
-      delete: guestSaves.map(({ userId, storeId }) => ({ userId, storeId })),
-    };
-  },
+  ): ConsolidationPlan =>
+    plan(
+      accountSaves,
+      guestSaves,
+      (save) => save.storeId,
+      (save) => ({ ...save, userId: accountUserId }),
+    ),
+
+  /** Plans how the saves of a duplicate become those of the store that stays. */
+  planStoreMerge: (
+    targetSaves: readonly Save[],
+    sourceSaves: readonly Save[],
+    targetStoreId: StoreId,
+  ): ConsolidationPlan =>
+    plan(
+      targetSaves,
+      sourceSaves,
+      (save) => save.userId,
+      (save) => ({ ...save, storeId: targetStoreId }),
+    ),
 };

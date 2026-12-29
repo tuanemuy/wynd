@@ -5,8 +5,8 @@ import type {
 } from "@repo/core/application/di/types";
 import { createUserDirectory } from "@repo/core/domain/account/userDirectory";
 import { createSaverCounter } from "@repo/core/domain/bookmark/saverCounter";
+import { createStoreAttachments } from "@repo/core/domain/bookmark/storeAttachments";
 import { createUserAttachments } from "@repo/core/domain/bookmark/userAttachments";
-import type { UserAttachments } from "@repo/core/domain/shared/ports/userAttachments";
 import { createLoginLinkRepository } from "./repositories/loginLinkRepository";
 import { createReportRepository } from "./repositories/reportRepository";
 import { createSaveRepository } from "./repositories/saveRepository";
@@ -22,12 +22,14 @@ const createStoreTx = (scope: Scope) => ({
   savers: createSaverCounter(createSaveRepository(scope)),
 });
 
-const createAttachments = (scope: Scope): UserAttachments => {
-  const { moveTo } = createUserAttachments(createSaveRepository(scope));
-  return {
-    moveTo: (from, to) => scope.inTurn("attachments", () => moveTo(from, to)),
-  };
-};
+/** The moves of one scope go in turn, because they may write the same saves. */
+const inTurn = <T extends { moveTo(from: never, to: never): Promise<void> }>(
+  scope: Scope,
+  { moveTo }: T,
+) => ({
+  moveTo: ((from, to) =>
+    scope.inTurn("attachments", () => moveTo(from, to))) as T["moveTo"],
+});
 
 export function createD1Repositories(d1: D1Database): Repositories {
   return {
@@ -44,6 +46,13 @@ export function createD1Repositories(d1: D1Database): Repositories {
 export function createD1UnitsOfWork(d1: D1Database): UnitsOfWork {
   return {
     store: createUnitOfWork(d1, createStoreTx),
+    storeMerge: createUnitOfWork(d1, (scope) => ({
+      ...createStoreTx(scope),
+      attachments: inTurn(
+        scope,
+        createStoreAttachments(createSaveRepository(scope)),
+      ),
+    })),
     bookmark: createUnitOfWork(d1, (scope) => ({
       ...createStoreTx(scope),
       saves: createSaveRepository(scope),
@@ -53,7 +62,10 @@ export function createD1UnitsOfWork(d1: D1Database): UnitsOfWork {
       users: createUserRepository(scope),
       sessions: createUserSessionRepository(scope),
       loginLinks: createLoginLinkRepository(scope),
-      attachments: createAttachments(scope),
+      attachments: inTurn(
+        scope,
+        createUserAttachments(createSaveRepository(scope)),
+      ),
     })),
     report: createUnitOfWork(d1, (scope) => ({
       reports: createReportRepository(scope),

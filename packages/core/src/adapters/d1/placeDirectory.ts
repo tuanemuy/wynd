@@ -13,19 +13,21 @@ import {
 } from "@repo/core/domain/store/valueObject";
 import { err, ok } from "@repo/core/lib/result";
 import { toSearchText } from "@repo/core/lib/searchText";
-import { asc, eq, gt, or, sql } from "drizzle-orm";
+import { asc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 import { categoryOf } from "./placeCategory";
 import {
   addressKey,
+  enclosingKeys,
   isPartOfAddress,
   mentionsAddress,
   nameKey,
+  prefectureOf,
 } from "./placeText";
 import { limitWithin } from "./repositories/limit";
 import { valid } from "./repositories/rehydrate";
-import { locations, places } from "./schema";
+import { addresses, locations, places } from "./schema";
 
 /** Branches of a name farther away than this are not the ones a user means. */
 const NEAR_METERS = 1000;
@@ -69,8 +71,8 @@ function pick(
 }
 
 /**
- * Searches the places that `placeData.ts` puts into the database, and the
- * locations of `locationData.ts`.
+ * Searches the places, addresses and locations that `placeData.ts`,
+ * `addressData.ts` and `locationData.ts` put into the database.
  */
 export function createD1PlaceDirectory(
   d1: D1Database,
@@ -111,7 +113,38 @@ export function createD1PlaceDirectory(
     return fitting.map(toMatch);
   };
 
+  const locate = async (address: string): Promise<GeoPoint | null> => {
+    const keys = enclosingKeys(addressKey(address));
+    const rows = await db
+      .select()
+      .from(addresses)
+      .where(inArray(addresses.addressKey, keys))
+      .orderBy(asc(addresses.id));
+    const prefecture = prefectureOf(address);
+    const fitting = keys
+      .map((key) =>
+        rows.filter(
+          (row) =>
+            row.addressKey === key &&
+            (!prefecture || prefectureOf(row.address) === prefecture),
+        ),
+      )
+      .find((found) => found.length > 0);
+    const [first] = fitting ?? [];
+    // Towns of the same name in several prefectures are not told apart.
+    const sure = new Set(fitting?.map((row) => prefectureOf(row.address)));
+    return first && sure.size === 1 ? valid(GeoPoint.create(first)) : null;
+  };
+
   return {
+    geocode: async (address) => {
+      try {
+        return ok(await locate(address));
+      } catch (cause) {
+        logger.error("Failed to geocode an address", { cause });
+        return err({ kind: "DirectoryUnavailable" });
+      }
+    },
     lookup: async (hint) => {
       try {
         return ok(pick(await findPlaces(hint), hint));

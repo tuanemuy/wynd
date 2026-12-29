@@ -1,11 +1,14 @@
+import type { Report } from "@repo/core/domain/report/entity";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  at,
   failure,
   publishedStore,
   race,
   report,
   reportId,
   repositories,
+  storeId,
   survey,
   surveyId,
   unwrap,
@@ -69,6 +72,170 @@ describe("ReportRepository", () => {
     const next = { ...both[winner], version: 2 };
     expect(results[winner]).toEqual({ ok: true, value: next });
     expect(await reports.findById(r1)).toEqual(next);
+  });
+
+  const idsOf = (page: Readonly<{ reports: readonly Report[] }>) =>
+    page.reports.map(({ id }) => id);
+  const ids = (...given: number[]) => given.map(reportId);
+  const insert = async (...given: Report[]) => {
+    for (const each of given) await reports.insert(each);
+  };
+  const on = (n: number, time: string, store = 1) =>
+    report(n, store, { createdAt: at(time) });
+  const close = async (closing: Report, kind: "resolved" | "dismissed") =>
+    unwrap(await reports.save({ ...closing, status: { kind } }, 1));
+  const abcd = [on(1, "10:00"), on(2, "11:00"), on(3, "12:00"), on(4, "13:00")];
+  const minutes = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      report(i + 1, 1, {
+        createdAt: new Date(at("10:00").getTime() + i * 60_000),
+      }),
+    );
+  const addStores = async (first: number, last: number) => {
+    for (let n = first; n <= last; n += 1) {
+      unwrap(await stores.save(publishedStore(n), null));
+    }
+  };
+
+  it("TC-ports-reportRepository-08 lists none", async () => {
+    expect(await reports.listOpen(null, 100)).toEqual({
+      reports: [],
+      nextCursor: null,
+    });
+  });
+
+  it("TC-ports-reportRepository-09 lists the only one", async () => {
+    await insert(open);
+    expect(await reports.listOpen(null, 100)).toEqual({
+      reports: [open],
+      nextCursor: null,
+    });
+  });
+
+  it("TC-ports-reportRepository-10 puts the oldest first", async () => {
+    await insert(on(1, "12:00"), on(2, "10:00"), on(3, "11:00"));
+    expect(idsOf(await reports.listOpen(null, 100))).toEqual(ids(2, 3, 1));
+  });
+
+  it("TC-ports-reportRepository-11 puts those of one time by id", async () => {
+    await insert(report(2, 1), report(1, 1));
+    expect(idsOf(await reports.listOpen(null, 100))).toEqual(ids(1, 2));
+  });
+
+  it("TC-ports-reportRepository-12 leaves out the closed ones", async () => {
+    await insert(report(1, 1), report(2, 1), report(3, 1));
+    await close(report(2, 1), "resolved");
+    await close(report(3, 1), "dismissed");
+    expect(idsOf(await reports.listOpen(null, 100))).toEqual(ids(1));
+  });
+
+  it("TC-ports-reportRepository-13 has no more after exactly one page", async () => {
+    await insert(...abcd.slice(0, 3));
+    const page = await reports.listOpen(null, 3);
+    expect(idsOf(page)).toEqual(ids(1, 2, 3));
+    expect(page.nextCursor).toBeNull();
+  });
+
+  it.each([
+    ["TC-ports-reportRepository-14 reads the one after a page", 4, 3],
+    ["TC-ports-reportRepository-15 reads one at a time", 2, 1],
+    [
+      "TC-ports-reportRepository-17 reads the one after the largest page",
+      101,
+      100,
+    ],
+  ])("%s", async (_, stored, limit) => {
+    await insert(...minutes(stored));
+    const all = minutes(stored).map(({ id }) => id);
+    const first = await reports.listOpen(null, limit);
+    expect(idsOf(first)).toEqual(all.slice(0, limit));
+    expect(first.nextCursor).not.toBeNull();
+    const second = await reports.listOpen(first.nextCursor, limit);
+    expect(idsOf(second)).toEqual(all.slice(limit));
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it("TC-ports-reportRepository-16 reads on among reports of one time", async () => {
+    await insert(...[5, 3, 1, 4, 2].map((n) => report(n, 1)));
+    const found: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page = await reports.listOpen(cursor, 2);
+      found.push(...idsOf(page));
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    expect(found).toEqual(ids(1, 2, 3, 4, 5));
+  });
+
+  it("TC-ports-reportRepository-18 leaves out one just closed", async () => {
+    await insert(open);
+    await close(open, "resolved");
+    expect(idsOf(await reports.listOpen(null, 100))).toEqual([]);
+  });
+
+  it("TC-ports-reportRepository-19 lists none of a store", async () => {
+    expect(await reports.listOpenByStores([storeId(1)])).toEqual([]);
+  });
+
+  it("TC-ports-reportRepository-20 lists those of a store", async () => {
+    await insert(open);
+    expect(await reports.listOpenByStores([storeId(1)])).toEqual([open]);
+  });
+
+  it("TC-ports-reportRepository-21 lists the open ones of the stores", async () => {
+    await addStores(2, 3);
+    await insert(
+      on(1, "12:00"),
+      on(2, "10:00", 2),
+      on(3, "11:00"),
+      on(4, "09:00", 3),
+      on(5, "08:00"),
+    );
+    await close(on(5, "08:00"), "resolved");
+    const found = await reports.listOpenByStores([storeId(1), storeId(2)]);
+    expect(found.map(({ id }) => id)).toEqual(ids(2, 3, 1));
+  });
+
+  it("TC-ports-reportRepository-22 puts those of one time by id", async () => {
+    await addStores(2, 2);
+    await insert(report(2, 2), report(1, 1));
+    const found = await reports.listOpenByStores([storeId(1), storeId(2)]);
+    expect(found.map(({ id }) => id)).toEqual(ids(1, 2));
+  });
+
+  const storeIds = (count: number) =>
+    Array.from({ length: count }, (_, i) => storeId(i + 1));
+
+  it("TC-ports-reportRepository-23 lists those of 100 stores", async () => {
+    await addStores(2, 101);
+    for (let n = 1; n <= 101; n += 1) await insert(report(n, n));
+    const found = await reports.listOpenByStores(storeIds(100));
+    expect(found.map((each) => each.storeId)).toEqual(storeIds(100));
+  });
+
+  it("TC-ports-reportRepository-24 refuses a limit over 100", async () => {
+    await insert(open);
+    await expect(reports.listOpen(null, 101)).rejects.toThrow();
+  });
+
+  it("TC-ports-reportRepository-25 refuses more than 100 stores", async () => {
+    await addStores(2, 101);
+    for (let n = 1; n <= 101; n += 1) await insert(report(n, n));
+    await expect(reports.listOpenByStores(storeIds(101))).rejects.toThrow();
+  });
+
+  it("refuses to list the reports of no store", async () => {
+    await expect(reports.listOpenByStores([])).rejects.toThrow();
+  });
+
+  it("TC-ports-reportRepository-26 skips none when one is closed", async () => {
+    await insert(...abcd);
+    const first = await reports.listOpen(null, 2);
+    expect(idsOf(first)).toEqual(ids(1, 2));
+    await close(on(2, "11:00"), "resolved");
+    const second = await reports.listOpen(first.nextCursor, 2);
+    expect(idsOf(second)).toEqual(ids(3, 4));
+    expect(second.nextCursor).toBeNull();
   });
 });
 

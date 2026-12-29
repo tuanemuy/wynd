@@ -6,8 +6,11 @@ import { createSaveRepository } from "../repositories/saveRepository";
 import { createUserRepository } from "../repositories/userRepository";
 import { createRepository } from "../unitOfWork";
 import {
+  at,
+  ERROR,
   guest,
   member,
+  memo,
   publishedStore,
   repositories,
   save,
@@ -136,5 +139,79 @@ describe("SaverCounter", () => {
     expect(await unitsOfWork.bookmark.run((tx) => tx.savers.count(st1))).toBe(
       1,
     );
+  });
+});
+
+describe("StoreAttachments", () => {
+  const u3 = userId(3);
+  const move = () =>
+    unitsOfWork.storeMerge.run((tx) => tx.attachments.moveTo(st2, st1));
+  const add = async (...given: ReturnType<typeof save>[]) => {
+    for (const each of given) unwrapVoid(await saves.insert(each));
+  };
+  const S = save(1, 2, {
+    savedAt: at("09:00"),
+    visits: [visit("v1", "11:00")],
+    memo: memo("窓際"),
+  });
+
+  beforeEach(seedUsersAndStores);
+
+  it("TC-ports-storeAttachments-01 moves a save to another store", async () => {
+    await add(S);
+    await move();
+    expect(await saves.find(u1, st1)).toEqual({ ...S, storeId: st1 });
+    expect(await saves.find(u1, st2)).toBeNull();
+  });
+
+  it("TC-ports-storeAttachments-02 joins the saves of one user", async () => {
+    await add(save(1, 1, { visits: [visit("v1", "11:00")] }), {
+      ...S,
+      visits: [visit("v2", "12:00")],
+    });
+    await move();
+    expect(await saves.find(u1, st1)).toEqual({
+      ...S,
+      storeId: st1,
+      visits: [visit("v1", "11:00"), visit("v2", "12:00")],
+    });
+    expect(await saves.find(u1, st2)).toBeNull();
+  });
+
+  it("TC-ports-storeAttachments-03 keeps one visit of an id and the memo of the store that stays", async () => {
+    const visits = [visit("v1", "11:00")];
+    await add(
+      save(1, 1, { visits, memo: memo("T") }),
+      save(1, 2, { visits, memo: memo("S") }),
+    );
+    await move();
+    expect(await saves.find(u1, st1)).toMatchObject({ visits, memo: "T" });
+  });
+
+  it("TC-ports-storeAttachments-04 moves the saves of everyone", async () => {
+    await add(save(1, 2), save(2, 2), save(3, 1));
+    await move();
+    const users = (await saves.listByStore(st1)).map((each) => each.userId);
+    expect(users.sort()).toEqual([u1, u2, u3]);
+    expect(await saves.listByStore(st2)).toEqual([]);
+  });
+
+  it("TC-ports-storeAttachments-05 leaves the store alone without saves to move", async () => {
+    const T = save(1, 1, { memo: memo("T") });
+    await add(T);
+    await move();
+    expect(await saves.listByStore(st1)).toEqual([T]);
+    expect(await saves.listByStore(st2)).toEqual([]);
+  });
+
+  it("TC-ports-storeAttachments-06 moves nothing when the scope throws", async () => {
+    await add(S);
+    const run = unitsOfWork.storeMerge.run(async (tx) => {
+      await tx.attachments.moveTo(st2, st1);
+      throw ERROR;
+    });
+    await expect(run).rejects.toBe(ERROR);
+    expect(await saves.find(u1, st2)).toEqual(S);
+    expect(await saves.find(u1, st1)).toBeNull();
   });
 });

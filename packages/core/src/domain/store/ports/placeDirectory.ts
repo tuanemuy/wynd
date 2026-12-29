@@ -1,6 +1,12 @@
 import type { GeoPoint } from "@repo/core/domain/shared/geo";
 import type { Result } from "@repo/core/lib/result";
-import type { Category, Place, PlaceRef, StoreName } from "../valueObject";
+import type {
+  Address,
+  Category,
+  Place,
+  PlaceRef,
+  StoreName,
+} from "../valueObject";
 
 export type LocationCandidate = Readonly<{
   label: string;
@@ -38,6 +44,10 @@ export interface PlaceDirectory {
   lookup(
     hint: PlaceHint,
   ): Promise<Result<PlaceMatch | null, DirectoryUnavailable>>;
+  /** Where the address is. `null` when it is not found. */
+  geocode(
+    address: Address,
+  ): Promise<Result<GeoPoint | null, DirectoryUnavailable>>;
   /** Areas and stations, in an order of the service. `limit` is 1 to 10. */
   searchLocations(
     query: string,
