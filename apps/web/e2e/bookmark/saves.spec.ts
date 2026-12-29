@@ -3,6 +3,8 @@ import {
   HEIGHT,
   layoutProblems,
   SERVER_FUNCTIONS,
+  standAt,
+  TOWN,
   WIDTHS,
 } from "../support/places";
 import { enterAs, type SampleUser } from "../support/users";
@@ -52,6 +54,40 @@ test("the saves are shown newest first, on a map and by category, and the URL ke
   await expect(names(page)).toHaveText(["六角レコード"]);
   await page.getByRole("button", { name: "買い物を外す" }).click();
   await expect(names(page)).toHaveCount(6);
+});
+
+test("the map of the saves goes back to the location each time it is asked to", async ({
+  page,
+}) => {
+  await enterAs(page.context(), "sample-ended");
+  await standAt(page, TOWN);
+  await page.goto("/saves?view=map");
+  /** How far the location is from the middle of the map, in pixels. */
+  const distance = async () => {
+    const [shown, dot] = await Promise.all([
+      map(page).boundingBox(),
+      map(page).getByRole("img", { name: "現在地" }).boundingBox(),
+    ]);
+    if (!shown || !dot) return Number.POSITIVE_INFINITY;
+    return Math.hypot(
+      dot.x + dot.width / 2 - shown.x - shown.width / 2,
+      dot.y + dot.height / 2 - shown.y - shown.height / 2,
+    );
+  };
+  const locate = page.getByRole("button", { name: "現在地に戻る" });
+  await locate.click();
+  await expect.poll(distance).toBeLessThan(3);
+  // From a corner, where there is no pin.
+  const box = await map(page).boundingBox();
+  if (!box) throw new Error("There is no map");
+  const [x, y] = [box.x + 30, box.y + 30];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 80, y + 40, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(distance).toBeGreaterThan(50);
+  await locate.click();
+  await expect.poll(distance).toBeLessThan(3);
 });
 
 for (const [path, message] of [
