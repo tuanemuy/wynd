@@ -1,12 +1,14 @@
 import {
   addStore,
+  at,
   guest,
+  loginLink,
+  member,
   memo,
   publishedStore,
   repositories,
   save,
   storeId,
-  unitsOfWork,
   unwrapVoid,
   userId,
 } from "@repo/core/adapters/d1/__tests__/fixtures";
@@ -14,6 +16,7 @@ import type { Save, Visit } from "@repo/core/domain/bookmark/entity";
 import { VisitId } from "@repo/core/domain/bookmark/valueObject";
 import type { Store } from "@repo/core/domain/store/entity";
 import { container as real } from "../../__tests__/container";
+import { completeLogin } from "../../account/completeLogin";
 import type { Container } from "../../di/types";
 
 /** The user U1 and the store S1 of the test cases. */
@@ -60,16 +63,23 @@ export async function change(store: Store): Promise<void> {
   if (!result.ok) throw new Error(result.error.kind);
 }
 
-/** The account 9 takes over the records of the guest 8, who then is gone. */
+/** The guest 8 logs in to the account 9, and is gone after that. */
 export async function seedGoneGuest(): Promise<void> {
   await addStore(publishedStore(1));
   unwrapVoid(await repositories.users.insert(guest(8)));
-  unwrapVoid(await repositories.users.insert(guest(9)));
+  unwrapVoid(await repositories.users.insert(member(9, "a@example.com")));
   unwrapVoid(await repositories.saves.insert(save(8, 1)));
-  await unitsOfWork.account.run(async ({ users, attachments }) => {
-    await attachments.moveTo(userId(8), userId(9));
-    await users.delete(userId(8));
+  const { token, hash } = real.tokenGenerator.generate();
+  await repositories.loginLinks.insert({ ...loginLink("-"), tokenHash: hash });
+  const result = await completeLogin({
+    container: { ...real, clock: { now: () => at("10:05") } },
+    input: {
+      linkToken: token,
+      viewer: { kind: "guest", userId: userId(8) },
+      sessionToken: null,
+    },
   });
+  if (result.kind !== "LoggedIn") throw new Error(result.kind);
 }
 
 export const find = (user = U1, store = S1) =>
