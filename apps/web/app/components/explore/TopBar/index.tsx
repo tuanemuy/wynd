@@ -21,12 +21,14 @@ export function TopBar({
       <button
         type="button"
         onClick={onSearch}
-        className="flex h-[54px] min-w-0 grow items-center gap-3 rounded-999 bg-surface pr-5 pl-[17px] text-left shadow-raised hover:bg-pale active:opacity-70"
+        className="flex h-[54px] min-w-0 grow items-start gap-3 rounded-999 bg-surface pt-1.5 pr-5 pl-[18px] text-left shadow-raised hover:bg-pale active:opacity-70"
       >
-        <SearchIcon />
+        <SearchIcon className="mt-2.5" />
         <span className="min-w-0">
-          <span className="block truncate">地名・駅名・店名で検索</span>
-          <span className="block truncate text-caption font-normal text-muted">
+          <span className="block truncate text-body-strong">
+            地名・駅名・店名で検索
+          </span>
+          <span className="mt-0.5 block truncate text-[11px]/[17.17px] text-muted">
             {place}
           </span>
         </span>
@@ -43,7 +45,7 @@ export function TopBar({
       >
         <FilterIcon />
         {categoryCount === 0 ? null : (
-          <span className="absolute -top-1 -right-[3px] flex size-[22px] items-center justify-center rounded-999 border border-ink bg-surface font-latin text-caption text-ink">
+          <span className="absolute -top-[5px] -right-[3px] flex size-[22px] items-center justify-center rounded-999 border border-ink bg-surface text-caption text-ink">
             {categoryCount}
           </span>
         )}

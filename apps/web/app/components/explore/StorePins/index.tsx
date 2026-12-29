@@ -167,7 +167,9 @@ function StorePin({
       selected={selected}
       onClick={() => onSelect(id)}
     >
-      <span className="font-latin">{String(number).padStart(2, "0")}</span>
+      <span className="font-latin font-semibold tracking-latin">
+        {String(number).padStart(2, "0")}
+      </span>
       {selected ? (
         <span className="ml-1.5 max-w-40 truncate">{name}</span>
       ) : null}
@@ -197,13 +199,13 @@ function PinButton({
       aria-label={name}
       aria-pressed={selected}
       onClick={onClick}
-      className="group relative flex min-h-11 min-w-11 items-center justify-center rounded-999 pb-1.5 text-control whitespace-nowrap drop-shadow-pin active:opacity-70"
+      className="group relative flex h-11 min-w-11 justify-center rounded-999 text-[13px]/[20.849px] whitespace-nowrap active:opacity-70"
     >
       <span
-        className={`absolute bottom-0.5 size-2.5 rotate-45 rounded-[2px] ${color}`}
+        className={`absolute top-[29px] size-3 rotate-45 rounded-[3px] ${color}`}
       />
       <span
-        className={`relative flex min-w-[38px] items-center justify-center rounded-999 ${color} ${selected ? "h-9 px-6 text-surface" : "h-[38px] px-1.5"}`}
+        className={`relative flex h-9 items-center justify-center rounded-999 shadow-pin ${color} ${selected ? "min-w-32 px-4 text-surface" : "min-w-[38px] px-1.5 text-selected"}`}
       >
         {children}
       </span>

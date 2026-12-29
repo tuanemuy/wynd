@@ -9,11 +9,13 @@ export function ScaleBar() {
   const { label, width } = scaleOf(lat, zoom);
   return (
     <p
-      className="border-x-[1.5px] border-b-[1.5px] border-muted px-0.5 text-center font-latin text-[10px] leading-3 whitespace-nowrap text-muted"
+      className="relative h-[17.5px] self-start mt-[15px] pl-[3px] font-latin text-[10px]/[17.17px] tracking-latin whitespace-nowrap text-muted"
       style={{ width }}
     >
       <span className="sr-only">縮尺 </span>
       {label}
+      <span className="absolute inset-x-0 bottom-0 h-1 border-x-[1.5px] border-muted" />
+      <span className="absolute inset-x-0 bottom-0 h-[1.5px] bg-muted" />
     </p>
   );
 }

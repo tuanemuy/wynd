@@ -79,7 +79,7 @@ function Search({ search, onChoose, onClose }: Props) {
   return (
     <search className="mx-auto block w-full max-w-[480px] px-5 pt-[15px] pb-sheet-bottom">
       <form
-        className="flex items-center gap-1"
+        className="flex items-center gap-2"
         onSubmit={(event) => {
           // The candidates are already there. This puts the keyboard away.
           event.preventDefault();
@@ -88,11 +88,11 @@ function Search({ search, onChoose, onClose }: Props) {
           }
         }}
       >
-        <div className="flex h-[53px] min-w-0 grow items-center rounded-control border-field border-muted bg-surface pl-[15px] focus-within:border-dock">
+        <div className="flex h-[53px] min-w-0 grow items-center rounded-control border-field border-muted bg-surface pr-[6.5px] pb-[2.5px] pl-[14.44px] focus-within:border-dock">
           {pending ? (
-            <SpinnerIcon size={20} className="mx-0.5 animate-spin" />
+            <SpinnerIcon size={20.85} className="animate-spin" />
           ) : (
-            <SearchIcon size={22} className="mx-px text-muted" />
+            <SearchIcon size={20.85} />
           )}
           <input
             // biome-ignore lint/a11y/noAutofocus: the panel is opened to type
@@ -105,7 +105,7 @@ function Search({ search, onChoose, onClose }: Props) {
             maxLength={MAX_QUERY_LENGTH}
             value={text}
             onChange={(event) => setText(event.target.value)}
-            className="h-full min-w-0 grow bg-transparent pl-2 text-body outline-none placeholder:text-muted"
+            className="h-full min-w-0 grow bg-transparent pl-[11px] text-body outline-none placeholder:text-muted"
           />
           {text === "" ? null : (
             <button
@@ -114,14 +114,14 @@ function Search({ search, onChoose, onClose }: Props) {
               onClick={clear}
               className="flex size-11 shrink-0 items-center justify-center rounded-12 hover:bg-pale active:opacity-70"
             >
-              <CloseIcon size={16} />
+              <CloseIcon size={18} />
             </button>
           )}
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="-mr-3 min-h-11 shrink-0 rounded-12 px-3 text-control hover:bg-pale active:opacity-70"
+          className="min-h-12 w-[78px] shrink-0 rounded-12 text-control hover:bg-pale active:opacity-70"
         >
           キャンセル
         </button>
@@ -156,7 +156,7 @@ function Candidates({
   return (
     <>
       {found ? null : (
-        <p className="mb-3 text-meta font-normal text-muted">
+        <p className="mb-3 text-control text-muted">
           地名・駅名を検索できません。店名の候補を表示します。
         </p>
       )}
@@ -193,7 +193,7 @@ function Candidates({
         </Section>
       ) : null}
       {stores.length > 0 ? (
-        <Section title="Shops">
+        <Section title="Shops" look={found ? "titled" : "plain"}>
           {stores.map(({ id, name, category, address, location }) => (
             <li key={id}>
               <OptionRow
@@ -210,16 +210,33 @@ function Candidates({
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/** `plain` is for the one section that is left without the places. */
+const SECTION_LOOKS = {
+  titled: {
+    title: "pt-[3px] mb-2.5 px-1 text-body-strong font-semibold",
+    list: "",
+  },
+  plain: { title: "mb-3 text-control font-medium", list: "*:*:min-h-[70px]" },
+} as const;
+
+function Section({
+  title,
+  look = "titled",
+  children,
+}: {
+  title: string;
+  look?: keyof typeof SECTION_LOOKS;
+  children: ReactNode;
+}) {
   return (
-    <section className="mb-[14px]">
+    <section className="[&+&]:mt-[14px] [&+&>h2]:pt-0 [&+&>h2]:mb-[7px]">
       <h2
         lang="en"
-        className="mb-2.5 px-1 font-latin text-body font-medium tracking-latin text-muted"
+        className={`font-latin tracking-latin text-muted ${SECTION_LOOKS[look].title}`}
       >
         {title}
       </h2>
-      <ul className="space-y-2">{children}</ul>
+      <ul className={`space-y-2 ${SECTION_LOOKS[look].list}`}>{children}</ul>
     </section>
   );
 }

@@ -32,14 +32,13 @@ export function ViewSwitch({
             type="button"
             aria-pressed={selected}
             onClick={() => onChange(option)}
-            className="group rounded-999 p-1 active:opacity-70"
+            className={`group relative flex items-center justify-center rounded-999 active:opacity-70 ${compact ? "gap-1" : "gap-1.5"} ${selected ? "text-surface" : ""}`}
           >
             <span
-              className={`flex h-9 items-center justify-center rounded-999 ${compact ? "gap-1" : "gap-2"} ${selected ? "bg-selected text-surface" : "group-hover:bg-pale"}`}
-            >
-              <OptionIcon size={18} />
-              {label}
-            </span>
+              className={`absolute inset-y-1 rounded-999 ${option === "map" ? "right-px left-[4.5px]" : "right-[4.5px] left-px"} ${selected ? "bg-selected" : "group-hover:bg-pale"}`}
+            />
+            <OptionIcon size={compact ? 16 : 18} className="relative" />
+            <span className="relative">{label}</span>
           </button>
         );
       })}

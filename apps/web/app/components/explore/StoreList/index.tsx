@@ -113,7 +113,9 @@ function Stores({
       {hasMore ? <MoreStores /> : null}
       <ol
         aria-label="周辺のお店"
-        className={filtered ? "space-y-4" : "space-y-3"}
+        className={
+          filtered ? "space-y-4" : hasMore ? "space-y-3" : "space-y-3 pt-1"
+        }
       >
         {stores.map((store, index) => (
           <li key={store.id}>

@@ -2,7 +2,6 @@
 
 import type { Category } from "@repo/core/domain/store/valueObject";
 import { CATEGORY_DISPLAY } from "@/components/store/category";
-import { CloseIcon } from "@/components/ui/icons";
 
 /** The chosen categories. Each one can be taken back. */
 export function CategoryChips({
@@ -28,9 +27,9 @@ export function CategoryChips({
               onClick={() => onRemove(category)}
               className="group pointer-events-auto flex h-11 items-center rounded-999 active:opacity-70"
             >
-              <span className="flex h-[37px] items-center gap-2 rounded-999 bg-dock pr-[17px] pl-[15px] text-control text-surface group-hover:bg-selected">
+              <span className="flex h-[37px] items-center gap-1.5 rounded-999 bg-dock px-[15px] text-control text-surface group-hover:bg-selected">
                 {label}
-                <CloseIcon size={11} />
+                <span aria-hidden="true">×</span>
               </span>
             </button>
           </li>

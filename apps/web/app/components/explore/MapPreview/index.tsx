@@ -26,7 +26,7 @@ export function MapPreview({
     <div
       aria-hidden="true"
       inert
-      className="relative h-[125px] overflow-hidden rounded-20 bg-pale"
+      className="relative h-[125px] overflow-hidden rounded-16 bg-pale"
     >
       <MapLayer
         range={range}

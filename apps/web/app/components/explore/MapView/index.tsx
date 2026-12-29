@@ -136,12 +136,14 @@ export function MapView({
           <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-linear-to-b from-surface/80 to-transparent" />
         )}
       </section>
-      <div className="pointer-events-none relative mt-4 flex min-h-button justify-center">
+      <div
+        className={`pointer-events-none relative flex min-h-button justify-center ${filtered ? "mt-4" : "mt-[33px]"}`}
+      >
         {moved ? (
           <button
             type="button"
             onClick={() => onRangeChange(moved)}
-            className="pointer-events-auto min-h-button w-[182px] rounded-control bg-dock text-surface shadow-raised hover:bg-selected active:opacity-70"
+            className="pointer-events-auto min-h-button w-[182px] rounded-control bg-dock text-body-strong text-surface hover:bg-selected active:opacity-70"
           >
             ここを中心に
           </button>
@@ -157,11 +159,11 @@ export function MapView({
       </div>
       <div
         ref={bottom}
-        className="pointer-events-none fixed inset-x-0 bottom-above-nav z-10 mx-auto max-w-[480px] px-5"
+        className="pointer-events-none fixed inset-x-0 bottom-map-card z-10 mx-auto max-w-[480px] px-5"
       >
         <div className="mb-[21px]">{toast}</div>
         {shown.kind === "finding" ? null : (
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-[15px]">
             {shown.range === null ? null : (
               <div className="pointer-events-auto">{viewSwitch}</div>
             )}
@@ -176,7 +178,10 @@ export function MapView({
             </div>
           </div>
         )}
-        <div className="pointer-events-auto mt-4 empty:hidden">{slot()}</div>
+        {/* Without a card the buttons end 50 px above the navigation. */}
+        <div className="pointer-events-auto mt-4 not-has-[>:not(dialog)]:mt-[18px]">
+          {slot()}
+        </div>
       </div>
     </MapContext>
   );
@@ -206,7 +211,11 @@ function Below({
     );
   }
   if (stores.length === 0) {
-    return <NoStores filtered={filtered} onClearFilter={onClearFilter} />;
+    return (
+      <div className={filtered ? "mt-14" : ""}>
+        <NoStores filtered={filtered} onClearFilter={onClearFilter} />
+      </div>
+    );
   }
   return hasMore ? <MoreStores /> : null;
 }
@@ -217,7 +226,7 @@ function Loading() {
       role="status"
       className="flex h-11 items-center gap-2 rounded-999 bg-surface px-5 text-control shadow-raised"
     >
-      <SpinnerIcon className="animate-spin" />
+      <SpinnerIcon size={16} className="animate-spin" />
       読み込み中
     </p>
   );

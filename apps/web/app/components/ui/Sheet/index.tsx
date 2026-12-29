@@ -12,11 +12,14 @@ export function Sheet({
   open,
   title,
   onClose,
+  look = "plain",
   children,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
+  /** `round` has larger corners at the top. */
+  look?: "plain" | "round";
   children: ReactNode;
 }) {
   const modal = useModal(open, onClose);
@@ -31,10 +34,12 @@ export function Sheet({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="mx-auto mt-auto mb-0 max-h-[calc(100dvh-24px)] w-full max-w-[480px] overflow-y-auto rounded-t-20 bg-canvas text-ink backdrop:bg-scrim"
+      className={`mx-auto mt-auto mb-0 max-h-[calc(100dvh-24px)] w-full max-w-[480px] overflow-y-auto bg-canvas text-ink backdrop:bg-scrim ${look === "round" ? "rounded-t-sheet" : "rounded-t-20"}`}
     >
       {open ? (
-        <div className="px-5 pt-5 pb-sheet-bottom">
+        <div
+          className={`px-5 pb-sheet-bottom ${look === "round" ? "pt-4" : "pt-5"}`}
+        >
           <div className="flex items-center justify-between">
             <h2 id={titleId} className="text-headline">
               {title}
@@ -43,7 +48,7 @@ export function Sheet({
               type="button"
               aria-label="閉じる"
               onClick={onClose}
-              className="flex size-11 items-center justify-center rounded-999 hover:bg-pale active:opacity-70"
+              className="flex size-11 shrink-0 items-center justify-center rounded-999 hover:bg-pale active:opacity-70"
             >
               <CloseIcon />
             </button>

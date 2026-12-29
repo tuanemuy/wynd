@@ -5,8 +5,8 @@ export function LoadingCard() {
   return (
     <div aria-hidden="true" className="rounded-20 bg-surface p-4">
       <Skeleton className="h-[104px]" />
-      <Skeleton className="mt-3 h-4 w-3/5" />
-      <Skeleton className="mt-3 h-3 w-4/5" />
+      <Skeleton className="mt-3 h-4 w-[59.4%]" />
+      <Skeleton className="mt-3 h-3 w-[81.1%]" />
     </div>
   );
 }

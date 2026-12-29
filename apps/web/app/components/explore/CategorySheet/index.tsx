@@ -29,7 +29,7 @@ export function CategorySheet({
   ...props
 }: Props & { open: boolean; onClose: () => void }) {
   return (
-    <Sheet open={open} title="カテゴリー" onClose={onClose}>
+    <Sheet open={open} title="カテゴリー" onClose={onClose} look="round">
       <Choice {...props} />
     </Sheet>
   );
@@ -46,8 +46,10 @@ function Choice({ chosen, preview, onApply }: Props) {
         onApply(draft);
       }}
     >
-      <p className="text-meta font-normal text-muted">複数選べます</p>
-      <ul className="mt-4 rounded-20 bg-surface">
+      <p className="mt-0.5 pl-px text-meta font-normal text-muted">
+        複数選べます
+      </p>
+      <ul className="mt-[17.6px] rounded-20 bg-surface">
         {DISPLAYED.map((category, index) => {
           const { label, icon: CategoryIcon } = CATEGORY_DISPLAY[category];
           return (
@@ -57,7 +59,7 @@ function Choice({ chosen, preview, onApply }: Props) {
                   <CategoryIcon size={20} />
                 </span>
                 <span
-                  className={`flex h-full grow items-center justify-between ${index === DISPLAYED.length - 1 ? "" : "border-b border-line"}`}
+                  className={`flex h-full grow items-center justify-between text-body-strong ${index === DISPLAYED.length - 1 ? "" : "border-b border-line"}`}
                 >
                   {label}
                   <span className="relative flex size-[22px] items-center justify-center">
@@ -73,7 +75,10 @@ function Choice({ chosen, preview, onApply }: Props) {
                       }
                       className="peer absolute inset-0 cursor-pointer appearance-none rounded-[6px] border-field border-muted outline-none checked:border-done checked:bg-done"
                     />
-                    <CheckIcon className="pointer-events-none relative hidden peer-checked:block" />
+                    <CheckIcon
+                      size={17.17}
+                      className="pointer-events-none relative hidden peer-checked:block"
+                    />
                   </span>
                 </span>
               </label>
@@ -85,7 +90,7 @@ function Choice({ chosen, preview, onApply }: Props) {
         <button
           type="button"
           onClick={() => setDraft([])}
-          className="min-h-button w-[94px] shrink-0 rounded-control text-control font-normal text-muted hover:bg-pale active:opacity-70"
+          className="min-h-button w-[94px] shrink-0 rounded-control text-control text-muted hover:bg-pale active:opacity-70"
         >
           すべて解除
         </button>

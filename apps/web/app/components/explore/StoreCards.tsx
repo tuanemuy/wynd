@@ -28,7 +28,7 @@ export function NoStores({
           <button
             type="button"
             onClick={onClearFilter}
-            className="min-h-11 rounded-control bg-pale px-[18px] text-control hover:bg-canvas active:opacity-70"
+            className="min-h-11 rounded-999 bg-pale px-[17.5px] text-control hover:bg-canvas active:opacity-70"
           >
             絞り込みを外す
           </button>
@@ -62,14 +62,14 @@ export function NoStores({
 /** Says that the range has more stores than the ones that are shown. */
 export function MoreStores() {
   return (
-    <div role="status" className="rounded-20 bg-surface p-4">
+    <div role="status" className="min-h-[76px] rounded-20 bg-surface p-4">
       <p
         lang="en"
         className="font-latin text-body-strong font-semibold tracking-latin"
       >
         Showing nearby places first
       </p>
-      <p className="mt-1.5 text-meta font-normal text-muted">
+      <p className="mt-1 text-control text-muted">
         地図を拡大するか、カテゴリーで絞り込めます。
       </p>
     </div>

@@ -19,7 +19,7 @@ export function ResultCard({
   return (
     <section
       role={role}
-      className="rounded-20 bg-surface px-[18px] pt-[18px] pb-6 shadow-raised"
+      className={`rounded-20 bg-surface px-[19px] pt-[18px] shadow-raised ${gap === "small" ? "pb-[18px]" : "pb-[23px]"}`}
     >
       <h2
         lang="en"
@@ -29,7 +29,11 @@ export function ResultCard({
       </h2>
       <p className="mt-3 text-meta font-normal text-muted">{children}</p>
       {action ? (
-        <div className={gap === "small" ? "mt-3" : "mt-10"}>{action}</div>
+        <div
+          className={`-mx-px ${gap === "small" ? "mt-[16.6px]" : "mt-[39.6px] *:min-h-14"}`}
+        >
+          {action}
+        </div>
       ) : null}
     </section>
   );

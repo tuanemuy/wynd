@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   CROWDED_TOWN,
   dragMap,
@@ -104,6 +104,31 @@ test("a selected pin comes out from under the card", async ({ page }) => {
   // It was the app that moved the map. The pan has to end first.
   await page.waitForTimeout(1000);
   await expect(here(page)).toHaveCount(0);
+});
+
+test("what is below the map keeps its distance to the navigation", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await standAt(page, TOWN);
+  const aboveNav = async (part: Locator) => {
+    const nav = page.getByRole("navigation").getByRole("list");
+    const [a, b] = [await part.boundingBox(), await nav.boundingBox()];
+    return a && b ? Math.round(b.y - a.y - a.height) : null;
+  };
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  const view = page.getByRole("group", { name: "表示" });
+  await expect.poll(() => aboveNav(view)).toBe(50);
+  // One with a photo in full width, and a lower one.
+  for (const name of ["喫茶 水音", "紙と活字"]) {
+    await pin(page, name).click();
+    await expect(page.getByRole("article")).toContainText(name);
+    expect(await aboveNav(page.getByRole("article"))).toBe(32);
+  }
+  await page.goto("/?categories=stay");
+  const none = page.getByRole("status").filter({ hasText: "No matching" });
+  await expect.poll(() => aboveNav(none)).toBe(32);
 });
 
 test("a pin chosen with the keyboard keeps the focus", async ({ page }) => {

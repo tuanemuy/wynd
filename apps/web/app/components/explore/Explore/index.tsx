@@ -123,7 +123,7 @@ export function Explore({
   const filterBy = (chosen: typeof categories) =>
     onChange({ categories: formatCategories(chosen) });
   const chips = filtered ? (
-    <div className={view === "map" ? "relative mt-[9px]" : "mb-3"}>
+    <div className={view === "map" ? "relative mt-[9.5px]" : "mb-3"}>
       <CategoryChips
         categories={categories}
         onRemove={(category) =>

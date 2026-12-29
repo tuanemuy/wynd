@@ -8,7 +8,7 @@ export function FindingLocation() {
   return (
     <div
       role="status"
-      className="flex items-center gap-3 rounded-20 bg-surface p-5 shadow-raised"
+      className="flex min-h-[90px] items-center gap-3 rounded-20 bg-surface p-5"
     >
       <span className="flex size-[42px] shrink-0 items-center justify-center rounded-12 bg-canvas">
         <LocationIcon />
@@ -20,7 +20,7 @@ export function FindingLocation() {
         >
           Finding your location…
         </p>
-        <p className="text-meta font-normal text-muted">
+        <p className="mt-1 text-control text-muted">
           この近くのお店を探しています。
         </p>
       </div>
