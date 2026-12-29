@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import {
+  AccountIcon,
   type Icon,
   MapCurrentIcon,
   MapIcon,
@@ -10,7 +11,7 @@ import {
 
 type Entry = Readonly<{
   label: string;
-  to: "/" | "/saves";
+  to: "/" | "/saves" | "/account";
   icon: Icon;
   currentIcon: Icon;
 }>;
@@ -27,6 +28,12 @@ const ENTRIES = {
     to: "/saves",
     icon: SaveIcon,
     currentIcon: SaveFilledIcon,
+  },
+  account: {
+    label: "アカウント",
+    to: "/account",
+    icon: AccountIcon,
+    currentIcon: AccountIcon,
   },
 } as const satisfies Record<string, Entry>;
 
@@ -49,24 +56,8 @@ export function Nav({
       className="pointer-events-none fixed inset-x-0 bottom-nav-bottom z-20 flex justify-center"
     >
       <ul className="pointer-events-auto flex h-nav-height rounded-999 bg-dock px-1">
-        {Object.entries(ENTRIES).map(([item, entry]) => {
-          const isCurrent = item === current;
-          const ItemIcon = isCurrent ? entry.currentIcon : entry.icon;
-          return (
-            <li key={item}>
-              <Link
-                to={entry.to}
-                aria-label={entry.label}
-                aria-current={isCurrent ? "true" : undefined}
-                // On the screen itself, what the URL holds stays.
-                search={isCurrent ? (previous) => previous : {}}
-                className={`${entryClass} ${isCurrent ? "text-surface" : "text-dock-idle"}`}
-              >
-                <ItemIcon size={23.915} />
-              </Link>
-            </li>
-          );
-        })}
+        <NavEntry item="explore" current={current} />
+        <NavEntry item="saves" current={current} />
         <li>
           <button
             type="button"
@@ -78,7 +69,28 @@ export function Nav({
             <PlusIcon size={23.915} />
           </button>
         </li>
+        <NavEntry item="account" current={current} />
       </ul>
     </nav>
+  );
+}
+
+function NavEntry({ item, current }: { item: NavItem; current: NavItem }) {
+  const entry = ENTRIES[item];
+  const isCurrent = item === current;
+  const ItemIcon = isCurrent ? entry.currentIcon : entry.icon;
+  return (
+    <li>
+      <Link
+        to={entry.to}
+        aria-label={entry.label}
+        aria-current={isCurrent ? "true" : undefined}
+        // On the screen itself, what the URL holds stays.
+        search={isCurrent ? (previous) => previous : {}}
+        className={`${entryClass} ${isCurrent ? "text-surface" : "text-dock-idle"}`}
+      >
+        <ItemIcon size={23.915} />
+      </Link>
+    </li>
   );
 }

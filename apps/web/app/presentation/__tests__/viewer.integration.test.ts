@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import {
+  email,
   member,
   repositories,
   unwrapVoid,
@@ -11,8 +12,11 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   allowsIntake,
+  allowsLoginMail,
   currentViewer,
   renewUserCookie,
+  signIn,
+  signOut,
   withNewUser,
   withUser,
 } from "../viewer";
@@ -133,4 +137,85 @@ it("limits the saves by URL of an address", async () => {
   expect(await allowsIntake(container)).toBe(true);
   expect(await allowsIntake(container)).toBe(true);
   expect(await allowsIntake(container)).toBe(false);
+});
+
+describe("allowsLoginMail", () => {
+  it("limits the mails that one address asks for", async () => {
+    const answers: boolean[] = [];
+    for (let n = 0; n < 4; n++) {
+      answers.push(
+        await allowsLoginMail(container, email(`ip${n}@example.com`)),
+      );
+    }
+    expect(answers).toEqual([true, true, true, false]);
+  });
+
+  it("limits the mails to one email, wherever they are asked from", async () => {
+    const answers: boolean[] = [];
+    for (let n = 0; n < 3; n++) {
+      address.value = `203.0.113.${n}`;
+      answers.push(await allowsLoginMail(container, email("one@example.com")));
+    }
+    expect(answers).toEqual([true, true, false]);
+    expect(await allowsLoginMail(container, email("two@example.com"))).toBe(
+      true,
+    );
+  });
+});
+
+describe("signIn and signOut", () => {
+  const issueLink = async () => {
+    const { token, hash } = container.tokenGenerator.generate();
+    await repositories.loginLinks.insert({
+      tokenHash: hash,
+      email: email("a@example.com"),
+      requestedAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000),
+      status: { kind: "pending" },
+    });
+    return token;
+  };
+
+  it("makes the guest of the device an account, with a new token", async () => {
+    const guestId = await withNewUser(container, async (userId) => userId);
+    const before = cookies.get(NAME);
+    // The answer goes to the browser, where scripts must not see the token.
+    expect(await signIn(container, await issueLink())).toEqual({
+      kind: "LoggedIn",
+    });
+    expect(cookies.get(NAME)).not.toBe(before);
+    expect(await currentViewer(container)).toMatchObject({
+      kind: "member",
+      userId: guestId,
+      email: "a@example.com",
+    });
+  });
+
+  it("keeps the user of the device when the link can't be used", async () => {
+    await withNewUser(container, async () => null);
+    const before = cookies.get(NAME);
+    setCookie.mockClear();
+    expect(await signIn(container, "unknown")).toEqual({
+      kind: "LinkNotFound",
+    });
+    expect(setCookie).not.toHaveBeenCalled();
+    expect(cookies.get(NAME)).toBe(before);
+  });
+
+  it("ends the session, and takes the cookie away", async () => {
+    await signIn(container, await issueLink());
+    const token = cookies.get(NAME) ?? "";
+    setCookie.mockClear();
+    await signOut(container);
+    expect(setCookie.mock.calls).toEqual([
+      [
+        NAME,
+        "",
+        { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 },
+      ],
+    ]);
+    expect(await currentViewer(container)).toEqual({ kind: "visitor" });
+    cookies.set(NAME, token);
+    expect(await currentViewer(container)).toEqual({ kind: "visitor" });
+  });
 });

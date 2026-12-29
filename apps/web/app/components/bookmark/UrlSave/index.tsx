@@ -3,9 +3,7 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
   type ReactNode,
-  type Ref,
   startTransition,
-  useId,
   useRef,
   useState,
   useTransition,
@@ -19,9 +17,9 @@ import {
 } from "@/components/saves/display";
 import { StoreIcon } from "@/components/store/StoreIcon";
 import { buttonClass } from "@/components/ui/Button";
-import { fieldClass } from "@/components/ui/fieldClass";
 import { ClockIcon } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/Sheet";
+import { TextField } from "@/components/ui/TextField";
 import { Toast } from "@/components/ui/Toast";
 import { isAppServerError } from "@/presentation/errorResponse";
 import { useReconcile } from "@/presentation/reconcile";
@@ -190,8 +188,9 @@ export function UrlSave({
         }}
         className="mt-[18px] flex flex-col"
       >
-        <Field
+        <TextField
           {...field("url")}
+          className="h-[121px]"
           ref={urlField}
           label="お店のSNS・サイトのURL"
           placeholder="https://"
@@ -201,13 +200,15 @@ export function UrlSave({
           }
           note="地図や口コミサイトのURLは使えません。"
         />
-        <Field
+        <TextField
           {...field("name")}
+          className="h-[99px]"
           label="店名（任意）"
           placeholder="お店の名前"
         />
-        <Field
+        <TextField
           {...field("address")}
+          className="h-[99px]"
           label="住所（任意）"
           placeholder="都道府県・市区町村・番地"
         />
@@ -235,64 +236,6 @@ export function UrlSave({
         place="overForm"
       />
     </Sheet>
-  );
-}
-
-function Field({
-  ref,
-  label,
-  value,
-  onChange,
-  readOnly,
-  placeholder,
-  inputMode,
-  error = null,
-  note,
-}: {
-  ref?: Ref<HTMLInputElement>;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  readOnly: boolean;
-  placeholder: string;
-  inputMode?: "url";
-  error?: string | null;
-  /** Below the field. The error takes its place. */
-  note?: string;
-}) {
-  const [inputId, noteId] = [useId(), useId()];
-  const isUrl = inputMode === "url";
-  return (
-    <div className={note === undefined ? "h-[99px]" : "h-[121px]"}>
-      <label htmlFor={inputId} className="block pl-px text-control">
-        {label}
-      </label>
-      <input
-        ref={ref}
-        id={inputId}
-        type="text"
-        inputMode={inputMode}
-        autoComplete="off"
-        autoCapitalize={isUrl ? "none" : undefined}
-        spellCheck={isUrl ? false : undefined}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        readOnly={readOnly}
-        placeholder={placeholder}
-        aria-invalid={error !== null}
-        aria-describedby={note === undefined ? undefined : noteId}
-        className={`${fieldClass} mt-[9.8px] h-[51.5px] w-full pb-[3px]`}
-      />
-      {note === undefined ? null : (
-        <p
-          id={noteId}
-          role={error === null ? undefined : "alert"}
-          className={`pl-px text-caption ${error === null ? "mt-[7.3px] text-muted" : "mt-[5.3px] text-urgent"}`}
-        >
-          {error ?? note}
-        </p>
-      )}
-    </div>
   );
 }
 

@@ -1,5 +1,10 @@
 // Only for the server: import it inside a handler.
 import {
+  type CompleteLoginResult,
+  completeLogin,
+} from "@repo/core/application/account/completeLogin";
+import { logout } from "@repo/core/application/account/logout";
+import {
   resolveViewer,
   type Viewer,
 } from "@repo/core/application/account/resolveViewer";
@@ -8,6 +13,7 @@ import {
   startGuest,
 } from "@repo/core/application/account/startGuest";
 import type { Container } from "@repo/core/application/di/types";
+import type { Email } from "@repo/core/domain/account/valueObject";
 import type { UserId } from "@repo/core/domain/shared/id";
 import {
   getCookie,
@@ -22,15 +28,17 @@ const COOKIE_DAYS = 400;
 
 const readToken = () => getCookie(USER_COOKIE) || null;
 
-function keepToken(token: string): void {
+const setToken = (token: string, maxAge: number) =>
   setCookie(USER_COOKIE, token, {
     httpOnly: true,
     secure: true,
     sameSite: "lax",
     path: "/",
-    maxAge: COOKIE_DAYS * 24 * 60 * 60,
+    maxAge,
   });
-}
+
+const keepToken = (token: string) =>
+  setToken(token, COOKIE_DAYS * 24 * 60 * 60);
 
 /** Keeps the user of the device known for as long as the app is opened. */
 export function renewUserCookie(): void {
@@ -57,6 +65,39 @@ const addressOfDevice = () => getRequestHeader("cf-connecting-ip") ?? "unknown";
 /** Counts a save by URL. `false` when the address has sent too many. */
 export function allowsIntake(container: Container): Promise<boolean> {
   return container.intakeLimiter.allows(addressOfDevice());
+}
+
+/** Counts a mail with a login link, by who asks for it and by who gets it. */
+export async function allowsLoginMail(
+  container: Container,
+  email: Email,
+): Promise<boolean> {
+  return (
+    (await container.loginLimiter.allows(addressOfDevice())) &&
+    (await container.loginEmailLimiter.allows(email))
+  );
+}
+
+/** Logs the device in. The token of the session stays on the server's side. */
+export async function signIn(
+  container: Container,
+  linkToken: string,
+): Promise<Readonly<{ kind: CompleteLoginResult["kind"] }>> {
+  const viewer = await currentViewer(container);
+  const result = await completeLogin({
+    container,
+    input: { linkToken, viewer, sessionToken: readToken() },
+  });
+  if (result.kind === "LoggedIn") keepToken(result.token);
+  return { kind: result.kind };
+}
+
+export async function signOut(container: Container): Promise<void> {
+  const sessionToken = readToken();
+  if (sessionToken !== null) {
+    await logout({ container, input: { sessionToken } });
+  }
+  setToken("", 0);
 }
 
 /** Runs `work` for the user of the device, who starts as a guest here. */

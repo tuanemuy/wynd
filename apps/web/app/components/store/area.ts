@@ -15,16 +15,20 @@ const MUNICIPALITY = new RegExp(
 const withoutPrefecture = (address: string) =>
   address.normalize("NFKC").replace(POSTAL_CODE, "").replace(PREFECTURE, "");
 
+/** "京都市中京区", or `null` when the address does not show one. */
+export function municipalityOf(address: string): string | null {
+  return MUNICIPALITY.exec(withoutPrefecture(address))?.[0] ?? null;
+}
+
 /**
  * The municipality and the neighborhood of an address, as far as it shows them:
  * "京都市中京区 木屋町通三条下る".
  */
 export function placeNameOf(address: string): string | null {
-  const [municipality = null] =
-    MUNICIPALITY.exec(withoutPrefecture(address)) ?? [];
   return (
-    [municipality, areaOf(address)].filter((part) => part !== null).join(" ") ||
-    null
+    [municipalityOf(address), areaOf(address)]
+      .filter((part) => part !== null)
+      .join(" ") || null
   );
 }
 

@@ -40,6 +40,9 @@ const loadAppContext = createIsomorphicFn()
 export const Route = createRootRoute({
   staleTime: import.meta.env.DEV ? 0 : Number.POSITIVE_INFINITY,
   beforeLoad: () => loadAppContext(),
+  // A page holds the records of a user. The way back in the history must not
+  // show them after a logout, nor what came before a login.
+  headers: () => ({ "Cache-Control": "no-store" }),
   head: ({ match }) => {
     const links = [
       { rel: "stylesheet", href: appCss },

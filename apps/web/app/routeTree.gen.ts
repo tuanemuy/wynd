@@ -10,9 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as SavesRouteImport } from './routes/saves'
 import { Route as ShareRouteImport } from './routes/share'
 import { Route as VisitsRouteImport } from './routes/visits'
+import { Route as DevMailsRouteImport } from './routes/dev/mails'
 import { Route as ImagesKeyRouteImport } from './routes/images/$key'
 import { Route as MapTilesDotpmtilesRouteImport } from './routes/map/tiles[.]pmtiles'
 import { Route as StoresStoreIdRouteImport } from './routes/stores/$storeId'
@@ -20,6 +23,16 @@ import { Route as StoresStoreIdRouteImport } from './routes/stores/$storeId'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SavesRoute = SavesRouteImport.update({
@@ -35,6 +48,11 @@ const ShareRoute = ShareRouteImport.update({
 const VisitsRoute = VisitsRouteImport.update({
   id: '/visits',
   path: '/visits',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevMailsRoute = DevMailsRouteImport.update({
+  id: '/dev/mails',
+  path: '/dev/mails',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImagesKeyRoute = ImagesKeyRouteImport.update({
@@ -55,18 +73,24 @@ const StoresStoreIdRoute = StoresStoreIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/login': typeof LoginRoute
   '/saves': typeof SavesRoute
   '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
+  '/dev/mails': typeof DevMailsRoute
   '/images/$key': typeof ImagesKeyRoute
   '/map/tiles.pmtiles': typeof MapTilesDotpmtilesRoute
   '/stores/$storeId': typeof StoresStoreIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/login': typeof LoginRoute
   '/saves': typeof SavesRoute
   '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
+  '/dev/mails': typeof DevMailsRoute
   '/images/$key': typeof ImagesKeyRoute
   '/map/tiles.pmtiles': typeof MapTilesDotpmtilesRoute
   '/stores/$storeId': typeof StoresStoreIdRoute
@@ -74,9 +98,12 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/login': typeof LoginRoute
   '/saves': typeof SavesRoute
   '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
+  '/dev/mails': typeof DevMailsRoute
   '/images/$key': typeof ImagesKeyRoute
   '/map/tiles.pmtiles': typeof MapTilesDotpmtilesRoute
   '/stores/$storeId': typeof StoresStoreIdRoute
@@ -85,27 +112,36 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
+    | '/login'
     | '/saves'
     | '/share'
     | '/visits'
+    | '/dev/mails'
     | '/images/$key'
     | '/map/tiles.pmtiles'
     | '/stores/$storeId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
+    | '/login'
     | '/saves'
     | '/share'
     | '/visits'
+    | '/dev/mails'
     | '/images/$key'
     | '/map/tiles.pmtiles'
     | '/stores/$storeId'
   id:
     | '__root__'
     | '/'
+    | '/account'
+    | '/login'
     | '/saves'
     | '/share'
     | '/visits'
+    | '/dev/mails'
     | '/images/$key'
     | '/map/tiles.pmtiles'
     | '/stores/$storeId'
@@ -113,9 +149,12 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
+  LoginRoute: typeof LoginRoute
   SavesRoute: typeof SavesRoute
   ShareRoute: typeof ShareRoute
   VisitsRoute: typeof VisitsRoute
+  DevMailsRoute: typeof DevMailsRoute
   ImagesKeyRoute: typeof ImagesKeyRoute
   MapTilesDotpmtilesRoute: typeof MapTilesDotpmtilesRoute
   StoresStoreIdRoute: typeof StoresStoreIdRoute
@@ -128,6 +167,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/saves': {
@@ -149,6 +202,13 @@ declare module '@tanstack/react-router' {
       path: '/visits'
       fullPath: '/visits'
       preLoaderRoute: typeof VisitsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/mails': {
+      id: '/dev/mails'
+      path: '/dev/mails'
+      fullPath: '/dev/mails'
+      preLoaderRoute: typeof DevMailsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/images/$key': {
@@ -177,9 +237,12 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
+  LoginRoute: LoginRoute,
   SavesRoute: SavesRoute,
   ShareRoute: ShareRoute,
   VisitsRoute: VisitsRoute,
+  DevMailsRoute: DevMailsRoute,
   ImagesKeyRoute: ImagesKeyRoute,
   MapTilesDotpmtilesRoute: MapTilesDotpmtilesRoute,
   StoresStoreIdRoute: StoresStoreIdRoute,
