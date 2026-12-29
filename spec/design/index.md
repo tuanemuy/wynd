@@ -20,6 +20,8 @@
 
 店の写真は、本人確認した店の人が選んだ写真だけを出す。本人確認していない店と、写真を選んでいない店は、写真のない形で出す。Figma の [写真のない店](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-21473) が、写真のない店の見た目を定める。同じ状態のフレームが写真のある店を描いていても、写真のない店はこの節に従う。
 
+本人確認していない店は、アイコンにもカテゴリーのアイコンを出す。外部のプロフィールから取ったアイコンは、本人確認した店にだけ出す。管理者の画面では、確認のために取ったアイコンを出してよい。
+
 | 画面 | 写真なし | 写真あり・なし混在 |
 | --- | --- | --- |
 | 周辺（一覧） | [A1](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-21474) | [B1](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-21826) |
