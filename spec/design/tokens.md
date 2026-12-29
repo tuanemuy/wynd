@@ -18,6 +18,8 @@ wynd のフレームで使われている値。「変数」は `get_variable_def
 | --color-done | #30DC42 | 変数 source-done |
 | --color-urgent | #E01D22 | 変数 source-urgent |
 | --color-selected | #20201F | 実測。同じ値の変数が無い。選択ピンと、表示の切り替えの選択側 |
+| --color-location | #4E7782 | Figma の値。現在地の点 |
+| --color-location-area | #A7C1C5 | Figma の値。現在地の周りの円（不透明度 .41） |
 | --color-scrim | rgba(10, 9, 9, .30) | Figma の値。ink の 30% |
 
 #000000 で描かれた文字は `--color-ink` に寄せる。
@@ -34,6 +36,10 @@ wynd のフレームで使われている値。「変数」は `get_variable_def
 | --text-meta | 13.368 / 18.396 | – / 400 | – / 0 | スタイル 日本語 / meta |
 | --text-control | 12.877 / 18.396 | 500 / 500 | -0.02em / 0 | スタイル control |
 | --text-caption | 11.774 / 17.170 | – / 500 | – / 0 | スタイル 日本語 / caption |
+| --text-pin | 13 / 20.849 | 600 / 500 | -0.02em / 0 | Figma の値。地図のピン |
+| --text-distance | 12 / 18.396 | – / 500 | – / 0 | Figma の値。店までの距離 |
+| --text-area | 11 / 17.170 | – / 500 | – / 0 | Figma の値。検索欄の下の地名 |
+| --text-scale | 10 / 17.170 | 500 / – | -0.02em / – | Figma の値。地図の縮尺 |
 
 - --font-latin: Manrope（400 は使わない。500・600）
 - --font-ja: Noto Sans JP（400・500）
@@ -53,9 +59,11 @@ wynd のフレームで使われている値。「変数」は `get_variable_def
 | トークン | 値 | 出所 |
 | --- | --- | --- |
 | --radius-8・12・16・20・999 | 8・12・16・20・999 | 変数 |
-| --radius-control | 14.717 | Figma の値。ボタン・入力欄・一覧の行 |
+| --radius-control | 14.717 | Figma の値。ボタン・一覧の行・入力中の検索欄 |
+| --radius-field | 13.491 | Figma の値。入力欄 |
+| --radius-mark | 8.585 | Figma の値。カードのしおりの台 |
 | --radius-card | 18.396 | Figma の値。大きい店のカード |
-| --radius-sheet | 28 | Figma の値。シートの上の角 |
+| --radius-sheet | 20 | Figma の値。シートの上の角。カテゴリーのシートだけ 28（--radius-sheet-large） |
 
 カード・シートの上の角・ダイアログ・トースト・一覧の行は 20、骨組みの写真は 8。端末の枠の約 36 は実装しない。
 
