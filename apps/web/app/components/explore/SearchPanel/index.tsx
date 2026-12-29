@@ -1,8 +1,8 @@
 "use client";
 
 import type { SearchDestinationsResult } from "@repo/core/application/store/searchDestinations";
+import { placeNameOf } from "@repo/core/area";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
-import { placeNameOf } from "@/components/store/area";
 import { summaryOf } from "@/components/store/category";
 import { buttonClass } from "@/components/ui/Button";
 import {

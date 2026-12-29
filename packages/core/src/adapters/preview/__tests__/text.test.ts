@@ -1,6 +1,6 @@
 import { isSystemError } from "@repo/core/application/errors";
 import { describe, expect, it } from "vitest";
-import { breakInTwo, loadTypeface } from "../text";
+import { breakInTwo, cutToWidth, loadTypeface } from "../text";
 import { readFont } from "./engines";
 
 /** Of the private use area, so that no font has it. */
@@ -65,6 +65,14 @@ describe("loadTypeface", () => {
     }).catch((error: unknown) => error);
     expect(isSystemError(failed)).toBe(true);
   });
+});
+
+it.each([
+  ["あいうえお", 5, "あいうえお"],
+  ["あいうえおか", 5, "あいうえ…"],
+  ["あいう えおか", 5, "あいう…"],
+])("cuts %s at %i", (text, width, cut) => {
+  expect(cutToWidth(text, width, (part) => [...part].length)).toBe(cut);
 });
 
 describe("breakInTwo", () => {

@@ -1,10 +1,10 @@
 "use client";
 
+import { areaOf } from "@repo/core/area";
 import { type ReactNode, useState, useTransition } from "react";
 import { NoticeToast } from "@/components/bookmark/NoticeToast";
 import type { Notice } from "@/components/bookmark/notice";
 import { submitReportFn } from "@/components/store/action";
-import { areaOf } from "@/components/store/area";
 import { CATEGORY_DISPLAY, summaryOf } from "@/components/store/category";
 import {
   type PreviewedStore,

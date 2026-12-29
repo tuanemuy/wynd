@@ -1,7 +1,7 @@
 import type { NearbyStore } from "@repo/core/application/store/findStoresNearby";
+import { areaOf } from "@repo/core/area";
 import type { ReactNode } from "react";
 import { SaveBadge } from "@/components/bookmark/SaveBadge";
-import { areaOf } from "@/components/store/area";
 import { CATEGORY_DISPLAY, summaryOf } from "@/components/store/category";
 import { displayDistance } from "@/components/store/distance";
 import { StoreIcon } from "@/components/store/StoreIcon";

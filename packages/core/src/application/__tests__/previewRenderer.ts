@@ -14,9 +14,9 @@ function chunk(type: string, data: Uint8Array): Buffer {
 /** Draws one color, which stands for all that the image would show. */
 export function createFakePreviewRenderer(): PreviewRenderer {
   return {
-    render: async ({ name, category, location, photoKey }, photo) => {
+    render: async ({ name, category, address, location, photoKey }, photo) => {
       const shown = createHash("sha256").update(
-        JSON.stringify([name, category, location, photoKey]),
+        JSON.stringify([name, category, address, location, photoKey]),
       );
       if (photo && ImageFormat.detect(photo)) shown.update(photo);
       const header = Buffer.alloc(13);

@@ -296,6 +296,7 @@ export type PreviewContent = Readonly<{
   revision: string;
   name: StoreName;
   category: Category;
+  address: Address;
   location: GeoPoint;
   photoKey: ImageKey | null;
 }>;

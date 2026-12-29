@@ -1,10 +1,10 @@
 import type { PublicStoreView } from "@repo/core/application/store/getPublicStore";
+import { areaOf } from "@repo/core/area";
 import type { SaveCounts } from "@repo/core/domain/bookmark/valueObject";
 import {
   MyVisitCount,
   RecordActions,
 } from "@/components/bookmark/StoreRecords";
-import { areaOf } from "@/components/store/area";
 import { summaryOf } from "@/components/store/category";
 import { StoreIcon } from "@/components/store/StoreIcon";
 import {

@@ -1,5 +1,5 @@
 import type { MySave } from "@repo/core/application/bookmark/listMySaves";
-import { municipalityOf } from "@/components/store/area";
+import { municipalityOf } from "@repo/core/area";
 
 /** What the account of the device holds. */
 export type Profile = Readonly<{

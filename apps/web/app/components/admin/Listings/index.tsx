@@ -1,7 +1,7 @@
 "use client";
 
+import { placeNameOf } from "@repo/core/area";
 import type { ReactNode } from "react";
-import { placeNameOf } from "@/components/store/area";
 import { buttonClass } from "@/components/ui/Button";
 import { ContactIcon } from "@/components/ui/icons";
 import { ResultCard } from "@/components/ui/ResultCard";

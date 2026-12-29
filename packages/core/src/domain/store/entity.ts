@@ -576,11 +576,18 @@ export const Store = {
     id,
     name,
     category,
-    place: { location },
+    place: { address, location },
     ownership,
   }: PublishedStore): PreviewContent => {
     const photoKey = ownership?.photoKey ?? null;
-    const shown = [name, category, location.lat, location.lng, photoKey];
+    const shown = [
+      name,
+      category,
+      address,
+      location.lat,
+      location.lng,
+      photoKey,
+    ];
     return {
       storeId: id,
       revision: createHash("sha256")
@@ -588,6 +595,7 @@ export const Store = {
         .digest("base64url"),
       name,
       category,
+      address,
       location,
       photoKey,
     };

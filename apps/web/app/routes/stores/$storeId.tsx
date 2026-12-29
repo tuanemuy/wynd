@@ -1,3 +1,4 @@
+import { areaOf } from "@repo/core/area";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { renderServerComponent } from "@tanstack/react-start/rsc";
@@ -5,7 +6,6 @@ import {
   type MyRecord,
   StoreRecords,
 } from "@/components/bookmark/StoreRecords";
-import { areaOf } from "@/components/store/area";
 import { summaryOf } from "@/components/store/category";
 import { MovedStore } from "@/components/store/MovedStore";
 import { StoreMenu } from "@/components/store/StoreMenu";

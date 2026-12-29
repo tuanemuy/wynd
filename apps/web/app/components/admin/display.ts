@@ -1,7 +1,7 @@
 import type { StoreSummary } from "@repo/core/application/store/adminStoreView";
+import { areaOf } from "@repo/core/area";
 import type { ReportKind } from "@repo/core/domain/report/entity";
 import { accountOf } from "@/components/saves/display";
-import { areaOf } from "@/components/store/area";
 import { CATEGORY_DISPLAY } from "@/components/store/category";
 import { displayDay, displayTime } from "@/components/visits/dates";
 

@@ -1,7 +1,7 @@
 "use client";
 
+import { areaOf } from "@repo/core/area";
 import { useRef, useState } from "react";
-import { areaOf } from "@/components/store/area";
 import { summaryOf } from "@/components/store/category";
 import {
   type PreviewedStore,

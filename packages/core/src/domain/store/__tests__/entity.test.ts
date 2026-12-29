@@ -207,6 +207,7 @@ describe("Store", () => {
         revision: expect.stringMatching(/^[\w-]+$/),
         name: listed.name,
         category: "cafe",
+        address: listed.place.address,
         location: listed.place.location,
         photoKey: "P",
       });
@@ -217,7 +218,6 @@ describe("Store", () => {
       const others: Partial<PublishedStore>[] = [
         { status: { kind: "closed" } },
         { version: 9 },
-        { place: place(35.72, 139.76, "別の書き方の住所") },
         { ownership: ownership(null) } as Partial<PublishedStore>,
       ];
       for (const other of others) {
@@ -232,6 +232,7 @@ describe("Store", () => {
         listed,
         { ...listed, name: name("別の店") },
         { ...listed, category: "bar" },
+        { ...listed, place: place(35.72, 139.76, "別の書き方の住所") },
         { ...listed, place: place(35.73, 139.76) },
         { ...listed, place: place(35.72, 139.77) },
         { ...listed, ownership: ownership("P") },

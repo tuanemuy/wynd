@@ -1,3 +1,5 @@
+/** What an address tells of where a store is, for the screens and the preview images. */
+
 const POSTAL_CODE = /^〒?\s*\d{3}-?\d{4}\s*/;
 const PREFECTURE = /^(?:東京都|北海道|(?:京都|大阪)府|.{2,3}県)/;
 

@@ -1,11 +1,11 @@
 "use client";
 
 import type { PublicStoreView } from "@repo/core/application/store/getPublicStore";
+import { placeNameOf } from "@repo/core/area";
 import { useState } from "react";
 import { MapLayer } from "@/components/explore/MapLayer";
 import type { MapHandle } from "@/components/explore/mapHandle";
 import { rangeOver } from "@/components/explore/range";
-import { placeNameOf } from "@/components/store/area";
 import { summaryOf } from "@/components/store/category";
 import { StoreIcon } from "@/components/store/StoreIcon";
 
@@ -83,7 +83,7 @@ export function SharePreview({
           className={`${look.summary} truncate text-control text-muted [word-spacing:2.5px]`}
         >
           {closed ? "閉店 · " : ""}
-          {summaryOf(category, placeNameOf(address) ?? address)}
+          {summaryOf(category, placeNameOf(address))}
         </p>
       </div>
     </section>

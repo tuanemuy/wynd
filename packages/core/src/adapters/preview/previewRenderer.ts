@@ -1,4 +1,5 @@
 import type { MapArchive } from "@repo/core/application/ports/mapArchive";
+import { placeNameOf } from "@repo/core/area";
 import type { PreviewRenderer } from "@repo/core/domain/store/ports/previewRenderer";
 import type { PreviewContent } from "@repo/core/domain/store/valueObject";
 import { CATEGORY_ICON, CATEGORY_LOOK, MAP_COLORS } from "@repo/core/look";
@@ -6,7 +7,13 @@ import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import { placeLabels } from "./labels";
 import { photoUrl } from "./photo";
 import { type Box, ROAD_LEVELS, readStreets, type Streets } from "./streets";
-import { breakInTwo, loadTypeface, type ReadFont, type Typeface } from "./text";
+import {
+  breakInTwo,
+  cutToWidth,
+  loadTypeface,
+  type ReadFont,
+  type Typeface,
+} from "./text";
 
 // The sizes are those of the frame "OGP" of spec/design.
 const WIDTH = 1200;
@@ -28,7 +35,8 @@ const TEXT_LEFT = 55;
 const NAME_WIDTH = 865;
 const NAME = { size: 67.28, smallest: 48, baseline: 480 };
 const TWO_LINES = { size: 48, baselines: [440, 497] };
-const CATEGORY = { size: 44.15, baseline: 566 };
+/** The category and the area. Cut with "…" where the smallest size is too long. */
+const SUMMARY = { size: 44.15, smallest: 36, baseline: 566, width: 1090 };
 const CREDIT = { size: 16, margin: 12 };
 
 /** "wynd" in Manrope at weight 600, 67px high, on its baseline. */
@@ -103,6 +111,16 @@ function drawName(name: string, typeface: Typeface): string {
     .join("");
 }
 
+function drawSummary(text: string, typeface: Typeface): string {
+  const fitting =
+    (SUMMARY.size * SUMMARY.width) / typeface.measure(text, SUMMARY.size);
+  const size = Math.max(SUMMARY.smallest, Math.min(SUMMARY.size, fitting));
+  const line = cutToWidth(text, SUMMARY.width, (part) =>
+    typeface.measure(part, size),
+  );
+  return `<path transform="translate(${TEXT_LEFT} ${SUMMARY.baseline})" d="${typeface.line(line, size).path}" fill="${MUTED}"/>`;
+}
+
 /** What a photo that covers all of its place leaves nowhere. */
 const UNDER_PHOTO = 254;
 
@@ -135,7 +153,7 @@ export function createPreviewRenderer(
   engines: Engines,
 ): PreviewRenderer {
   async function draw(
-    { name, category, location }: PreviewContent,
+    { name, category, address, location }: PreviewContent,
     photo: string | null,
   ): Promise<string> {
     const box: Box = {
@@ -150,7 +168,9 @@ export function createPreviewRenderer(
       center: { x, y: STORE_Y },
       metersPerPixel: METERS_PER_PIXEL,
     });
-    const label = CATEGORY_LOOK[category].label;
+    const summary = [CATEGORY_LOOK[category].label, placeNameOf(address)]
+      .filter((part) => part !== null)
+      .join("  ·  ");
     const labels = placeLabels(streets, box, {
       left: x - TILE / 2 - 20,
       top: STORE_Y - TILE / 2 - 20,
@@ -158,7 +178,7 @@ export function createPreviewRenderer(
       bottom: STORE_Y + TILE / 2 + 30,
     });
     const typeface = await loadTypeface(
-      [name, label, streets.attribution, "…", ...labels.texts],
+      [name, summary, streets.attribution, "…", ...labels.texts],
       readFont,
     );
     const credit = typeface.line(streets.attribution, CREDIT.size);
@@ -181,7 +201,7 @@ ${drawMap(streets, labels.draw(typeface))}
 ${drawTile(category, x)}
 <rect y="${MAP_HEIGHT}" width="${WIDTH}" height="${HEIGHT - MAP_HEIGHT}" fill="${SURFACE}"/>
 <g fill="${INK}">${drawName(name, typeface)}<path transform="translate(${MARK_X} ${MARK_BASELINE})" d="${MARK_PATH}"/></g>
-<path transform="translate(${TEXT_LEFT} ${CATEGORY.baseline})" d="${typeface.line(label, CATEGORY.size).path}" fill="${MUTED}"/>
+${drawSummary(summary, typeface)}
 </svg>`;
   }
 

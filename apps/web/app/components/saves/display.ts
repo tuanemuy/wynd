@@ -1,6 +1,6 @@
 import type { MySave } from "@repo/core/application/bookmark/listMySaves";
+import { areaOf } from "@repo/core/area";
 import { StoreLink } from "@repo/core/domain/store/valueObject";
-import { areaOf } from "@/components/store/area";
 import { CATEGORY_DISPLAY, summaryOf } from "@/components/store/category";
 
 export type SavedStore = MySave["store"];

@@ -110,6 +110,19 @@ const NOT_FIRST =
   /^[、。，．・：；！？!?,.:;ー〜～々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ)\]}）］｝」』】〉》”’]/u;
 const WORDS = /[\p{Script=Latin}\p{N}\p{M}'’&.,:;!?()-]+|\s+|./gu;
 
+/** Cuts a text with "…" where it is too long. */
+export function cutToWidth(
+  text: string,
+  width: number,
+  measure: (text: string) => number,
+): string {
+  if (measure(text) <= width) return text;
+  const characters = [...text];
+  const cut = () => `${characters.join("").trimEnd()}…`;
+  while (characters.length > 0 && measure(cut()) > width) characters.pop();
+  return cut();
+}
+
 /**
  * Breaks a text in two lines, the second one cut with "…" where it is too long.
  */
@@ -118,17 +131,7 @@ export function breakInTwo(
   width: number,
   measure: (text: string) => number,
 ): readonly string[] {
-  const cut = (line: string) => {
-    if (measure(line) <= width) return line;
-    const characters = [...line];
-    while (
-      characters.length > 0 &&
-      measure(`${characters.join("").trimEnd()}…`) > width
-    ) {
-      characters.pop();
-    }
-    return `${characters.join("").trimEnd()}…`;
-  };
+  const cut = (line: string) => cutToWidth(line, width, measure);
   if (measure(text) <= width) return [text];
 
   const parts = text.match(WORDS) ?? [];

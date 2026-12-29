@@ -4,6 +4,7 @@ import { GeoPoint } from "@repo/core/domain/shared/geo";
 import { StoreId } from "@repo/core/domain/shared/id";
 import type { PreviewRenderer } from "@repo/core/domain/store/ports/previewRenderer";
 import {
+  Address,
   type ImageKey,
   type PreviewContent,
   StoreName,
@@ -14,6 +15,11 @@ export const storeName = (text: string): StoreName => {
   const name = StoreName.parse(text);
   if (!name.ok || !name.value) throw new Error(`Not a name: ${text}`);
   return name.value;
+};
+export const storeAddress = (text: string): Address => {
+  const address = Address.parse(text);
+  if (!address.ok || !address.value) throw new Error(`Not an address: ${text}`);
+  return address.value;
 };
 export const point = (lat: number, lng: number): GeoPoint => {
   const location = GeoPoint.create({ lat, lng });
@@ -26,6 +32,7 @@ export const CAFE_LUNA: PreviewContent = {
   revision: "r1",
   name: storeName("Cafe Luna"),
   category: "cafe",
+  address: storeAddress("東京都渋谷区道玄坂1-2-3"),
   location: point(35.664, 139.699),
   photoKey: null,
 };
@@ -93,6 +100,10 @@ export function previewRendererContract(
       ],
       ["TC-ports-previewRenderer-07 shows the category", { category: "bar" }],
       ["TC-ports-previewRenderer-08 shows the location", { location: OSAKA }],
+      [
+        "TC-ports-previewRenderer-12 shows the area",
+        { address: storeAddress("京都府京都市中京区木屋町三条1-2") },
+      ],
     ] as const)("%s", async (_, change) => {
       const changed = { ...CAFE_LUNA, revision: "r3", ...change };
       const first = await render(CAFE_LUNA, null);
