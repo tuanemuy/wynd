@@ -25,5 +25,4 @@
 
 ## 画面
 
-- `cancelSurvey` が `Conflict` を返したときの状態／pages/index.md#自動調査
 - ログアウトした後に移る状態／pages/index.md#アカウント

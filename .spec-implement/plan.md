@@ -2,7 +2,7 @@
 
 目標: 利用者が周辺の店を探し、保存し、送れて、店の人と管理者が店を管理できる wynd を、`spec/` の全範囲で動かし、統合検証まで終える。範囲は [brief.md](brief.md)、判断は [design.md](design.md)。
 
-現在地: P5・P7 の修正を再読中、P9 を検証中、P8 の修正と P10 を実装中。障害なし。次: P11。 done 14 / 33。review 11。更新 2026-12-29T12:05:54+00:00
+現在地: P5・P7・P8 の修正を再読中、P9 を検証中、P10 の地域名を実装中。障害なし。次: P10 の検証と P11。 done 14 / 33。review 16。更新 2026-12-29T12:52:34+00:00
 
 ## 運用
 
@@ -51,20 +51,20 @@ P11 は統合後の全範囲の読み。本番の設定（wrangler・Pulumi・�
 | S15 | P7 | 店を探す・直す・閉店と再開・リンクと本人確認を外す | admin.md | searchStoresForAdmin、editStoreFacts、closeStore、reopenStore、removeStoreLink、revokeStoreOwnership | review |
 | S16 | P7 | 重複した店をまとめる | admin.md | mergeStores、storeAttachments | review |
 | S17 | P7 | URLから店を加える | admin.md | addStoreByUrl | review |
-| S18 | P8 | Instagramで本人確認する・同時に登録する | owner.md | beginOwnerSignIn、signInOwner、resolveOwner、findOwnerStore、verifyOwnerStore、claimStore、ownerIdentityProvider、ownerSessionRepository | in_progress |
-| S19 | P8 | 店の情報・写真・掲載を管理し、本人確認を解除する | owner.md | editStoreFacts、setStorePhoto、withdrawStore、restoreStore、unverifyStore | in_progress |
+| S18 | P8 | Instagramで本人確認する・同時に登録する | owner.md | beginOwnerSignIn、signInOwner、resolveOwner、findOwnerStore、verifyOwnerStore、claimStore、ownerIdentityProvider、ownerSessionRepository | review |
+| S19 | P8 | 店の情報・写真・掲載を管理し、本人確認を解除する | owner.md | editStoreFacts、setStorePhoto、withdrawStore、restoreStore、unverifyStore | review |
 | S20 | P9 | 店のページを人に送り、プレビュー画像が出る | store.md | renderStorePreview、previewRenderer | review |
 | S21 | P10 | 地域を指定して自動調査し、止める | admin.md | startSurvey、cancelSurvey、listSurveys、runSurveySteps、surveyRepository、placeDirectory の searchArea の行、TC-ports-unitOfWork の Survey の行 | in_progress |
 | S22 | P10 | 使わない画像・期限切れのトークンを消す | usecases | cleanUpImages、cleanUpAccountTokens | in_progress |
 | V01 | P3 | 周辺 の見た目 | design/index.md#周辺、design/index.md#写真のない店 | screen-appearance.md | done |
 | V02 | P9 | 店のページ の見た目 | design/index.md#店のページ、design/index.md#写真のない店 | 同上 | review |
-| V03 | P4 | 保存 の見た目 | design/index.md#保存、design/index.md#写真のない店 | 同上 | in_progress |
-| V04 | P4 | 訪問履歴 の見た目 | design/index.md#訪問履歴、design/index.md#写真のない店 | 同上 | in_progress |
+| V03 | P4 | 保存 の見た目 | design/index.md#保存、design/index.md#写真のない店 | 同上 | review |
+| V04 | P4 | 訪問履歴 の見た目 | design/index.md#訪問履歴、design/index.md#写真のない店 | 同上 | review |
 | V05 | P5 | URLで保存 の見た目 | design/index.md#URLで保存 | 同上 | review |
 | V06 | P6 | アカウント の見た目 | design/index.md#アカウント | 同上 | done |
 | V07 | P7 | 確認の一覧 の見た目 | design/index.md#確認の一覧 | 同上 | review |
 | V08 | P7 | 店の確認 の見た目 | design/index.md#店の確認 | 同上 | review |
-| V09 | P8 | 店の管理 の見た目 | design/index.md#店の管理、design/index.md#写真のない店 | 同上 | in_progress |
+| V09 | P8 | 店の管理 の見た目 | design/index.md#店の管理、design/index.md#写真のない店 | 同上 | review |
 | V10 | P10 | 自動調査 の見た目 | design/index.md#自動調査 | 同上 | in_progress |
 
 ## 実接続の手順

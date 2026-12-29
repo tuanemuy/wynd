@@ -36,3 +36,6 @@
 | TC-ports-placeDirectory-30 | "渋谷" に合う地名・駅がある | `searchLocations("渋谷", 11)` | 例外を投げる |
 | TC-ports-placeDirectory-31 | A1 の中に場所が 21 件ある | `searchArea(A1, null)` で `nextPageToken` t を得て、その 5 分後に `searchArea(A1, t)` | 2 回目が ok で 1 件と `nextPageToken` null を返す |
 | TC-ports-placeDirectory-32 | A1 の中に場所が 21 件あり、`searchArea(A1, null)` で得た `nextPageToken` t を、検索サービスがもう受け付けない | `searchArea(A1, t)` | `DirectoryUnavailable` を返す |
+| TC-ports-placeDirectory-33 | 住所 "京都府京都市中京区木屋町三条1-2"（位置 (35.0090, 135.7710)）があり、(35.0091, 135.7710) から 1km 以内に、これより近い住所はほかにない | `addressNear((35.0091, 135.7710))` | ok で "京都府京都市中京区木屋町三条" で始まる `Address` を返す |
+| TC-ports-placeDirectory-34 | (30.0000, 145.0000) から 1km 以内に住所がない | `addressNear((30.0000, 145.0000))` | ok で null を返す |
+| TC-ports-placeDirectory-35 | 検索サービスに届かない | `addressNear((35.0091, 135.7710))` | `DirectoryUnavailable` を返す |

@@ -421,6 +421,7 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
 | `geocode` | `address: Address` | `Result<GeoPoint \| null, DirectoryUnavailable>` |
 | `searchLocations` | `query: string`, `limit: number` | `Result<LocationCandidate[], DirectoryUnavailable>` |
 | `searchArea` | `area: Circle`, `pageToken: string \| null` | `Result<{ places: PlaceMatch[]; nextPageToken: string \| null }, DirectoryUnavailable>` |
+| `addressNear` | `point: GeoPoint` | `Result<Address \| null, DirectoryUnavailable>` |
 
 - `PlaceMatch = { placeRef: PlaceRef; name: StoreName; place: Place; categoryHint: Category | null; links: string[] }`。`links` は場所に登録されたサイトやSNSのURL。`categoryHint` は、場所の種類に当たるカテゴリーがなければ `null`（`"other"` にしない）
 - `LocationCandidate = { label: string; kind: "area" | "station"; location: GeoPoint }`
@@ -428,6 +429,7 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
 - `geocode`: 住所の位置。見つからなければ `null`
 - `searchLocations`: 地名と駅を `limit` 件まで（1〜10）。並びは検索サービスの順で、契約は並びを定めない
 - `searchArea`: `area` の中の場所を、1 回に最大 20 件。続きがあれば `nextPageToken`。トークンは発行から 5 分以上使える。使えなくなったトークンを渡すと `DirectoryUnavailable`
+- `addressNear`: `point` から大圏距離で 1km 以内の、最も近い住所。なければ `null`
 - 届かない・制限で断られたときは `DirectoryUnavailable`
 - 読み取りだけで、何も書かない
 
