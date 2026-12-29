@@ -99,30 +99,54 @@ test("a survey is stopped once, and a stale screen says so", async ({
   await expect(notice(other, "この調査はすでに終了しました")).toHaveCount(0);
 });
 
+const surveyMap = (page: Page) =>
+  page.getByRole("region", { name: "調査する範囲の地図" });
+
+async function panMap(page: Page, by: number): Promise<void> {
+  await expect(surveyMap(page).locator("canvas")).toBeVisible();
+  const box = await surveyMap(page).boundingBox();
+  if (!box) throw new Error("There is no map");
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - by, y, { steps: 6 });
+  await page.mouse.up();
+}
+
 test("the area follows the map, and an earlier one is shown again", async ({
   browser,
 }) => {
   const page = await openSurveys(browser);
-  const map = page.getByRole("region", { name: "調査する範囲の地図" });
-  await expect(map.locator("canvas")).toBeVisible();
-  const box = await map.boundingBox();
-  if (!box) throw new Error("There is no map");
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   const center = page.getByText("長崎市", { exact: true });
   await expect(center).toBeVisible();
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x - 80, y, { steps: 6 });
-  await page.mouse.up();
+  await panMap(page, 80);
   // The point is shown until its name is known.
   await expect(center).toHaveCount(0);
   await expect(center).toBeVisible();
 
   // The seeded one, 1 km around another town.
-  await button(page, "木屋町通三条下る · 1 kmを地図で見る").last().click();
-  await expect(page.getByText("京都市中京区", { exact: true })).toBeVisible();
+  const earlier = button(page, "木屋町通三条下る · 1 kmを地図で見る").last();
+  const itsCenter = page.getByText("京都市中京区", { exact: true });
+  await earlier.click();
+  await expect(itsCenter).toBeVisible();
   await expect(page.getByRole("radio", { name: "1 km" })).toBeChecked();
+
+  await expectWholeCircle(page);
+  await panMap(page, 120);
+  await expect(itsCenter).toHaveCount(0);
+  await earlier.click();
+  await expect(itsCenter).toBeVisible();
 });
+
+/** The map is 200 high, and leaves 20 above and below the circle. */
+const expectWholeCircle = (page: Page) =>
+  expect(async () => {
+    const box = await surveyMap(page)
+      .locator('div[style^="width"].rounded-999')
+      .boundingBox();
+    expect(Math.abs((box?.width ?? 0) - 160)).toBeLessThanOrEqual(2);
+    expect(box?.height).toBe(box?.width);
+  }).toPass({ timeout: 5000 });
 
 test("an area that is refused is chosen again", async ({ browser }) => {
   const page = await openSurveys(browser, NOWHERE_NEAR);

@@ -2,7 +2,7 @@ import type { ServiceArgs } from "../types";
 
 const PORTION = 1000;
 /** Of each kind. The next run deletes the rest. */
-export const MAX_PORTIONS = 50;
+const MAX_PORTIONS = 50;
 
 async function deleteAll(
   deletePortion: (limit: number) => Promise<number>,

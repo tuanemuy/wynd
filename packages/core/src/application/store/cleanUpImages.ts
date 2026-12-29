@@ -4,7 +4,7 @@ import type { ServiceArgs } from "../types";
 const KEPT_MS = 24 * 60 * 60 * 1000;
 const PAGE_SIZE = 500;
 /** The next run deletes the rest. */
-export const MAX_DELETED = 500;
+const MAX_DELETED = 500;
 
 /** Deletes the images that no store shows, and returns how many. */
 export async function cleanUpImages({

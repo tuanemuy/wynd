@@ -6,7 +6,11 @@ import { useId, useOptimistic, useRef, useState } from "react";
 import { NoticeToast } from "@/components/bookmark/NoticeToast";
 import type { Notice } from "@/components/bookmark/notice";
 import { useRecords } from "@/components/bookmark/useRecords";
-import { type Range, rangeAround } from "@/components/explore/range";
+import {
+  type Location,
+  type Range,
+  rangeAround,
+} from "@/components/explore/range";
 import { useFirstRange } from "@/components/explore/useFirstRange";
 import { buttonClass } from "@/components/ui/Button";
 import { SectionCount, SectionHeading } from "@/components/ui/SectionHeading";
@@ -39,6 +43,8 @@ const stopped = (survey: SurveyView): Notice => ({
   action: "close",
 });
 
+const CHOOSE_CENTER = "地図を動かして調査の中心を決めてください。";
+
 /** Shown while the survey is being started. */
 const STARTING = SurveyId.create("starting");
 
@@ -60,6 +66,7 @@ export function Surveys({ surveys }: { surveys: readonly SurveyView[] }) {
   const { change, notice, setNotice, pending } = useRecords();
   const [shown, show] = useOptimistic(surveys, changed);
   const [range, setRange] = useState<Range | null>(null);
+  const [fitRequest, setFitRequest] = useState(0);
   const [moved, setMoved] = useState<Range | null>(null);
   const [radius, setRadius] = useState(DEFAULT_RADIUS);
   /** The area was refused, and no other one is chosen since. */
@@ -70,20 +77,36 @@ export function Surveys({ surveys }: { surveys: readonly SurveyView[] }) {
   const center = (moved ?? range)?.center ?? null;
   const address = useSurveyAddress(center);
   const starting = pending.includes(STARTING);
-  useFirstRange(center === null, ({ center: found }) =>
-    setRange(rangeAround(found, radius)),
+  const showCircle = (around: Location, radiusMeters: number) => {
+    setRange(rangeAround(around, radiusMeters));
+    // The map can have been moved away from the same range.
+    setFitRequest((request) => request + 1);
+  };
+  const firstRange = useFirstRange(center === null, (found) =>
+    showCircle(found.center, radius),
   );
 
   const chooseRadius = (next: number) => {
     setRadius(next);
     setRefused(false);
-    if (center) setRange(rangeAround(center, next));
+    if (center) showCircle(center, next);
   };
   const showArea = ({ area }: SurveyView) => {
     setRadius(area.radiusMeters);
     setRefused(false);
-    setRange(rangeAround(area.center, area.radiusMeters));
+    showCircle(area.center, area.radiusMeters);
     top.current?.scrollIntoView({ block: "center" });
+  };
+
+  const move = (shown: Range | null) => {
+    setMoved(shown);
+    // The map also tells of moves that keep its center, such as a new size.
+    if (
+      shown &&
+      (shown.center.lat !== center?.lat || shown.center.lng !== center.lng)
+    ) {
+      setRefused(false);
+    }
   };
 
   const start = () => {
@@ -125,6 +148,7 @@ export function Surveys({ surveys }: { surveys: readonly SurveyView[] }) {
           case "NotFound":
             return ENDED_BEFORE;
           case "Forbidden":
+            // The screen that takes the place of this one says so.
             return null;
           default:
             return NOT_STOPPED;
@@ -140,7 +164,12 @@ export function Surveys({ surveys }: { surveys: readonly SurveyView[] }) {
             {center ? municipalityAt(center, address) : ""}
           </SectionCount>
         </SectionHeading>
-        <SurveyMap range={range} radiusMeters={radius} onMove={setMoved} />
+        <SurveyMap
+          range={range}
+          fitRequest={fitRequest}
+          radiusMeters={radius}
+          onMove={move}
+        />
         <fieldset
           ref={radii}
           aria-describedby={refused ? errorId : undefined}
@@ -175,6 +204,10 @@ export function Surveys({ surveys }: { surveys: readonly SurveyView[] }) {
       >
         {refused ? "範囲外です。地図の中心と半径を選び直してください。" : null}
       </p>
+      {/* Without a history, the card in its place says so. */}
+      {center === null && firstRange === "unavailable" && shown.length > 0 ? (
+        <p className="text-control text-muted">{CHOOSE_CENTER}</p>
+      ) : null}
       <button
         type="button"
         disabled={refused || center === null}
@@ -195,9 +228,7 @@ export function Surveys({ surveys }: { surveys: readonly SurveyView[] }) {
           >
             No scans yet
           </h3>
-          <p className="mt-2 text-control text-muted">
-            地図を動かして調査の中心を決めてください。
-          </p>
+          <p className="mt-2 text-control text-muted">{CHOOSE_CENTER}</p>
         </div>
       ) : (
         <ul
@@ -244,7 +275,9 @@ function Row({
         onClick={onShow}
         className="-my-[1.5px] min-h-11 min-w-0 grow rounded-12 text-left hover:opacity-70 active:opacity-70"
       >
-        <span className="block text-body-strong">{name}</span>
+        <span className="block text-body-strong [word-spacing:2.5px]">
+          {name}
+        </span>
         <span className="mt-0.5 block text-caption text-muted [word-spacing:2.5px]">
           {reportedAt(startedAt)}
         </span>
@@ -260,7 +293,7 @@ function Row({
           type="button"
           aria-label={`${name}の調査を停止`}
           onClick={onStop}
-          className="group -my-1.5 flex h-11 w-[65px] shrink-0 items-center rounded-card active:opacity-70"
+          className="group -my-1.5 mr-0.5 flex h-11 w-[65px] shrink-0 items-center rounded-card active:opacity-70"
         >
           <span className="flex h-[37px] grow items-center justify-center rounded-card bg-dock text-control text-surface group-hover:bg-selected">
             停止

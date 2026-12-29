@@ -17,10 +17,13 @@ const COVERED = { top: 20, side: 20, bottom: 20 };
 /** The map that is moved until the area to survey is in its middle. */
 export function SurveyMap({
   range,
+  fitRequest,
   radiusMeters,
   onMove,
 }: {
   range: Range | null;
+  /** Fits the range again when it changes. */
+  fitRequest: number;
   /** Of the circle in the middle. */
   radiusMeters: number;
   onMove: (shown: Range | null) => void;
@@ -44,6 +47,7 @@ export function SurveyMap({
     >
       <MapLayer
         range={range}
+        fitRequest={fitRequest}
         covered={COVERED}
         // The dot in the middle is the center, wherever the device is.
         location={null}

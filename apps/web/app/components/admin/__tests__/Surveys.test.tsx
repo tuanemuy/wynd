@@ -19,20 +19,24 @@ vi.mock("../action", () => ({
 
 const map = vi.hoisted(() => ({
   range: null as Range | null,
+  fitRequest: 0,
   radiusMeters: 0,
   move: (_: Range | null) => {},
 }));
 vi.mock("../SurveyMap", () => ({
   SurveyMap: ({
     range,
+    fitRequest,
     radiusMeters,
     onMove,
   }: {
     range: Range | null;
+    fitRequest: number;
     radiusMeters: number;
     onMove: (shown: Range | null) => void;
   }) => {
     map.range = range;
+    map.fitRequest = fitRequest;
     map.radiusMeters = radiusMeters;
     map.move = onMove;
     return null;
@@ -176,6 +180,55 @@ describe("the area of a survey", () => {
     await act(async () => map.move(null));
     expect(radio("1 km").checked).toBe(true);
     expect(map.range?.center).toEqual(TOWN);
+  });
+
+  it("is shown again from the same survey, after the map was moved", async () => {
+    await show(survey("a", "failed", 1000));
+    const row = button("35.009, 135.766 · 1 kmを地図で見る");
+    await tap(row);
+    const { range, fitRequest } = map;
+    await act(async () => map.move({ center: { lat: 1, lng: 1 } } as Range));
+    await tap(row);
+    expect(map.range).toEqual(range);
+    expect(map.fitRequest).toBeGreaterThan(fitRequest);
+  });
+
+  it("is chosen again by moving the map after it was refused", async () => {
+    vi.mocked(startSurveyFn).mockResolvedValue({ kind: "InvalidArea" });
+    await show();
+    await tap(button(START));
+    // Neither a fit nor another size of the map chooses a center.
+    await act(async () => map.move(null));
+    await act(async () => map.move({ center: TOWN } as Range));
+    expect(button(START).disabled).toBe(true);
+    for (const center of [
+      { ...TOWN, lat: 35.1 },
+      { lat: 35.1, lng: 135.8 },
+    ]) {
+      await act(async () => map.move({ center } as Range));
+      expect(screen.getByRole("alert").textContent).toBe("");
+      expect(radio("500 m").checked).toBe(true);
+      expect(button(START).disabled).toBe(false);
+      await tap(button(START));
+      expect(button(START).disabled).toBe(true);
+    }
+  });
+
+  it("is asked for, once, when the device has no location", async () => {
+    const guidance = "地図を動かして調査の中心を決めてください。";
+    await show(survey("a", "completed"));
+    expect(screen.queryByText(guidance)).toBeNull();
+    cleanup();
+
+    located = false;
+    await show(survey("a", "completed"));
+    expect(screen.getAllByText(guidance)).toHaveLength(1);
+    await act(async () => map.move({ center: TOWN } as Range));
+    expect(screen.queryByText(guidance)).toBeNull();
+    cleanup();
+
+    await show();
+    expect(screen.getAllByText(guidance)).toHaveLength(1);
   });
 });
 
@@ -368,6 +421,14 @@ describe("the surveys", () => {
     const [row] = screen.getAllByRole("listitem");
     expect(row && within(row).getByText("完了")).toBeTruthy();
     expect(noticeText()).toBe("この調査はすでに終了しました再読み込み");
+  });
+
+  it("leave it to the next screen to say that only admins stop them", async () => {
+    vi.mocked(cancelSurveyFn).mockResolvedValue({ kind: "Forbidden" });
+    await show(survey("a", "running"));
+    await tap(button(STOP));
+    expect(cancelSurveyFn).toHaveBeenCalledOnce();
+    expect(noticeText()).toBe("");
   });
 
   it.each([

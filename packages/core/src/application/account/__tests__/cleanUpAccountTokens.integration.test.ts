@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { X } from "../../__tests__/actors";
 import { container } from "../../__tests__/container";
 import type { Container } from "../../di/types";
-import { cleanUpAccountTokens, MAX_PORTIONS } from "../cleanUpAccountTokens";
+import { cleanUpAccountTokens } from "../cleanUpAccountTokens";
 
 const { loginLinks, ownerSessions, sessions, users } = repositories;
 const NOW = new Date("2026-12-05T12:00:00Z");
@@ -74,6 +74,31 @@ describe("cleanUpAccountTokens", () => {
     expect(await run()).toEqual({ sessions: 0, links: 0 });
   });
 
+  it("deletes what expires at this moment, and not what expires after it", async () => {
+    const after = new Date(NOW.getTime() + 1);
+    for (const [hash, expiresAt] of [
+      ["now", NOW],
+      ["after", after],
+    ] as const) {
+      await ownerSessions.insert({
+        tokenHash: tokenHash(hash),
+        owner: X,
+        createdAt: on("11:00:00"),
+        expiresAt,
+      });
+      await loginLinks.insert({
+        ...loginLink(hash),
+        requestedAt: on("11:00:00"),
+        expiresAt,
+      });
+    }
+    expect(await run()).toEqual({ sessions: 1, links: 1 });
+    for (const { find } of [ownerSessions, loginLinks]) {
+      expect(await find(tokenHash("now"))).toBeNull();
+      expect((await find(tokenHash("after")))?.expiresAt).toEqual(after);
+    }
+  });
+
   it("deletes portion after portion until none is left", async () => {
     const deleteExpired = vi
       .fn(async () => 0)
@@ -93,8 +118,8 @@ describe("cleanUpAccountTokens", () => {
     const deleteStale = vi.fn(async () => 1000);
     expect(await run({ loginLinks: { ...loginLinks, deleteStale } })).toEqual({
       sessions: 0,
-      links: MAX_PORTIONS * 1000,
+      links: 50_000,
     });
-    expect(deleteStale).toHaveBeenCalledTimes(MAX_PORTIONS);
+    expect(deleteStale).toHaveBeenCalledTimes(50);
   });
 });

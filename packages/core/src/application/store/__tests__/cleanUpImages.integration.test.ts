@@ -16,7 +16,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { container } from "../../__tests__/container";
 import type { Container } from "../../di/types";
-import { cleanUpImages, MAX_DELETED } from "../cleanUpImages";
+import { cleanUpImages } from "../cleanUpImages";
 
 const { images } = container;
 const PNG = Uint8Array.from("\x89PNG\r\n\x1a\n", (c) => c.charCodeAt(0));
@@ -24,15 +24,14 @@ const put = async () => unwrap(await images.put(PNG, "image/png"));
 const profile = (iconKey: ImageKey) =>
   unwrap(StoreProfile.create({ iconKey, bio: null }));
 
+const HOUR_MS = 60 * 60 * 1000;
+const runAt = (time: number, used: Partial<Container> = {}) =>
+  cleanUpImages({
+    container: { ...container, clock: { now: () => new Date(time) }, ...used },
+  });
 /** The job, that many hours after the images were put. */
 const runAfter = (hours: number, used: Partial<Container> = {}) =>
-  cleanUpImages({
-    container: {
-      ...container,
-      clock: { now: () => new Date(Date.now() + hours * 60 * 60 * 1000) },
-      ...used,
-    },
-  });
+  runAt(Date.now() + hours * HOUR_MS, used);
 
 beforeEach(async () => {
   for (const { key } of (await env.IMAGES.list()).objects) {
@@ -70,6 +69,16 @@ describe("cleanUpImages", () => {
     const K4 = await put();
     expect(await runAfter(1)).toBe(0);
     expect(await images.read(K4)).toEqual(PNG);
+  });
+
+  it("keeps an image for 24 hours, and not a moment longer", async () => {
+    const K = await put();
+    // The key starts with the time that the image was put at.
+    const until = Number(K.split("-")[0]) + 24 * HOUR_MS;
+    expect(await runAt(until)).toBe(0);
+    expect(await images.read(K)).toEqual(PNG);
+    expect(await runAt(until + 1)).toBe(1);
+    expect(await images.read(K)).toBeNull();
   });
 
   it("TC-store-cleanUpImages-04 deletes what a run that stopped left", async () => {
@@ -123,10 +132,16 @@ describe("cleanUpImages", () => {
     return { storage, left };
   };
 
-  it("deletes a portion at a time and the rest in the next runs", async () => {
-    const { storage, left } = storageOf(MAX_DELETED + 1);
-    expect(await runAfter(25, { images: storage })).toBe(MAX_DELETED);
-    expect(left.size).toBe(1);
+  it("deletes 500 images in one run", async () => {
+    const { storage, left } = storageOf(500);
+    expect(await runAfter(25, { images: storage })).toBe(500);
+    expect(left.size).toBe(0);
+  });
+
+  it("leaves the image after the first 500 to the next run", async () => {
+    const { storage, left } = storageOf(501);
+    expect(await runAfter(25, { images: storage })).toBe(500);
+    expect([...left]).toEqual([imageKey("K00500")]);
     expect(await runAfter(25, { images: storage })).toBe(1);
   });
 
