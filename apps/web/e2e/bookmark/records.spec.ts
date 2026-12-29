@@ -69,10 +69,10 @@ test("a visitor saves stores from the list and from a pin, and finds them in the
   await expect(saved(page).first()).toContainText("見本の店 2");
 
   await page.goto("/?categories=bar");
-  await mapOf(page).getByRole("button", { name: "見本の店 99" }).click();
-  await press(page, "見本の店 99を保存する");
+  await mapOf(page).getByRole("button", { name: "見本の店 195" }).click();
+  await press(page, "見本の店 195を保存する");
   await expect(
-    page.getByRole("button", { name: "見本の店 99は保存済み" }),
+    page.getByRole("button", { name: "見本の店 195は保存済み" }),
   ).toHaveAttribute("aria-busy", "false");
   await page.goto("/saves");
   await expect(saved(page)).toHaveCount(3);
