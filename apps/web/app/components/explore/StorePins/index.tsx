@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState } from "react";
+import { type Ref, useEffect, useEffectEvent, useRef, useState } from "react";
 import { ShopIcon } from "@/components/ui/icons";
 import { OptionRow } from "@/components/ui/OptionRow";
 import { Sheet } from "@/components/ui/Sheet";
@@ -52,6 +52,12 @@ export function StorePins({
     zoom,
   );
 
+  // One list, so that a pin stays the same element when it is selected.
+  const marks: readonly Pins[] = selected ? [...groups, [selected]] : groups;
+
+  const selectedPin = useRef<HTMLButtonElement>(null);
+  const chosenInList = useRef(false);
+
   const reveal = useEffectEvent((id: string) => {
     const pin = pins.find((shown) => shown.id === id);
     if (!pin) return;
@@ -67,6 +73,11 @@ export function StorePins({
   });
   useEffect(() => {
     if (selectedId !== null) reveal(selectedId);
+    // The pin that opened the list can be gone, and the focus with it.
+    if (chosenInList.current) {
+      selectedPin.current?.focus({ preventScroll: true });
+    }
+    chosenInList.current = false;
   }, [selectedId]);
 
   const open = (group: Pins) => {
@@ -88,24 +99,20 @@ export function StorePins({
 
   return (
     <>
-      {selected ? (
-        <MapMarker
-          key={selected.id}
-          location={selected.location}
-          anchor="bottom"
-          onTop
-        >
-          <StorePin pin={selected} selected onSelect={onSelect} />
-        </MapMarker>
-      ) : null}
-      {groups.map((group) => (
+      {marks.map((group) => (
         <MapMarker
           key={group[0].id}
           location={group[0].location}
           anchor="bottom"
+          onTop={group[0] === selected}
         >
           {group.length === 1 ? (
-            <StorePin pin={group[0]} onSelect={onSelect} />
+            <StorePin
+              pin={group[0]}
+              selected={group[0] === selected}
+              onSelect={onSelect}
+              ref={group[0] === selected ? selectedPin : undefined}
+            />
           ) : (
             <PinButton
               name={`お店${group.length}件`}
@@ -129,6 +136,7 @@ export function StorePins({
                 title={name}
                 caption={caption}
                 onSelect={() => {
+                  chosenInList.current = true;
                   setListed(null);
                   onSelect(id);
                 }}
@@ -143,15 +151,22 @@ export function StorePins({
 
 function StorePin({
   pin: { id, name, number },
-  selected = false,
+  selected,
   onSelect,
+  ref,
 }: {
   pin: Pin;
-  selected?: boolean;
+  selected: boolean;
   onSelect: (id: string) => void;
+  ref: Ref<HTMLButtonElement> | undefined;
 }) {
   return (
-    <PinButton name={name} selected={selected} onClick={() => onSelect(id)}>
+    <PinButton
+      ref={ref}
+      name={name}
+      selected={selected}
+      onClick={() => onSelect(id)}
+    >
       <span className="font-latin">{String(number).padStart(2, "0")}</span>
       {selected ? (
         <span className="ml-1.5 max-w-40 truncate">{name}</span>
@@ -165,16 +180,19 @@ function PinButton({
   selected,
   onClick,
   children,
+  ref,
 }: {
   name: string;
   /** Absent for a pin that is not one store. */
   selected?: boolean;
   onClick: () => void;
   children: React.ReactNode;
+  ref?: Ref<HTMLButtonElement> | undefined;
 }) {
   const color = selected ? "bg-selected" : "bg-surface group-hover:bg-pale";
   return (
     <button
+      ref={ref}
       type="button"
       aria-label={name}
       aria-pressed={selected}

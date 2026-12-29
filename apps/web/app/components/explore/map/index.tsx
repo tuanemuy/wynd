@@ -45,7 +45,17 @@ const toBounds = ({
   north,
 ];
 
-function fit(map: MapLibreMap, range: Range | null, duration: number): void {
+type Covered = Readonly<{ top: number; side: number; bottom: number }>;
+const NOT_COVERED: Covered = { top: 0, side: 0, bottom: 0 };
+/** Of the height. A low screen gives up some of the room for the pins. */
+const MAX_COVERED = 0.6;
+
+function fit(
+  map: MapLibreMap,
+  range: Range | null,
+  { top, side, bottom }: Covered,
+  duration: number,
+): void {
   if (range === null) {
     // With room for the search bar above it and a card below it.
     const { clientHeight } = map.getContainer();
@@ -59,7 +69,18 @@ function fit(map: MapLibreMap, range: Range | null, duration: number): void {
       duration,
     });
   } else if (map.dragPan.isEnabled()) {
-    map.fitBounds(toBounds(range.bounds), { maxZoom: MAX_ZOOM, duration });
+    const { clientHeight } = map.getContainer();
+    const share = Math.min(1, (clientHeight * MAX_COVERED) / (top + bottom));
+    map.fitBounds(toBounds(range.bounds), {
+      padding: {
+        top: top * share,
+        bottom: bottom * share,
+        left: side,
+        right: side,
+      },
+      maxZoom: MAX_ZOOM,
+      duration,
+    });
   } else {
     map.jumpTo({ center: range.center, zoom: PREVIEW_ZOOM });
   }
@@ -90,6 +111,8 @@ type Props = Readonly<{
   range: Range | null;
   /** Fits the range again when it changes. */
   fitRequest?: number;
+  /** What the range keeps clear of. In pixels from the edges. */
+  covered?: Covered;
   /** Marked with a dot. */
   location: Location | null;
   interactive?: boolean;
@@ -106,6 +129,7 @@ type Props = Readonly<{
 export function MapCanvas({
   range,
   fitRequest = 0,
+  covered = NOT_COVERED,
   location,
   interactive = true,
   handle,
@@ -158,21 +182,30 @@ export function MapCanvas({
   const map = handle?.map;
   const rangeKey = JSON.stringify(range);
   const fitRange = useEffectEvent((shown: MapLibreMap, duration: number) =>
-    fit(shown, range, duration),
+    fit(shown, range, covered, duration),
   );
 
   const fitted = useRef<MapLibreMap>(null);
+  /** The range that the person moved the map to. */
+  const seen = useRef<string>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new range or request fits the map again
   useEffect(() => {
     if (!map) return;
-    fitRange(map, fitted.current === map ? FIT_MS : 0);
+    // The map already shows a range that was taken from it.
+    if (fitted.current !== map || seen.current !== rangeKey) {
+      fitRange(map, fitted.current === map ? FIT_MS : 0);
+    }
     fitted.current = map;
+    seen.current = null;
     move(null);
 
     let moved = false;
     const onMoveEnd = (event: { originalEvent?: unknown; byPerson?: true }) => {
       moved ||= Boolean(event.originalEvent ?? event.byPerson);
-      if (moved) move(rangeShown(map.getCenter(), map.getBounds()));
+      if (!moved) return;
+      const shown = rangeShown(map.getCenter(), map.getBounds());
+      seen.current = JSON.stringify(shown);
+      move(shown);
     };
     map.on("moveend", onMoveEnd);
     return () => {

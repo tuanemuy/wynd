@@ -7,8 +7,9 @@ export type Shown =
   | Readonly<{
       kind: "stores";
       range: Range;
-      result: Promise<NearbyStores>;
+      /** `null` when they did not load. */
+      result: Promise<NearbyStores | null>;
       /** Names what `result` was asked for. */
       requestKey: string;
-    }>
-  | Readonly<{ kind: "failed"; range: Range; onRetry: () => void }>;
+      onRetry: () => void;
+    }>;

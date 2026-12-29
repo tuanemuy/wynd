@@ -62,6 +62,17 @@ describe("scaleOf", () => {
     expect(scaleOf(0, zoomFor(metersPerPixel))).toEqual({ label, width });
   });
 
+  it("is as wide as 64 px, and no wider", () => {
+    expect(scaleOf(0, zoomFor(50 / 64) + 1e-9)).toEqual({
+      label: "20 m",
+      width: 26,
+    });
+    expect(scaleOf(0, zoomFor(50 / 64) - 1e-9)).toEqual({
+      label: "50 m",
+      width: 64,
+    });
+  });
+
   it("shrinks away from the equator", () => {
     expect(scaleOf(60, zoomFor(2))).toEqual({ label: "50 m", width: 50 });
   });

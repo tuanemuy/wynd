@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import type { ComponentProps } from "react";
 import { Explore } from "@/components/explore/Explore";
 import {
   destinationsInputSchema,
@@ -69,35 +68,32 @@ export const Route = createFileRoute("/")({
   // the view does not.
   shouldReload: ({ cause }) => cause !== "stay",
   loader: ({ deps }) => ({
-    stores: deps.range === undefined ? null : loadNearbyStores({ data: deps }),
+    stores:
+      deps.range === undefined
+        ? null
+        : // A failure is a state of the screen: an error component would take
+          // the map away.
+          loadNearbyStores({ data: deps }).catch((error: unknown) => {
+            console.error(error);
+            return null;
+          }),
   }),
   head: ({ match }) => {
     const config = match.context?.config;
     return config ? buildHead(config, { path: "/" }) : {};
   },
   component: ExplorePage,
-  errorComponent: ExploreFailure,
 });
 
 function ExplorePage() {
   const { stores } = Route.useLoaderData();
-  return <ExploreScreen result={stores} />;
-}
-
-function ExploreFailure() {
-  return <ExploreScreen result={null} />;
-}
-
-function ExploreScreen({
-  result,
-}: Pick<ComponentProps<typeof Explore>, "result">) {
   const reload = useReconcile();
   const navigate = Route.useNavigate();
   return (
     <Screen current="explore">
       <Explore
         search={Route.useSearch()}
-        result={result}
+        result={stores}
         onRetry={reload}
         onChange={(change) =>
           navigate({

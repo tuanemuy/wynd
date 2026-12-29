@@ -1,4 +1,4 @@
-/** What the screen says about a record, and what can be done next. */
+/** What the screen says about an operation, and what can be done next. */
 export type Notice = Readonly<{
   message: string;
   action: "close" | "reload" | "visits" | "saves" | "retry";
@@ -6,6 +6,10 @@ export type Notice = Readonly<{
   retry?: () => void;
 }>;
 
+export const NOT_LOCATED: Notice = {
+  message: "現在地が使えません。端末の設定で位置情報を許可してください。",
+  action: "close",
+};
 export const SAVED_BEFORE: Notice = {
   message: "すでに保存済みです",
   action: "saves",

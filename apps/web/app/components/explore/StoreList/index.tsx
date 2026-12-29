@@ -23,7 +23,7 @@ export function StoreList({
   onClearFilter,
   onShowMap,
 }: {
-  shown: Extract<Shown, { kind: "stores" | "failed" }>;
+  shown: Extract<Shown, { kind: "stores" }>;
   /** Where the range is. */
   place: string;
   filtered: boolean;
@@ -33,17 +33,6 @@ export function StoreList({
   onClearFilter: () => void;
   onShowMap: () => void;
 }) {
-  if (shown.kind === "failed") {
-    return (
-      <>
-        <ExploreHeading text={place} controls={viewSwitch} />
-        {chips}
-        <div className="mt-16">
-          <LoadFailure onRetry={shown.onRetry} />
-        </div>
-      </>
-    );
-  }
   return (
     <Deferred
       key={shown.requestKey}
@@ -57,25 +46,36 @@ export function StoreList({
         </>
       }
     >
-      {(result) => (
-        <>
-          <ExploreHeading
-            text={
-              result.hasMore ? ORDER : `${result.stores.length}件 · ${ORDER}`
-            }
-            controls={viewSwitch}
-          />
-          {notice}
-          {chips}
-          <Stores
-            result={result}
-            range={shown.range}
-            filtered={filtered}
-            onClearFilter={onClearFilter}
-            onShowMap={onShowMap}
-          />
-        </>
-      )}
+      {(result) =>
+        result === null ? (
+          <>
+            <ExploreHeading text={place} controls={viewSwitch} />
+            {notice}
+            {chips}
+            <div className="mt-16">
+              <LoadFailure onRetry={shown.onRetry} />
+            </div>
+          </>
+        ) : (
+          <>
+            <ExploreHeading
+              text={
+                result.hasMore ? ORDER : `${result.stores.length}件 · ${ORDER}`
+              }
+              controls={viewSwitch}
+            />
+            {notice}
+            {chips}
+            <Stores
+              result={result}
+              range={shown.range}
+              filtered={filtered}
+              onClearFilter={onClearFilter}
+              onShowMap={onShowMap}
+            />
+          </>
+        )
+      }
     </Deferred>
   );
 }

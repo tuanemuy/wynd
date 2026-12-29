@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { saveStoreFn } from "@/components/bookmark/action";
 import { NoticeToast } from "@/components/bookmark/NoticeToast";
 import {
+  NOT_LOCATED,
   NOT_SAVABLE,
   type Notice,
   SAVED_BEFORE,
@@ -50,8 +51,11 @@ export function Explore({
   findDestinations,
 }: {
   search: ExploreSearch;
-  /** The stores of the range. `null` when they did not load. */
-  result: Promise<NearbyStores> | null;
+  /**
+   * The stores of the range, or `null` in place of them when they did not load.
+   * No promise while there is no range.
+   */
+  result: Promise<NearbyStores | null> | null;
   onRetry: () => void;
   onChange: (change: ExploreSearchChange) => void;
   findStores: (request: NearbyRequest) => Promise<NearbyStores>;
@@ -59,14 +63,21 @@ export function Explore({
 }) {
   const [panel, setPanel] = useState<"search" | "categories" | null>(null);
   const [mapFailed, setMapFailed] = useState(false);
+  const [fitRequest, setFitRequest] = useState(0);
+  const [retried, setRetried] = useState({ count: 0, result });
   const location = useCurrentLocation();
   const { change, notice, setNotice, pending } = useRecords();
   const range = parseRange(search.range);
   const categories = parseCategories(search.categories) ?? [];
   const filtered = categories.length > 0;
 
-  const showRange = (shown: Range, place?: string) =>
-    onChange({ range: formatRange(shown), place });
+  const showRange = (shown: Range, place?: string) => {
+    const next = formatRange(shown);
+    setNotice(null);
+    // The map can have been moved away from the same range.
+    if (next === search.range) setFitRequest((request) => request + 1);
+    onChange({ range: next, place });
+  };
   const firstRange = useFirstRange(range === null, showRange);
 
   useEffect(() => {
@@ -75,16 +86,20 @@ export function Explore({
   }, [search.range]);
 
   const shown: Shown =
-    range === null || search.range === undefined
+    range === null || result === null
       ? { kind: firstRange, range: null }
-      : result === null
-        ? { kind: "failed", range, onRetry }
-        : {
-            kind: "stores",
-            range,
-            result,
-            requestKey: `${search.range}/${search.categories ?? ""}`,
-          };
+      : {
+          kind: "stores",
+          range,
+          // The one that failed stays until the next one has been asked for.
+          result:
+            retried.count > 0 && retried.result === result ? WAITING : result,
+          requestKey: `${search.range}/${search.categories ?? ""}/${retried.count}`,
+          onRetry: () => {
+            setRetried({ count: retried.count + 1, result });
+            onRetry();
+          },
+        };
 
   const place =
     shown.kind === "finding"
@@ -153,7 +168,7 @@ export function Explore({
       }}
     >
       <h1 className="sr-only">周辺のお店</h1>
-      <div className="relative z-10">
+      <div className="pointer-events-none relative z-10">
         <TopBar
           place={place}
           categoryCount={categories.length}
@@ -168,7 +183,10 @@ export function Explore({
           filtered={filtered}
           viewSwitch={viewSwitch}
           toast={toast}
+          fitRequest={fitRequest}
           onRangeChange={showRange}
+          onLocateStart={() => setNotice(null)}
+          onLocateFail={() => setNotice(NOT_LOCATED)}
           onClearFilter={() => filterBy([])}
           onSearch={openSearch}
           onFail={() => setMapFailed(true)}
@@ -220,6 +238,8 @@ export function Explore({
     </NearbySavesContext>
   );
 }
+
+const WAITING = new Promise<never>(() => {});
 
 const NOT_KEPT: Notice = { message: "保存に失敗しました", action: "close" };
 

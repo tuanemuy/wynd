@@ -19,6 +19,17 @@ const rangeOf = (page: Page) => new URL(page.url()).searchParams.get("range");
 const TILES = "**/map/tiles.pmtiles";
 const here = (page: Page) => page.getByRole("button", { name: "ここを中心に" });
 
+const chooseStation = async (page: Page) => {
+  await page.getByRole("button", { name: /地名・駅名・店名で検索/ }).click();
+  await page.getByRole("textbox").fill("うめだ");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /梅田駅/ })
+    .click();
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByText("梅田駅", { exact: true })).toBeVisible();
+};
+
 /** How much of the screen has the color of the rivers. */
 const riverPixels = async (page: Page) => {
   const image = (await page.screenshot()).toString("base64");
@@ -95,6 +106,20 @@ test("a selected pin comes out from under the card", async ({ page }) => {
   await expect(here(page)).toHaveCount(0);
 });
 
+test("a pin chosen with the keyboard keeps the focus", async ({ page }) => {
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  for (const name of ["喫茶 水音", "紙と活字"]) {
+    await pin(page, name).focus();
+    await page.keyboard.press("Enter");
+    await expect(pin(page, name)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("article")).toContainText(name);
+    await expect(pin(page, name)).toBeFocused();
+  }
+  await expect(pins(page)).toHaveCount(5);
+});
+
 test("moving the map changes the range only on request", async ({ page }) => {
   await standAt(page, TOWN);
   await page.goto("/");
@@ -152,6 +177,82 @@ test("the locate button goes back to the location", async ({ page }) => {
   await page.context().clearPermissions();
   await locate.click();
   await expect(page.getByText(/現在地が使えません/)).toBeVisible();
+});
+
+test("a late location does not take back a place that was chosen after it", async ({
+  page,
+}) => {
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  await page.evaluate(() => {
+    const { geolocation } = navigator;
+    const ask = geolocation.getCurrentPosition.bind(geolocation);
+    geolocation.getCurrentPosition = (...request) => {
+      setTimeout(() => ask(...request), 2000);
+    };
+  });
+  await page.getByRole("button", { name: "現在地に戻る" }).click();
+  await chooseStation(page);
+  const chosen = rangeOf(page);
+  await page.waitForTimeout(2500);
+  expect(rangeOf(page)).toBe(chosen);
+  await expect(page.getByText("梅田駅", { exact: true })).toBeVisible();
+});
+
+test("the place of the range can be chosen again after the map was moved", async ({
+  page,
+}) => {
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await chooseStation(page);
+  const chosen = rangeOf(page);
+  // The map has to get there first.
+  await page.waitForTimeout(1000);
+  await dragMap(page);
+  await expect(here(page)).toBeVisible();
+  await chooseStation(page);
+  await expect(here(page)).toHaveCount(0);
+  expect(rangeOf(page)).toBe(chosen);
+});
+
+test("the message about the location leaves the next step free", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Choose a location" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "現在地に戻る" }).click();
+  await expect(page.getByText(/端末の設定で位置情報/)).toBeVisible();
+  await page.getByRole("button", { name: "場所を検索" }).click();
+  await expect(page.getByRole("textbox")).toBeFocused();
+});
+
+test("a new range without a connection fails on the map, and loads there again", async ({
+  page,
+}) => {
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  await expect(page.getByText("架空の見本の地図")).toBeVisible();
+  await page.context().setOffline(true);
+  await dragMap(page);
+  await here(page).click();
+  await expect(page.getByRole("alert")).toContainText("Couldn’t load places");
+  const chosen = rangeOf(page);
+  const view = page.getByRole("button", { name: "地図", exact: true });
+  await expect(view).toHaveAttribute("aria-pressed", "true");
+
+  const retry = page.getByRole("button", { name: "再読み込み" });
+  await retry.click();
+  await expect(page.getByRole("alert")).toContainText("Couldn’t load places");
+  await page.context().setOffline(false);
+  await retry.click();
+  await expect(pins(page)).toHaveCount(5);
+  await expect(view).toHaveAttribute("aria-pressed", "true");
+  expect(rangeOf(page)).toBe(chosen);
 });
 
 test("without a location, Japan can be searched, moved and located again", async ({
@@ -336,6 +437,14 @@ for (const width of WIDTHS) {
     expect(await layoutProblems(page)).toEqual([]);
 
     await standAt(page, TOWN);
+    await page.goto("/");
+    await expect(pins(page)).toHaveCount(5);
+    // Every store of the range can be tapped without moving the map.
+    for (const store of await pins(page).all()) {
+      await expect(store).toBeInViewport({ ratio: 1 });
+      await store.click({ trial: true });
+    }
+
     await page.goto("/?categories=cafe,food,bar,shopping,beauty,experience");
     await pin(page, "喫茶 水音").click();
     await expect(page.getByRole("article")).toBeInViewport({ ratio: 1 });

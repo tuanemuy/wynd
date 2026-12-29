@@ -3,59 +3,64 @@
 import { useEffect, useRef, useState } from "react";
 import { circleButtonClass } from "@/components/ui/CircleButton";
 import { LocateIcon, SpinnerIcon } from "@/components/ui/icons";
-import { Toast } from "@/components/ui/Toast";
 import { locate } from "./currentLocation";
 import type { Location } from "./range";
 
 /** Goes back to where the device is. */
 export function LocateButton({
+  shownKey,
+  onStart,
   onLocate,
+  onFail,
 }: {
+  /** Names what the map was led to. The location is not waited for past that. */
+  shownKey: string;
+  onStart: () => void;
   onLocate: (location: Location) => void;
+  onFail: () => void;
 }) {
-  const [state, setState] = useState<"idle" | "locating" | "failed">("idle");
+  const [locating, setLocating] = useState(false);
   const stop = useRef<() => void>(null);
-  useEffect(() => () => stop.current?.(), []);
+  // A late answer would move the map away from what is looked at now.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another place ends the wait
+  useEffect(
+    () => () => {
+      stop.current?.();
+      setLocating(false);
+    },
+    [shownKey],
+  );
 
   const start = () => {
-    if (state === "locating") return;
-    setState("locating");
+    if (locating) return;
+    setLocating(true);
+    onStart();
     stop.current = locate({
       onFound: (location) => {
-        setState("idle");
+        setLocating(false);
         onLocate(location);
       },
       onFail: () => {
-        // A late answer would move the map away from what is looked at now.
         stop.current?.();
-        setState("failed");
+        setLocating(false);
+        onFail();
       },
     });
   };
 
   return (
-    <>
-      <button
-        type="button"
-        aria-label="現在地に戻る"
-        aria-busy={state === "locating"}
-        onClick={start}
-        className={`${circleButtonClass} pointer-events-auto shrink-0 shadow-raised`}
-      >
-        {state === "locating" ? (
-          <SpinnerIcon size={22} className="animate-spin" />
-        ) : (
-          <LocateIcon />
-        )}
-      </button>
-      <Toast
-        message={
-          state === "failed"
-            ? "現在地が使えません。端末の設定で位置情報を許可してください。"
-            : null
-        }
-        onAction={() => setState("idle")}
-      />
-    </>
+    <button
+      type="button"
+      aria-label="現在地に戻る"
+      aria-busy={locating}
+      onClick={start}
+      className={`${circleButtonClass} pointer-events-auto shrink-0 shadow-raised`}
+    >
+      {locating ? (
+        <SpinnerIcon size={22} className="animate-spin" />
+      ) : (
+        <LocateIcon />
+      )}
+    </button>
   );
 }

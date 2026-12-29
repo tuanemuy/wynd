@@ -6,6 +6,7 @@ import { recordVisitFn, unsaveStoreFn } from "@/components/bookmark/action";
 import { MemoSheet, type MemoTarget } from "@/components/bookmark/MemoSheet";
 import { NoticeToast } from "@/components/bookmark/NoticeToast";
 import {
+  NOT_LOCATED,
   NOT_RECORDED,
   type Notice,
   SAVED_WITH_VISIT,
@@ -138,6 +139,8 @@ export function SavedStores({
           saves={saves}
           locations={locations}
           onFail={onMapFail}
+          onLocateStart={() => setNotice(null)}
+          onLocateFail={() => setNotice(NOT_LOCATED)}
           empty={empty}
         >
           {(save) => (

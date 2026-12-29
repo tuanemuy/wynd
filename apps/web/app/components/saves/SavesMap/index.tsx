@@ -26,10 +26,14 @@ export function SavesMap({
   saves,
   locations,
   onFail,
+  onLocateStart,
+  onLocateFail,
   empty,
   children,
 }: ShownSaves & {
   onFail: () => void;
+  onLocateStart: () => void;
+  onLocateFail: () => void;
   /** Says that there are no saves. */
   empty: ReactNode;
   /** Draws the selected save. */
@@ -95,6 +99,9 @@ export function SavesMap({
           ) : null}
           <div className="absolute right-4 bottom-[15px]">
             <LocateButton
+              shownKey={String(fitRequest)}
+              onStart={onLocateStart}
+              onFail={onLocateFail}
               onLocate={(found) => {
                 setLocated(rangeAround(found));
                 setFitRequest((request) => request + 1);
