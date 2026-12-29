@@ -9,6 +9,7 @@ declare global {
       DB: D1Database;
       IMAGES: R2Bucket;
       MAP: R2Bucket;
+      ASSETS: Fetcher;
       GUEST_LIMITER: RateLimit;
       INTAKE_LIMITER: RateLimit;
       LOGIN_LIMITER: RateLimit;

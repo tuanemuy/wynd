@@ -81,6 +81,7 @@ export const SystemErrorCode = {
   DataIntegrityError: "DATA_INTEGRITY_ERROR",
   ImageStorageError: "IMAGE_STORAGE_ERROR",
   MapStorageError: "MAP_STORAGE_ERROR",
+  FontStorageError: "FONT_STORAGE_ERROR",
 } as const;
 export type SystemErrorCode =
   (typeof SystemErrorCode)[keyof typeof SystemErrorCode];

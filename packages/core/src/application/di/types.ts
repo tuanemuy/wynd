@@ -16,6 +16,7 @@ import type { UnitOfWork } from "@repo/core/domain/shared/ports/unitOfWork";
 import type { ImageStorage } from "@repo/core/domain/store/ports/imageStorage";
 import type { LinkProfileSource } from "@repo/core/domain/store/ports/linkProfileSource";
 import type { PlaceDirectory } from "@repo/core/domain/store/ports/placeDirectory";
+import type { PreviewRenderer } from "@repo/core/domain/store/ports/previewRenderer";
 import type { StoreRepository } from "@repo/core/domain/store/ports/storeRepository";
 import type {
   StoreMergeTx,
@@ -85,6 +86,7 @@ export type Container = Readonly<{
   profiles: LinkProfileSource;
   places: PlaceDirectory;
   mapArchive: MapArchive;
+  previewRenderer: PreviewRenderer;
   repositories: Repositories;
   unitsOfWork: UnitsOfWork;
 }>;

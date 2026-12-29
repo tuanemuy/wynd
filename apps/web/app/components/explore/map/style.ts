@@ -1,5 +1,5 @@
+import { MAP_COLORS } from "@repo/core/look";
 import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
-import { MAP_COLORS } from "./colors";
 
 export const TILES_SOURCE = "tiles";
 /** Where the archive ends. Further in, its last tiles are enlarged. */

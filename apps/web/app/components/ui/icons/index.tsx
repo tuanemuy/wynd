@@ -1,3 +1,5 @@
+import type { Category } from "@repo/core/domain/store/valueObject";
+import { CATEGORY_ICON, CATEGORY_LOOK } from "@repo/core/look";
 import type { ReactNode } from "react";
 
 /**
@@ -28,6 +30,14 @@ const drawIcon =
     >
       {shape}
     </svg>
+  );
+
+const drawCategoryIcon = (category: Category): Icon =>
+  drawIcon(
+    CATEGORY_ICON,
+    CATEGORY_LOOK[category].shape.map(({ d, strokeWidth }) => (
+      <path key={d} d={d} {...(strokeWidth ? { strokeWidth } : {})} />
+    )),
   );
 
 export const MapIcon = drawIcon(
@@ -142,44 +152,14 @@ export const ShieldIcon = drawIcon(
   { box: 19.622, stroke: 1.226 },
   <path d="M6.541 9.811L8.994 12.264L13.082 7.359M9.812 1.635L2.453 4.906V9.811C2.453 13.899 5.724 15.535 9.812 17.988C13.9 15.535 17.17 13.899 17.17 9.811V4.906L9.812 1.635Z" />,
 );
-export const FoodIcon = drawIcon(
-  { box: 20, stroke: 1.542 },
-  <path d="M3.333 2.5L3.333 6.667C3.333 7.33 3.597 7.966 4.066 8.434C4.534 8.903 5.17 9.167 5.833 9.167C6.496 9.167 7.132 8.903 7.601 8.434C8.07 7.966 8.333 7.33 8.333 6.667L8.333 2.5M5.833 2.5L5.833 17.5M15.833 17.5L15.833 2.5C13.333 3.333 11.667 7.5 11.667 11.667L15.833 11.667" />,
-);
-export const CafeIcon = drawIcon(
-  { box: 20, stroke: 1.542 },
-  <path d="M14.167 7.5H15.417C16.19 7.5 16.932 7.807 17.479 8.354C18.026 8.901 18.333 9.643 18.333 10.417C18.333 11.19 18.026 11.932 17.479 12.479C16.932 13.026 16.19 13.333 15.417 13.333H14.167M5 2.5V3.333M8.333 2.5V3.333M11.667 2.5V3.333M2.5 6.667H14.167V11.667C14.167 12.993 13.64 14.264 12.702 15.202C11.764 16.14 10.493 16.667 9.167 16.667H7.5C6.174 16.667 4.902 16.14 3.964 15.202C3.027 14.264 2.5 12.993 2.5 11.667V6.667Z" />,
-);
-export const BarIcon = drawIcon(
-  { box: 20, stroke: 1.542 },
-  <path d="M15 7.5L14.167 2.5L5.833 2.5L5 7.5M15 7.5C15 8.826 14.473 10.098 13.536 11.036C12.598 11.973 11.326 12.5 10 12.5M15 7.5L5 7.5M10 12.5C8.674 12.5 7.402 11.973 6.464 11.036C5.527 10.098 5 8.826 5 7.5M10 12.5L10 17.5M6.667 17.5L13.333 17.5" />,
-);
-export const ShoppingIcon = drawIcon(
-  { box: 20, stroke: 1.542 },
-  <path d="M7.5 8.333L7.5 5C7.5 4.337 7.763 3.701 8.232 3.232C8.701 2.763 9.337 2.5 10 2.5C10.663 2.5 11.299 2.763 11.768 3.232C12.237 3.701 12.5 4.337 12.5 5L12.5 8.333M3.75 5.833L16.25 5.833L17.5 17.5L2.5 17.5L3.75 5.833Z" />,
-);
-export const BeautyIcon = drawIcon(
-  { box: 20, stroke: 1.542 },
-  <path d="M7.5 5C7.5 6.381 6.381 7.5 5 7.5C3.619 7.5 2.5 6.381 2.5 5C2.5 3.619 3.619 2.5 5 2.5C6.381 2.5 7.5 3.619 7.5 5Z M7.5 15C7.5 16.381 6.381 17.5 5 17.5C3.619 17.5 2.5 16.381 2.5 15C2.5 13.619 3.619 12.5 5 12.5C6.381 12.5 7.5 13.619 7.5 15Z M6.667 6.667L17.5 17.5M6.667 13.333L17.5 2.5" />,
-);
-export const ExperienceIcon = drawIcon(
-  { box: 20, stroke: 1.542 },
-  <>
-    <path d="M10 1.667C7.79 1.667 5.67 2.545 4.107 4.107C2.545 5.67 1.667 7.79 1.667 10C1.667 12.21 2.545 14.33 4.107 15.893C5.67 17.455 7.79 18.333 10 18.333C14.167 18.333 9.167 13.333 13.333 13.333L15 13.333C20.833 13.333 18.333 1.667 10 1.667Z" />
-    <path
-      d="M5.833 8.333L5.917 8.333M9.167 5.417L9.25 5.417M13.333 6.667L13.417 6.667M5.833 12.5L5.917 12.5"
-      strokeWidth={2.333}
-    />
-  </>,
-);
-export const StayIcon = drawIcon(
-  { box: 20, stroke: 1.542 },
-  <path d="M1.667 15.833L1.667 4.167M1.667 12.5L18.333 12.5M18.333 12.5L18.333 15.833M18.333 12.5L18.333 10C18.333 9.116 17.982 8.268 17.357 7.643C16.732 7.018 15.884 6.667 15 6.667L10 6.667L10 12.5 M7.667 8.333C7.667 9.346 6.846 10.167 5.833 10.167C4.821 10.167 4 9.346 4 8.333C4 7.321 4.821 6.5 5.833 6.5C6.846 6.5 7.667 7.321 7.667 8.333Z" />,
-);
-export const ShopIcon = drawIcon(
-  { box: 20, stroke: 1.542 },
-  <path d="M4.167 10.833V17.5H15.833V10.833M2.5 8.333V7.5L4.167 2.5H15.833L17.5 7.5V8.333C17.5 8.996 17.237 9.632 16.768 10.101C16.299 10.57 15.663 10.833 15 10.833C14.337 10.833 13.701 10.57 13.232 10.101C12.763 9.632 12.5 8.996 12.5 8.333C12.5 8.996 12.237 9.632 11.768 10.101C11.299 10.57 10.663 10.833 10 10.833C9.337 10.833 8.701 10.57 8.232 10.101C7.763 9.632 7.5 8.996 7.5 8.333C7.5 8.996 7.237 9.632 6.768 10.101C6.299 10.57 5.663 10.833 5 10.833C4.337 10.833 3.701 10.57 3.232 10.101C2.763 9.632 2.5 8.996 2.5 8.333Z" />,
-);
+export const FoodIcon = drawCategoryIcon("food");
+export const CafeIcon = drawCategoryIcon("cafe");
+export const BarIcon = drawCategoryIcon("bar");
+export const ShoppingIcon = drawCategoryIcon("shopping");
+export const BeautyIcon = drawCategoryIcon("beauty");
+export const ExperienceIcon = drawCategoryIcon("experience");
+export const StayIcon = drawCategoryIcon("stay");
+export const ShopIcon = drawCategoryIcon("other");
 
 /** The entry of the navigation for the screen that is shown. */
 export const MapCurrentIcon = drawIcon(

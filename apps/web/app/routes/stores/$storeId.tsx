@@ -75,6 +75,7 @@ const loadStorePage = createServerFn({ method: "GET" })
     return {
       kind: "Public" as const,
       shared,
+      previewRevision: store.previewRevision,
       record,
       // Awaited, because the status and the head of the page depend on it.
       StoreDetail: await renderServerComponent(
@@ -83,6 +84,8 @@ const loadStorePage = createServerFn({ method: "GET" })
     };
   });
 
+const previewPathOf = (storeId: string, revision: string) =>
+  `/og/${encodeURIComponent(storeId)}/${encodeURIComponent(revision)}`;
 const pathOf = (storeId: string) => `/stores/${encodeURIComponent(storeId)}`;
 
 export const Route = createFileRoute("/stores/$storeId")({
@@ -91,13 +94,18 @@ export const Route = createFileRoute("/stores/$storeId")({
     const config = match.context?.config;
     if (!config || !loaderData) return {};
     if (loaderData.kind === "Moved") {
-      return buildHead(config, { path: pathOf(loaderData.storeId) });
+      return buildHead(config, {
+        path: pathOf(loaderData.storeId),
+        // Of no revision, so that nothing keeps the image for long.
+        ogImage: previewPathOf(loaderData.storeId, "latest"),
+      });
     }
     const { name, category, address } = loaderData.shared;
     return buildHead(config, {
       title: `${name} | ${config.siteName}`,
       description: summaryOf(category, areaOf(address)),
       path: pathOf(params.storeId),
+      ogImage: previewPathOf(params.storeId, loaderData.previewRevision),
     });
   },
   component: StorePage,

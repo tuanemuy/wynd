@@ -1,9 +1,13 @@
+/// <reference path="./wasm.d.ts" />
 import type {
   D1Database,
+  Fetcher,
   R2Bucket,
   RateLimit,
   SendEmail,
 } from "@cloudflare/workers-types";
+import webpDecoder from "@jsquash/webp/codec/dec/webp_dec.wasm";
+import { createAssetReader } from "@repo/core/adapters/cloudflare/assets";
 import { createCloudflareMailer } from "@repo/core/adapters/cloudflare/mailer";
 import { createRateLimiter } from "@repo/core/adapters/cloudflare/rateLimiter";
 import {
@@ -15,6 +19,7 @@ import { createInstagramLinkProfileSource } from "@repo/core/adapters/instagram/
 import { createInstagramOwnerIdentityProvider } from "@repo/core/adapters/instagram/ownerIdentityProvider";
 import { NoLinkProfileSource } from "@repo/core/adapters/none/linkProfileSource";
 import { createNoOwnerIdentityProvider } from "@repo/core/adapters/none/ownerIdentityProvider";
+import { createPreviewRenderer } from "@repo/core/adapters/preview/previewRenderer";
 import { createR2ImageStorage } from "@repo/core/adapters/r2/imageStorage";
 import { createR2MapArchive } from "@repo/core/adapters/r2/mapArchive";
 import { createSampleLinkProfileSource } from "@repo/core/adapters/sample/linkProfileSource";
@@ -32,6 +37,7 @@ import { RandomTokenGenerator } from "@repo/core/adapters/system/tokenGenerator"
 import { content } from "@repo/core/config";
 import type { LinkProfileSource } from "@repo/core/domain/store/ports/linkProfileSource";
 import { ownerCallbackUrlOf } from "@repo/core/lib/ownerUrl";
+import resvg from "@resvg/resvg-wasm/index_bg.wasm";
 import { ConsoleLogger } from "../ports/logger";
 import type { Container } from "./types";
 
@@ -40,6 +46,8 @@ export type ServerEnv = Readonly<{
   DB: D1Database;
   IMAGES: R2Bucket;
   MAP: R2Bucket;
+  /** The static files, with the fonts of the preview images. */
+  ASSETS: Fetcher;
   GUEST_LIMITER: RateLimit;
   INTAKE_LIMITER: RateLimit;
   LOGIN_LIMITER: RateLimit;
@@ -69,6 +77,9 @@ export type ServerEnv = Readonly<{
   META_APP_SECRET?: string;
   META_LOGIN_CONFIG_ID?: string;
 }>;
+
+/** Where `apps/web/vite/previewFonts.ts` puts them. */
+const PREVIEW_FONTS_PATH = "/preview-fonts/";
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
 
@@ -187,6 +198,7 @@ function ownerSignInOf(
 }
 
 export function createContainer(env: ServerEnv): Container {
+  const mapArchive = createR2MapArchive(env.MAP);
   return {
     config: { ...content, appUrl: env.APP_URL },
     clock: SystemClock,
@@ -203,7 +215,12 @@ export function createContainer(env: ServerEnv): Container {
     images: createR2ImageStorage(env.IMAGES, ConsoleLogger),
     profiles: linkProfileSourceOf(env),
     places: createD1PlaceDirectory(env.DB, ConsoleLogger),
-    mapArchive: createR2MapArchive(env.MAP),
+    mapArchive,
+    previewRenderer: createPreviewRenderer(
+      mapArchive,
+      createAssetReader(env.ASSETS, PREVIEW_FONTS_PATH),
+      { resvg, webpDecoder },
+    ),
     repositories: createD1Repositories(env.DB),
     unitsOfWork: createD1UnitsOfWork(env.DB),
   };

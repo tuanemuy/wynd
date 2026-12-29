@@ -5,6 +5,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
 import rsc from "@vitejs/plugin-rsc";
 import { defineConfig } from "vite";
+import { previewFonts } from "./vite/previewFonts.ts";
 import { serverFnDiscovery } from "./vite/serverFnDiscovery.ts";
 
 // The deploy scripts name the stage's config here: `wrangler deploy`
@@ -16,6 +17,7 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   plugins: [
+    previewFonts(),
     tailwindcss(),
     cloudflare({
       ...(WRANGLER_CONFIG ? { configPath: WRANGLER_CONFIG } : {}),

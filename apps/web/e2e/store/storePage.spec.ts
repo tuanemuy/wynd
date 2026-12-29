@@ -293,3 +293,35 @@ test("the images are served for good, and unknown ones are not found", async ({
     expect((await request.get(`/images/${key}`)).status()).toBe(404);
   }
 });
+
+test("a link to a store carries a preview image of the store", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await page.goto("/stores/seed-mizune");
+  const meta = (name: string) =>
+    page
+      .locator(`meta[property="${name}"], meta[name="${name}"]`)
+      .getAttribute("content");
+  expect(await meta("og:image:width")).toBe("1200");
+  expect(await meta("og:image:height")).toBe("630");
+  expect(await meta("twitter:card")).toBe("summary_large_image");
+  const url = (await meta("og:image")) ?? "";
+  expect(url).toContain(`${baseURL}/og/seed-mizune/`);
+  expect(await meta("twitter:image")).toBe(url);
+
+  const image = await request.get(url);
+  expect(image.status()).toBe(200);
+  expect(image.headers()).toMatchObject({
+    "content-type": "image/png",
+    "cache-control": "public, max-age=31536000, immutable",
+  });
+  const body = await image.body();
+  expect([body.readUInt32BE(16), body.readUInt32BE(20)]).toEqual([1200, 630]);
+
+  const merged = await request.get("/og/seed-merged/old");
+  expect(await merged.body()).toEqual(body);
+  expect(merged.headers()["cache-control"]).toBe("public, max-age=300");
+  expect((await request.get("/og/seed-withdrawn/old")).status()).toBe(404);
+});

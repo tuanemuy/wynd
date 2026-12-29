@@ -6,7 +6,7 @@ export type HeadOverrides = Readonly<{
   title?: string;
   description?: string;
   path?: string;
-  /** 1200x630. */
+  /** A PNG of 1200x630. */
   ogImage?: string;
   ogType?: "website" | "article";
 }>;
@@ -71,8 +71,13 @@ export function buildHead(
     const ogImage = joinUrl(config.appUrl, overrides.ogImage);
     meta.push(
       { property: "og:image", content: ogImage },
+      { property: "og:image:type", content: "image/png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: title },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:image", content: ogImage },
+      { name: "twitter:image:alt", content: title },
     );
   }
 

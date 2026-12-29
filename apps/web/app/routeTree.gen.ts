@@ -25,6 +25,7 @@ import { Route as OwnerCallbackRouteImport } from './routes/owner/callback'
 import { Route as OwnerSigninRouteImport } from './routes/owner/signin'
 import { Route as StoresStoreIdRouteImport } from './routes/stores/$storeId'
 import { Route as AdminStoresStoreIdRouteImport } from './routes/admin/stores.$storeId'
+import { Route as OgStoreIdRevisionRouteImport } from './routes/og/$storeId.$revision'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -106,6 +107,11 @@ const AdminStoresStoreIdRoute = AdminStoresStoreIdRouteImport.update({
   path: '/admin/stores/$storeId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OgStoreIdRevisionRoute = OgStoreIdRevisionRouteImport.update({
+  id: '/og/$storeId/$revision',
+  path: '/og/$storeId/$revision',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/owner/': typeof OwnerIndexRoute
   '/admin/stores/$storeId': typeof AdminStoresStoreIdRoute
+  '/og/$storeId/$revision': typeof OgStoreIdRevisionRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -142,6 +149,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/owner': typeof OwnerIndexRoute
   '/admin/stores/$storeId': typeof AdminStoresStoreIdRoute
+  '/og/$storeId/$revision': typeof OgStoreIdRevisionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -161,6 +169,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/owner/': typeof OwnerIndexRoute
   '/admin/stores/$storeId': typeof AdminStoresStoreIdRoute
+  '/og/$storeId/$revision': typeof OgStoreIdRevisionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -181,6 +190,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/owner/'
     | '/admin/stores/$storeId'
+    | '/og/$storeId/$revision'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -199,6 +209,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/owner'
     | '/admin/stores/$storeId'
+    | '/og/$storeId/$revision'
   id:
     | '__root__'
     | '/'
@@ -217,6 +228,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/owner/'
     | '/admin/stores/$storeId'
+    | '/og/$storeId/$revision'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -236,6 +248,7 @@ export interface RootRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   OwnerIndexRoute: typeof OwnerIndexRoute
   AdminStoresStoreIdRoute: typeof AdminStoresStoreIdRoute
+  OgStoreIdRevisionRoute: typeof OgStoreIdRevisionRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -352,6 +365,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoresStoreIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/og/$storeId/$revision': {
+      id: '/og/$storeId/$revision'
+      path: '/og/$storeId/$revision'
+      fullPath: '/og/$storeId/$revision'
+      preLoaderRoute: typeof OgStoreIdRevisionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -372,6 +392,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   OwnerIndexRoute: OwnerIndexRoute,
   AdminStoresStoreIdRoute: AdminStoresStoreIdRoute,
+  OgStoreIdRevisionRoute: OgStoreIdRevisionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

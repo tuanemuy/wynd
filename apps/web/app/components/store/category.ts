@@ -1,4 +1,5 @@
 import type { Category } from "@repo/core/domain/store/valueObject";
+import { CATEGORY_LOOK } from "@repo/core/look";
 import {
   BarIcon,
   BeautyIcon,
@@ -14,14 +15,14 @@ import {
 export const CATEGORY_DISPLAY: Readonly<
   Record<Category, Readonly<{ label: string; icon: Icon }>>
 > = {
-  food: { label: "ごはん", icon: FoodIcon },
-  cafe: { label: "カフェ・スイーツ", icon: CafeIcon },
-  bar: { label: "お酒", icon: BarIcon },
-  shopping: { label: "買い物", icon: ShoppingIcon },
-  beauty: { label: "美容", icon: BeautyIcon },
-  experience: { label: "体験・アート", icon: ExperienceIcon },
-  stay: { label: "泊まる", icon: StayIcon },
-  other: { label: "その他", icon: ShopIcon },
+  food: { label: CATEGORY_LOOK.food.label, icon: FoodIcon },
+  cafe: { label: CATEGORY_LOOK.cafe.label, icon: CafeIcon },
+  bar: { label: CATEGORY_LOOK.bar.label, icon: BarIcon },
+  shopping: { label: CATEGORY_LOOK.shopping.label, icon: ShoppingIcon },
+  beauty: { label: CATEGORY_LOOK.beauty.label, icon: BeautyIcon },
+  experience: { label: CATEGORY_LOOK.experience.label, icon: ExperienceIcon },
+  stay: { label: CATEGORY_LOOK.stay.label, icon: StayIcon },
+  other: { label: CATEGORY_LOOK.other.label, icon: ShopIcon },
 };
 
 /** "カフェ・スイーツ · 木屋町三条", or the category alone. */
