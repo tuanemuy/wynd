@@ -1,4 +1,5 @@
-import type { OwnedStore, PreviewedStore } from "./action";
+import type { PreviewedStore } from "@/components/store/SharePreview";
+import type { OwnedStore } from "./action";
 
 /** The store of an owner. It has a page, so that nothing of it is missing. */
 export type ManagedStoreView = OwnedStore &

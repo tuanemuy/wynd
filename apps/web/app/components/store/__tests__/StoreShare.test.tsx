@@ -12,7 +12,8 @@ const URL_TO_SEND = "https://wynd.example/stores/1";
 const store: SharedStore = {
   name: "喫茶 水音",
   category: "cafe",
-  area: "木屋町三条",
+  address: "京都府京都市中京区木屋町三条12",
+  location: { lat: 35.0089, lng: 135.7663 },
   iconUrl: null,
   photoUrl: null,
   closed: false,
@@ -23,13 +24,37 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open(navigator: object) {
+function open(navigator: object, shown: Partial<SharedStore> = {}) {
   vi.stubGlobal("navigator", navigator);
-  render(<StoreShare store={store} url={URL_TO_SEND} />);
+  render(<StoreShare store={{ ...store, ...shown }} url={URL_TO_SEND} />);
   fireEvent.click(screen.getByRole("button", { name: "お店を共有" }));
 }
 const button = (name: string) => screen.getByRole("button", { name });
 const isOpen = () => screen.queryByText("リンクをコピー") !== null;
+
+it("shows the map with the area for a store without a photo", () => {
+  open({});
+  const preview = screen.getByRole("region", { name: "共有プレビュー" });
+  expect(preview.textContent).toContain(
+    "カフェ・スイーツ · 京都市中京区 木屋町三条",
+  );
+  expect(preview.textContent).not.toContain("閉店");
+  expect(document.querySelector("img")).toBeNull();
+});
+
+it("tells that a store without a photo is closed", () => {
+  open({}, { closed: true });
+  expect(
+    screen.getByRole("region", { name: "共有プレビュー" }).textContent,
+  ).toContain("閉店 · カフェ・スイーツ");
+});
+
+it("shows the photo of a store that has one", () => {
+  open({}, { photoUrl: "/images/p" });
+  expect(screen.queryByRole("region", { name: "共有プレビュー" })).toBeNull();
+  expect(document.querySelector("img")?.getAttribute("src")).toBe("/images/p");
+  expect(screen.getByText("掲載中")).toBeTruthy();
+});
 
 it("opens the share menu of the device with the link", async () => {
   const share = vi.fn(async () => {});

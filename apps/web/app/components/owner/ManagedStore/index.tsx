@@ -3,7 +3,7 @@
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { stateOf, summaryOfListing } from "@/components/admin/display";
-import { areaOf } from "@/components/store/area";
+import { SharePreview } from "@/components/store/SharePreview";
 import { StoreShare } from "@/components/store/StoreShare";
 import { StoreStateCard } from "@/components/store/StoreStateCard";
 import { buttonClass } from "@/components/ui/Button";
@@ -16,7 +16,6 @@ import { Sheet } from "@/components/ui/Sheet";
 import { WorkScreen } from "@/components/ui/WorkScreen";
 import type { ManagedStoreView } from "../managed";
 import { BACK } from "../OwnerVerification";
-import { SharePreview } from "../SharePreview";
 
 /** What an owner does with the state of the store. */
 export type StateChange =
@@ -97,7 +96,8 @@ export function ManagedStore({
 }) {
   const [choosing, setChoosing] = useState(false);
   const [asked, setAsked] = useState<Asked | null>(null);
-  const { id, name, category, address, iconUrl, photoUrl, state } = store;
+  const { id, name, category, address, location, iconUrl, photoUrl, state } =
+    store;
   const { caption, changes } = CHOICES[state];
   // A review is the work of the admins.
   const { label, tone } = stateOf({ ...store, awaitingReview: false });
@@ -161,7 +161,8 @@ export function ManagedStore({
               store={{
                 name,
                 category,
-                area: areaOf(address),
+                address,
+                location,
                 iconUrl,
                 photoUrl,
                 closed: state === "closed",

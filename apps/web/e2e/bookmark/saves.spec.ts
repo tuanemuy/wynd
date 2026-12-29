@@ -87,6 +87,10 @@ const SCREENS: readonly [string, SampleUser | null, string][] = [
   ["/saves", null, "No saved places yet"],
   ["/visits", "sample-regular", "November"],
   ["/visits", null, "No check-ins yet"],
+  ["/saves", "sample-plain", "1回チェックイン"],
+  ["/saves?view=map", "sample-plain", "3回チェックイン"],
+  ["/saves", "sample-mixed", "1回チェックイン"],
+  ["/visits", "sample-mixed", "November"],
   ["/stores/seed-mizune", "sample-regular", "3回チェックイン"],
   ["/stores/seed-long-name", "sample-ended", "1回チェックイン"],
 ];

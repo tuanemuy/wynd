@@ -499,6 +499,33 @@ type SampleSave = Readonly<{
   memo?: string;
 }>;
 
+const samplesOf = (
+  cafe: string,
+  letters: string,
+  records: string,
+): readonly SampleSave[] => [
+  {
+    storeId: StoreId.create(cafe),
+    savedAt: new Date("2026-12-12T05:00:00.000Z"),
+    visitedAt: [
+      new Date("2026-11-15T04:10:00.000Z"),
+      new Date("2026-12-02T06:30:00.000Z"),
+      new Date("2026-12-12T05:20:00.000Z"),
+    ],
+    memo: "窓際の席で、季節のケーキを。",
+  },
+  {
+    storeId: StoreId.create(letters),
+    savedAt: new Date("2026-12-05T05:00:00.000Z"),
+    memo: "活版印刷のカードを探す",
+  },
+  {
+    storeId: StoreId.create(records),
+    savedAt: new Date("2026-11-28T05:00:00.000Z"),
+    visitedAt: [new Date("2026-11-28T07:42:00.000Z")],
+  },
+];
+
 /**
  * Users with saves. The cookie `__Host-wynd-user` with the token as its value
  * opens the app as one of them.
@@ -511,28 +538,21 @@ export const SAMPLE_USERS: readonly Readonly<{
   {
     id: "seed-user-2",
     token: "sample-regular",
-    saves: [
-      {
-        storeId: StoreId.create("seed-mizune"),
-        savedAt: new Date("2026-12-12T05:00:00.000Z"),
-        visitedAt: [
-          new Date("2026-11-15T04:10:00.000Z"),
-          new Date("2026-12-02T06:30:00.000Z"),
-          new Date("2026-12-12T05:20:00.000Z"),
-        ],
-        memo: "窓際の席で、季節のケーキを。",
-      },
-      {
-        storeId: StoreId.create("seed-letters"),
-        savedAt: new Date("2026-12-05T05:00:00.000Z"),
-        memo: "活版印刷のカードを探す",
-      },
-      {
-        storeId: StoreId.create("seed-records"),
-        savedAt: new Date("2026-11-28T05:00:00.000Z"),
-        visitedAt: [new Date("2026-11-28T07:42:00.000Z")],
-      },
-    ],
+    saves: samplesOf("seed-mizune", "seed-letters", "seed-records"),
+  },
+  {
+    id: "seed-user-plain",
+    token: "sample-plain",
+    saves: samplesOf(
+      "seed-plain-mizune",
+      "seed-crowded-2",
+      "seed-plain-records",
+    ),
+  },
+  {
+    id: "seed-user-3",
+    token: "sample-mixed",
+    saves: samplesOf("seed-mizune", "seed-crowded-2", "seed-plain-records"),
   },
   {
     id: "seed-user-ended",

@@ -34,17 +34,18 @@ export function SavedStoreCard({
 }) {
   const { store } = props.save;
   if (!isPublic(store)) return <PrivateCard {...props} />;
-  return large && store.photoUrl !== null ? (
-    <LargeCard {...props} photoUrl={store.photoUrl} />
+  const { photoUrl } = store;
+  if (photoUrl === null) return <PlainCard {...props} />;
+  return large ? (
+    <LargeCard {...props} photoUrl={photoUrl} />
   ) : (
-    <CompactCard {...props} />
+    <CompactCard {...props} photoUrl={photoUrl} />
   );
 }
 
-function LargeCard({
-  photoUrl,
-  ...props
-}: Props & Readonly<{ photoUrl: string }>) {
+type PhotoProps = Props & Readonly<{ photoUrl: string }>;
+
+function LargeCard({ photoUrl, ...props }: PhotoProps) {
   const { store, storeId, memo } = props.save;
   return (
     <article className={`${linkedCardClass} rounded-20`}>
@@ -76,22 +77,18 @@ function LargeCard({
   );
 }
 
-function CompactCard(props: Props) {
+function CompactCard({ photoUrl, ...props }: PhotoProps) {
   const { store, storeId, memo } = props.save;
   return (
     <article
-      className={`${linkedCardClass} flex gap-3 rounded-20 p-3 ${memo === null ? "min-h-[134px]" : "min-h-[141px]"} ${store.photoUrl === null ? "" : "items-center"}`}
+      className={`${linkedCardClass} flex items-center gap-3 rounded-20 p-3 ${memo === null ? "min-h-[134px]" : "min-h-[141px]"}`}
     >
-      {store.photoUrl === null ? (
-        <StoreIcon category={store.category} iconUrl={store.iconUrl} />
-      ) : (
-        <img
-          src={store.photoUrl}
-          alt=""
-          loading="lazy"
-          className="h-[110px] w-[98px] shrink-0 rounded-12 bg-pale object-cover"
-        />
-      )}
+      <img
+        src={photoUrl}
+        alt=""
+        loading="lazy"
+        className="h-[110px] w-[98px] shrink-0 rounded-12 bg-pale object-cover"
+      />
       <Badge {...props} className="top-1" />
       <div className="flex min-w-0 grow flex-col self-stretch">
         <StoreTitle
@@ -109,6 +106,42 @@ function CompactCard(props: Props) {
           </span>
           <Actions {...props} className="-mr-1" />
         </div>
+      </div>
+    </article>
+  );
+}
+
+/** A store without a photo. */
+function PlainCard(props: Props) {
+  const { store, storeId, memo } = props.save;
+  return (
+    <article
+      className={`${linkedCardClass} rounded-20 px-4 pt-3.5 pb-[20.6px]`}
+    >
+      <Badge {...props} className="top-2" />
+      <div className="flex gap-3.5">
+        <StoreIcon
+          category={store.category}
+          iconUrl={store.iconUrl}
+          className="mt-0.5"
+        />
+        <div className="min-w-0 grow">
+          <StoreTitle
+            id={storeId}
+            name={titleOf(store)}
+            className="pr-11 text-section"
+          />
+          <p className="mt-2 text-control text-muted [word-spacing:2.5px]">
+            {savedSummaryOf(store)}
+          </p>
+        </div>
+      </div>
+      <Memo memo={memo} className="mt-[13px] pr-[43px] text-body" />
+      <div
+        className={`flex min-h-[18.4px] items-center text-control text-muted ${memo === null ? "mt-[13px]" : "mt-[7.2px]"}`}
+      >
+        <VisitCount {...props} />
+        <Actions {...props} className="-mt-[12.2px] -mr-2 -mb-[13.6px]" />
       </div>
     </article>
   );

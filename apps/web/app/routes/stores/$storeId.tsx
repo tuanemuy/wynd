@@ -61,7 +61,8 @@ const loadStorePage = createServerFn({ method: "GET" })
     const shared: SharedStore = {
       name: store.name,
       category: store.category,
-      area: areaOf(store.address),
+      address: store.address,
+      location: store.location,
       iconUrl: store.iconUrl,
       photoUrl: store.photoUrl,
       closed: store.closed,
@@ -91,10 +92,10 @@ export const Route = createFileRoute("/stores/$storeId")({
     if (loaderData.kind === "Moved") {
       return buildHead(config, { path: pathOf(loaderData.storeId) });
     }
-    const { name, category, area } = loaderData.shared;
+    const { name, category, address } = loaderData.shared;
     return buildHead(config, {
       title: `${name} | ${config.siteName}`,
-      description: summaryOf(category, area),
+      description: summaryOf(category, areaOf(address)),
       path: pathOf(params.storeId),
     });
   },

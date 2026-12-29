@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { useCurrentLocation } from "../currentLocation";
 import { MapLayer } from "../MapLayer";
 import type { MapHandle } from "../mapHandle";
@@ -12,9 +12,14 @@ import type { Range } from "../range";
  */
 export function MapPreview({
   range,
+  covered,
+  className = "h-[125px] rounded-16",
   children,
 }: {
   range: Range | null;
+  covered?: ComponentProps<typeof MapLayer>["covered"];
+  /** The height and the corners. */
+  className?: string;
   /** On top of the map. */
   children?: ReactNode;
 }) {
@@ -26,10 +31,11 @@ export function MapPreview({
     <div
       aria-hidden="true"
       inert
-      className="relative h-[125px] overflow-hidden rounded-16 bg-pale"
+      className={`relative overflow-hidden bg-pale ${className}`}
     >
       <MapLayer
         range={range}
+        {...(covered ? { covered } : {})}
         location={location}
         interactive={false}
         handle={handle}

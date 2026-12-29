@@ -272,6 +272,51 @@ test("an owner chooses the photo, replaces it and takes it away", async ({
   await expect(page.locator('main img[src^="/images/"]')).toHaveCount(0);
 });
 
+test("the photo goes from every screen when the verification is released", async ({
+  browser,
+  page,
+}) => {
+  await ownStore(page, newHandle(), "写真が外れる店");
+  const path = await pathOfStore(page);
+  await button(page, "写真を編集").click();
+  await page.getByLabel("写真のファイル").setInputFiles({
+    name: "photo.png",
+    mimeType: "image/png",
+    buffer: await picture(page, "teal"),
+  });
+  await expect(
+    page.getByRole("img", { name: "写真が外れる店の写真" }),
+  ).toHaveAttribute("src", /^\/images\//);
+
+  const visitor = await anotherDevice(browser);
+  const photos = visitor.locator('main img[src^="/images/"]');
+  await visitor.goto(path);
+  await Promise.all([
+    visitor.waitForResponse(SERVER_FUNCTIONS),
+    button(visitor, "チェックイン").click(),
+  ]);
+  const screens = [path, "/saves", "/visits"];
+  for (const screen of screens) {
+    await visitor.goto(screen);
+    await expect(photos, screen).toHaveCount(1);
+  }
+
+  await page.goto("/owner");
+  await openStates(page);
+  await answer(page, "本人確認を解除").click();
+  await confirm(page, "解除する");
+  await expect(button(page, "本人確認する")).toBeVisible();
+  for (const screen of screens) {
+    await visitor.goto(screen);
+    await expect(
+      heading(visitor, "写真が外れる店")
+        .or(visitor.getByRole("link", { name: "写真が外れる店" }))
+        .first(),
+    ).toBeVisible();
+    await expect(photos, screen).toHaveCount(0);
+  }
+});
+
 test("an owner closes, withdraws and releases the store", async ({
   browser,
   page,

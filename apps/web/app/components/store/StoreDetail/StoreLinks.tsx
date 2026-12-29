@@ -13,6 +13,7 @@ import {
   XIcon,
   YoutubeIcon,
 } from "@/components/ui/icons";
+import { AccessMap } from "./AccessMap";
 
 export const LINK_DISPLAY: Readonly<
   Record<StoreLink["kind"], Readonly<{ label: string; icon: Icon }>>
@@ -48,6 +49,11 @@ export function StoreLinks({ store }: { store: PublicStoreView }) {
           </li>
         );
       })}
+      {store.photoUrl === null ? (
+        <li>
+          <AccessMap name={store.name} location={store.location} />
+        </li>
+      ) : null}
       <li>
         <LinkRow
           href={store.googleMapsUrl}

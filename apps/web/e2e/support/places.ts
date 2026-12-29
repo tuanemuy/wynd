@@ -3,6 +3,8 @@ import type { Page } from "@playwright/test";
 /** Where the stores of `seed/stores.ts` are. */
 export const TOWN = { latitude: 35.0089, longitude: 135.7663 };
 export const CROWDED_TOWN = { latitude: 35.6595, longitude: 139.7005 };
+/** The stores here have no photos. */
+export const TOWN_WITHOUT_PHOTOS = { latitude: 34.7024, longitude: 135.4959 };
 export const NOWHERE = { latitude: 43, longitude: 142.5 };
 
 /** Where the map and its pins are. */

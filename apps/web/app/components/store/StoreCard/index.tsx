@@ -40,7 +40,7 @@ export function StoreCard({ store, look = "compact", save }: Props) {
         label={
           save.saved ? `${store.name}は保存済み` : `${store.name}を保存する`
         }
-        className={BADGE_PLACES[large ? look : "compact"]}
+        className={BADGE_PLACES[store.photoUrl === null ? "plain" : look]}
       />
     </article>
   );
@@ -50,6 +50,7 @@ const BADGE_PLACES = {
   featured: "top-2 right-[9px]",
   filtered: "top-2.5 right-2.5",
   compact: "top-1.5 right-2",
+  plain: "top-2 right-2",
 } as const;
 
 type PhotoProps = Readonly<{ store: NearbyStore; photoUrl: string }>;
@@ -153,15 +154,21 @@ function PhotoCard({ store, photoUrl }: PhotoProps) {
 
 function PlainCard({ store }: { store: NearbyStore }) {
   return (
-    <div className="flex min-h-[104px] items-center gap-3.5 px-4 py-3">
-      <StoreIcon category={store.category} iconUrl={store.iconUrl} />
+    <div className="flex min-h-[104px] items-center gap-3.5 px-4 pt-[22.8px] pb-[25.8px]">
+      <StoreIcon
+        category={store.category}
+        iconUrl={store.iconUrl}
+        className="mt-[3px]"
+      />
       <div className="min-w-0 grow">
-        <StoreTitle {...store} className="pr-9 text-card" />
-        <div className="mt-1.5 flex justify-between gap-4 text-muted">
-          <span className="truncate text-meta font-normal">
+        <StoreTitle {...store} className="pr-11 text-section" />
+        <div className="mt-[9px] flex justify-between gap-4 text-control text-muted">
+          <span className="truncate [word-spacing:2.5px]">
             {summaryOf(store.category, areaOf(store.address))}
           </span>
-          <Distance meters={store.distanceMeters} />
+          <span className="shrink-0 font-latin tracking-latin">
+            {displayDistance(store.distanceMeters)}
+          </span>
         </div>
       </div>
     </div>

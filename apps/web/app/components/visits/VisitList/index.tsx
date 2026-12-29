@@ -168,9 +168,11 @@ function VisitRow({
   return (
     <article className="relative flex min-h-[84px] items-center gap-3 rounded-16 bg-surface p-3 has-[a:active]:opacity-70 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-dock has-[a:hover]:bg-pale">
       {store.photoUrl === null ? (
-        <span className="flex size-[60px] shrink-0 items-center justify-center">
-          <StoreIcon category={store.category} iconUrl={store.iconUrl} />
-        </span>
+        <StoreIcon
+          category={store.category}
+          iconUrl={store.iconUrl}
+          size="wide"
+        />
       ) : (
         <img
           src={store.photoUrl}

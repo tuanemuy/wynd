@@ -84,7 +84,11 @@ function fit(
       duration,
     });
   } else if (!map.dragPan.isEnabled()) {
-    map.jumpTo({ center: range.center, zoom: PREVIEW_ZOOM });
+    map.jumpTo({
+      center: range.center,
+      zoom: PREVIEW_ZOOM,
+      padding: paddingOf(map, covered),
+    });
   } else if (range.zoom !== undefined) {
     // A range that was just taken is where the map is. Rounding would shift it.
     if (formatRange(rangeOn(map)) === formatRange(range)) return;

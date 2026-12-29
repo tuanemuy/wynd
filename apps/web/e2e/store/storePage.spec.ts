@@ -259,7 +259,13 @@ for (const width of WIDTHS) {
     page,
   }) => {
     await page.setViewportSize({ width, height: HEIGHT });
-    for (const id of ["records", "long-name", "closed", "no-such-store"]) {
+    for (const id of [
+      "records",
+      "long-name",
+      "closed",
+      "plain-mizune",
+      "no-such-store",
+    ]) {
       await page.goto(`/stores/seed-${id}`, { waitUntil: "networkidle" });
       expect(await layoutProblems(page), id).toEqual([]);
     }

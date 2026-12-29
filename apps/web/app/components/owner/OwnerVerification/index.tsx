@@ -6,6 +6,10 @@ import type { Notice } from "@/components/bookmark/notice";
 import { submitReportFn } from "@/components/store/action";
 import { areaOf } from "@/components/store/area";
 import { CATEGORY_DISPLAY, summaryOf } from "@/components/store/category";
+import {
+  type PreviewedStore,
+  SharePreview,
+} from "@/components/store/SharePreview";
 import { StoreStateCard } from "@/components/store/StoreStateCard";
 import { buttonClass } from "@/components/ui/Button";
 import { InstagramIcon, ShieldIcon } from "@/components/ui/icons";
@@ -15,8 +19,7 @@ import {
   RowTile,
 } from "@/components/ui/OptionRow";
 import { WorkScreen } from "@/components/ui/WorkScreen";
-import type { PreviewedStore, Registration } from "../action";
-import { SharePreview } from "../SharePreview";
+import type { Registration } from "../action";
 
 /** Leaves the app, for the page of the social service. */
 export const SIGN_IN_PATH = "/owner/signin";

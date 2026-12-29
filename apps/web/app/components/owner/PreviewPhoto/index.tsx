@@ -1,9 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
+import {
+  type PreviewedStore,
+  SharePreview,
+} from "@/components/store/SharePreview";
 import { buttonClass } from "@/components/ui/Button";
-import type { PreviewedStore } from "../action";
-import { SharePreview } from "../SharePreview";
 import { shrinkPhoto } from "../shrinkPhoto";
 
 /** Chooses the photo of the preview, or takes it away. */

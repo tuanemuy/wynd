@@ -43,4 +43,3 @@ export type OwnerPage = Awaited<ReturnType<typeof loadOwnerPageFn>>;
 type PageOf<K extends OwnerPage["kind"]> = Extract<OwnerPage, { kind: K }>;
 export type OwnedStore = PageOf<"Owned">["store"];
 export type Registration = PageOf<"Unregistered">["registration"];
-export type PreviewedStore = NonNullable<PageOf<"SignedOut">["store"]>;

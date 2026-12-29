@@ -1,23 +1,19 @@
 "use client";
 
-import type { Category } from "@repo/core/domain/store/valueObject";
 import { useRef, useState } from "react";
+import { areaOf } from "@/components/store/area";
 import { summaryOf } from "@/components/store/category";
-import { StoreIcon } from "@/components/store/StoreIcon";
+import {
+  type PreviewedStore,
+  SharePreview,
+} from "@/components/store/SharePreview";
 import { buttonClass } from "@/components/ui/Button";
 import { circleButtonClass } from "@/components/ui/CircleButton";
 import { ShareIcon } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/Sheet";
 import { Toast } from "@/components/ui/Toast";
 
-export type SharedStore = Readonly<{
-  name: string;
-  category: Category;
-  area: string | null;
-  iconUrl: string | null;
-  photoUrl: string | null;
-  closed: boolean;
-}>;
+export type SharedStore = PreviewedStore & Readonly<{ closed: boolean }>;
 
 /** The browser rejects with this when the user leaves the share menu. */
 const isAbort = (error: unknown) =>
@@ -90,7 +86,11 @@ export function StoreShare({
         {trigger === "circle" ? <ShareIcon /> : "共有する"}
       </button>
       <Sheet open={open} title="お店を共有" onClose={() => setOpen(false)}>
-        <SharedStoreCard store={store} />
+        {store.photoUrl === null ? (
+          <SharePreview store={store} className="mt-4 rounded-16" />
+        ) : (
+          <SharedStoreCard store={store} photoUrl={store.photoUrl} />
+        )}
         {failure === null ? null : (
           <div role="alert" className="mt-4 text-meta">
             <p>{failure}</p>
@@ -121,18 +121,20 @@ export function StoreShare({
   );
 }
 
-function SharedStoreCard({ store }: { store: SharedStore }) {
+function SharedStoreCard({
+  store,
+  photoUrl,
+}: {
+  store: SharedStore;
+  photoUrl: string;
+}) {
   return (
     <div className="mt-5 flex items-center gap-3 rounded-20 bg-surface p-3">
-      {store.photoUrl === null ? (
-        <StoreIcon category={store.category} iconUrl={store.iconUrl} />
-      ) : (
-        <img
-          src={store.photoUrl}
-          alt=""
-          className="size-20 shrink-0 rounded-12 bg-pale object-cover"
-        />
-      )}
+      <img
+        src={photoUrl}
+        alt=""
+        className="size-20 shrink-0 rounded-12 bg-pale object-cover"
+      />
       <div className="min-w-0">
         <p className="text-caption text-muted">
           {store.closed ? "閉店" : "掲載中"}
@@ -141,7 +143,7 @@ function SharedStoreCard({ store }: { store: SharedStore }) {
           {store.name}
         </p>
         <p className="mt-0.5 truncate text-meta font-normal text-muted">
-          {summaryOf(store.category, store.area)}
+          {summaryOf(store.category, areaOf(store.address))}
         </p>
       </div>
     </div>
