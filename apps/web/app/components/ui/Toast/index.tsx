@@ -11,6 +11,9 @@ const PLACES = {
   /** On a screen without the navigation. */
   bottom:
     "fixed inset-x-0 bottom-[max(42px,env(safe-area-inset-bottom))] z-20 mx-auto max-w-[480px] px-[15px]",
+  /** The same, where the screen ends higher. */
+  higher:
+    "fixed inset-x-0 bottom-[max(56px,env(safe-area-inset-bottom))] z-20 mx-auto max-w-[480px] px-[15px]",
   /** Above the sheet of a form that is 514px high, or at the top. */
   overForm:
     "fixed inset-x-0 bottom-[min(590px,calc(100dvh-63px))] z-20 mx-auto max-w-[480px] px-[15px]",

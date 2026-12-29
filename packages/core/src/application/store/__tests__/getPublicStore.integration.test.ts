@@ -52,6 +52,7 @@ describe("getPublicStore", () => {
         name: "港珈琲",
         category: "cafe",
         address: "東京都台東区谷中1-2-3",
+        location: { ...minato.place.location },
         iconUrl: container.images.publicUrl(K),
         photoUrl: null,
         bio: "谷中の珈琲店",

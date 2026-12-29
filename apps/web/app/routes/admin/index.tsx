@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { AddStore } from "@/components/admin/AddStore";
-import { AdminRequired, AdminScreen } from "@/components/admin/AdminScreen";
+import { AdminRequired } from "@/components/admin/AdminRequired";
 import { loadListingsFn } from "@/components/admin/action";
 import { Listings } from "@/components/admin/Listings";
 import { SearchField } from "@/components/admin/SearchField";
@@ -10,6 +10,7 @@ import { validateListingsSearch } from "@/components/admin/search";
 import { Deferred } from "@/components/ui/Deferred";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { LoadingCards } from "@/components/ui/LoadingCard";
+import { WorkScreen } from "@/components/ui/WorkScreen";
 import { buildHead } from "@/presentation/head";
 import { useReconcile } from "@/presentation/reconcile";
 
@@ -62,19 +63,19 @@ function ListingsPage() {
     <Deferred
       promise={listings}
       fallback={
-        <AdminScreen title={TITLE}>
+        <WorkScreen title={TITLE}>
           {searchField(q)}
           <div className="mt-3">
             <LoadingCards />
           </div>
-        </AdminScreen>
+        </WorkScreen>
       }
     >
       {(result) =>
         result.kind === "Forbidden" ? (
           <AdminRequired title={TITLE} />
         ) : (
-          <AdminScreen title={TITLE}>
+          <WorkScreen title={TITLE}>
             {searchField(result.kind === "Search" ? result.query : null)}
             <div className="mt-3">
               <Listings
@@ -102,7 +103,7 @@ function ListingsPage() {
               open={adding.open}
               onClose={() => setAdding({ ...adding, open: false })}
             />
-          </AdminScreen>
+          </WorkScreen>
         )
       }
     </Deferred>
@@ -112,8 +113,8 @@ function ListingsPage() {
 function ListingsFailure() {
   const reload = useReconcile();
   return (
-    <AdminScreen title={TITLE}>
+    <WorkScreen title={TITLE}>
       <LoadFailure onRetry={reload} />
-    </AdminScreen>
+    </WorkScreen>
   );
 }

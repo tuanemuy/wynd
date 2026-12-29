@@ -7,10 +7,10 @@ import type {
 import { type Ref, useId, useState } from "react";
 import { buttonClass } from "@/components/ui/Button";
 import { ResultCard } from "@/components/ui/ResultCard";
+import { SectionHeading } from "@/components/ui/SectionHeading";
 import { nameOf } from "../display";
 import { ListingCard } from "../ListingCard";
 import { SearchField } from "../SearchField";
-import { SectionHeading } from "../SectionHeading";
 
 /** Finds the store that a duplicate becomes a part of. */
 export function MergeStore({

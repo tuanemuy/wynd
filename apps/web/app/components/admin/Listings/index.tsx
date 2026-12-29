@@ -5,9 +5,9 @@ import { placeNameOf } from "@/components/store/area";
 import { buttonClass } from "@/components/ui/Button";
 import { ContactIcon } from "@/components/ui/icons";
 import { ResultCard } from "@/components/ui/ResultCard";
+import { SectionCount, SectionHeading } from "@/components/ui/SectionHeading";
 import type { Listings as ListingsResult } from "../action";
 import { countOf, foundAs, reportSummary, waitingFor } from "../display";
-import { SectionCount, SectionHeading } from "../SectionHeading";
 import { StoreRow } from "../StoreRow";
 
 /** What waits for an admin, or the stores of a search. */

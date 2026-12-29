@@ -4,7 +4,7 @@ import {
   useCanGoBack,
   useRouter,
 } from "@tanstack/react-router";
-import { AdminRequired, AdminScreen } from "@/components/admin/AdminScreen";
+import { AdminRequired } from "@/components/admin/AdminRequired";
 import { loadListingFn, loadListingsFn } from "@/components/admin/action";
 import { Listing } from "@/components/admin/Listing";
 import { ListingCard } from "@/components/admin/ListingCard";
@@ -15,6 +15,7 @@ import { Deferred } from "@/components/ui/Deferred";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { LoadingCards } from "@/components/ui/LoadingCard";
 import { ResultCard } from "@/components/ui/ResultCard";
+import { WorkScreen } from "@/components/ui/WorkScreen";
 import { buildHead } from "@/presentation/head";
 import { useReconcile } from "@/presentation/reconcile";
 
@@ -60,9 +61,9 @@ function ListingPage() {
       key={storeId}
       promise={page}
       fallback={
-        <AdminScreen title={TITLE} back={BACK}>
+        <WorkScreen title={TITLE} back={BACK}>
           <LoadingCards />
-        </AdminScreen>
+        </WorkScreen>
       }
     >
       {({ listing, found }) => {
@@ -71,7 +72,7 @@ function ListingPage() {
             return <AdminRequired title={TITLE} />;
           case "NotFound":
             return (
-              <AdminScreen title={TITLE} back={BACK}>
+              <WorkScreen title={TITLE} back={BACK}>
                 <ResultCard
                   title="No places found"
                   action={
@@ -82,11 +83,11 @@ function ListingPage() {
                 >
                   リンクが無効です。
                 </ResultCard>
-              </AdminScreen>
+              </WorkScreen>
             );
           case "Moved":
             return (
-              <AdminScreen title={TITLE} back={BACK}>
+              <WorkScreen title={TITLE} back={BACK}>
                 <MovedStore
                   storeId={listing.store.id}
                   to="/admin/stores/$storeId"
@@ -94,7 +95,7 @@ function ListingPage() {
                 >
                   <ListingCard store={listing.store} look="target" />
                 </MovedStore>
-              </AdminScreen>
+              </WorkScreen>
             );
           case "Found":
             return (
@@ -133,8 +134,8 @@ function ListingPage() {
 function ListingFailure() {
   const reload = useReconcile();
   return (
-    <AdminScreen title={TITLE} back={BACK}>
+    <WorkScreen title={TITLE} back={BACK}>
       <LoadFailure onRetry={reload} />
-    </AdminScreen>
+    </WorkScreen>
   );
 }

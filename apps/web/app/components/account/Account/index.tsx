@@ -1,6 +1,9 @@
 "use client";
 
+import { useNavigate } from "@tanstack/react-router";
 import type { RefObject } from "react";
+import { ShopIcon } from "@/components/ui/icons";
+import { OptionRow } from "@/components/ui/OptionRow";
 import { LoginForm } from "../LoginForm";
 import { ProfileCard } from "../ProfileCard";
 import type { Profile } from "../profile";
@@ -18,13 +21,28 @@ export function Account({
   /** Takes the focus where the focused control goes away. */
   heading: RefObject<HTMLElement | null>;
 }) {
-  return profile ? (
-    <ProfileCard
-      profile={profile}
-      linkFailed={linkFailed}
-      onLoggedOut={() => heading.current?.focus()}
-    />
-  ) : (
-    <LoginForm linkFailed={linkFailed} />
+  const navigate = useNavigate();
+  return (
+    <>
+      {profile ? (
+        <ProfileCard
+          profile={profile}
+          linkFailed={linkFailed}
+          onLoggedOut={() => heading.current?.focus()}
+        />
+      ) : (
+        <LoginForm linkFailed={linkFailed} />
+      )}
+      <div className="mt-3">
+        <OptionRow
+          icon={ShopIcon}
+          title="店舗ページを編集"
+          caption="オーナーの方はInstagramで本人確認"
+          onSelect={() => navigate({ to: "/owner" })}
+          look="action"
+          tile="small"
+        />
+      </div>
+    </>
   );
 }

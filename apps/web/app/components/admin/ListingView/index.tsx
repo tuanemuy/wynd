@@ -12,9 +12,9 @@ import {
   optionRowClass,
   RowTile,
 } from "@/components/ui/OptionRow";
+import { SectionCount, SectionHeading } from "@/components/ui/SectionHeading";
 import { countOf, REPORT_LABELS, reportedAt } from "../display";
 import { ListingCard } from "../ListingCard";
-import { SectionCount, SectionHeading } from "../SectionHeading";
 
 /** A store with what is known of it, its links and its open reports. */
 export function ListingView({

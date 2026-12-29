@@ -19,7 +19,7 @@ import { circleButtonClass } from "@/components/ui/CircleButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DotsIcon } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/Sheet";
-import { AdminScreen } from "../AdminScreen";
+import { WorkScreen } from "@/components/ui/WorkScreen";
 import { closeReportFn, manageStoreFn } from "../action";
 import { nameOf, REPORT_LABELS } from "../display";
 import { ListingCard } from "../ListingCard";
@@ -301,7 +301,7 @@ export function Listing({
 
   if (task === "merge") {
     return (
-      <AdminScreen title="Merge places" back={BACK}>
+      <WorkScreen title="Merge places" back={BACK}>
         <MergeStore
           store={store}
           query={query}
@@ -313,7 +313,7 @@ export function Listing({
         />
         {confirmation}
         {notices}
-      </AdminScreen>
+      </WorkScreen>
     );
   }
   if (task !== null) {
@@ -321,7 +321,7 @@ export function Listing({
     const isChosen =
       store.category !== "other" || !store.state.startsWith("awaiting");
     return (
-      <AdminScreen
+      <WorkScreen
         title={title}
         storeName={task === "register" ? undefined : name}
         back={BACK}
@@ -353,11 +353,11 @@ export function Listing({
           onCancel={onLeave}
         />
         {notices}
-      </AdminScreen>
+      </WorkScreen>
     );
   }
   return (
-    <AdminScreen
+    <WorkScreen
       title="Listing review"
       back={BACK}
       action={
@@ -420,6 +420,6 @@ export function Listing({
       </Sheet>
       {confirmation}
       {notices}
-    </AdminScreen>
+    </WorkScreen>
   );
 }

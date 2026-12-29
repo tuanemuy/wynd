@@ -16,9 +16,13 @@ import { Route as SavesRouteImport } from './routes/saves'
 import { Route as ShareRouteImport } from './routes/share'
 import { Route as VisitsRouteImport } from './routes/visits'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as DevInstagramRouteImport } from './routes/dev/instagram'
 import { Route as DevMailsRouteImport } from './routes/dev/mails'
 import { Route as ImagesKeyRouteImport } from './routes/images/$key'
 import { Route as MapTilesDotpmtilesRouteImport } from './routes/map/tiles[.]pmtiles'
+import { Route as OwnerIndexRouteImport } from './routes/owner/index'
+import { Route as OwnerCallbackRouteImport } from './routes/owner/callback'
+import { Route as OwnerSigninRouteImport } from './routes/owner/signin'
 import { Route as StoresStoreIdRouteImport } from './routes/stores/$storeId'
 import { Route as AdminStoresStoreIdRouteImport } from './routes/admin/stores.$storeId'
 
@@ -57,6 +61,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/admin/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DevInstagramRoute = DevInstagramRouteImport.update({
+  id: '/dev/instagram',
+  path: '/dev/instagram',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DevMailsRoute = DevMailsRouteImport.update({
   id: '/dev/mails',
   path: '/dev/mails',
@@ -70,6 +79,21 @@ const ImagesKeyRoute = ImagesKeyRouteImport.update({
 const MapTilesDotpmtilesRoute = MapTilesDotpmtilesRouteImport.update({
   id: '/map/tiles.pmtiles',
   path: '/map/tiles.pmtiles',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OwnerIndexRoute = OwnerIndexRouteImport.update({
+  id: '/owner/',
+  path: '/owner/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OwnerCallbackRoute = OwnerCallbackRouteImport.update({
+  id: '/owner/callback',
+  path: '/owner/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OwnerSigninRoute = OwnerSigninRouteImport.update({
+  id: '/owner/signin',
+  path: '/owner/signin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StoresStoreIdRoute = StoresStoreIdRouteImport.update({
@@ -90,11 +114,15 @@ export interface FileRoutesByFullPath {
   '/saves': typeof SavesRoute
   '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
+  '/dev/instagram': typeof DevInstagramRoute
   '/dev/mails': typeof DevMailsRoute
   '/images/$key': typeof ImagesKeyRoute
   '/map/tiles.pmtiles': typeof MapTilesDotpmtilesRoute
+  '/owner/callback': typeof OwnerCallbackRoute
+  '/owner/signin': typeof OwnerSigninRoute
   '/stores/$storeId': typeof StoresStoreIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/owner/': typeof OwnerIndexRoute
   '/admin/stores/$storeId': typeof AdminStoresStoreIdRoute
 }
 export interface FileRoutesByTo {
@@ -104,11 +132,15 @@ export interface FileRoutesByTo {
   '/saves': typeof SavesRoute
   '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
+  '/dev/instagram': typeof DevInstagramRoute
   '/dev/mails': typeof DevMailsRoute
   '/images/$key': typeof ImagesKeyRoute
   '/map/tiles.pmtiles': typeof MapTilesDotpmtilesRoute
+  '/owner/callback': typeof OwnerCallbackRoute
+  '/owner/signin': typeof OwnerSigninRoute
   '/stores/$storeId': typeof StoresStoreIdRoute
   '/admin': typeof AdminIndexRoute
+  '/owner': typeof OwnerIndexRoute
   '/admin/stores/$storeId': typeof AdminStoresStoreIdRoute
 }
 export interface FileRoutesById {
@@ -119,11 +151,15 @@ export interface FileRoutesById {
   '/saves': typeof SavesRoute
   '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
+  '/dev/instagram': typeof DevInstagramRoute
   '/dev/mails': typeof DevMailsRoute
   '/images/$key': typeof ImagesKeyRoute
   '/map/tiles.pmtiles': typeof MapTilesDotpmtilesRoute
+  '/owner/callback': typeof OwnerCallbackRoute
+  '/owner/signin': typeof OwnerSigninRoute
   '/stores/$storeId': typeof StoresStoreIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/owner/': typeof OwnerIndexRoute
   '/admin/stores/$storeId': typeof AdminStoresStoreIdRoute
 }
 export interface FileRouteTypes {
@@ -135,11 +171,15 @@ export interface FileRouteTypes {
     | '/saves'
     | '/share'
     | '/visits'
+    | '/dev/instagram'
     | '/dev/mails'
     | '/images/$key'
     | '/map/tiles.pmtiles'
+    | '/owner/callback'
+    | '/owner/signin'
     | '/stores/$storeId'
     | '/admin/'
+    | '/owner/'
     | '/admin/stores/$storeId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -149,11 +189,15 @@ export interface FileRouteTypes {
     | '/saves'
     | '/share'
     | '/visits'
+    | '/dev/instagram'
     | '/dev/mails'
     | '/images/$key'
     | '/map/tiles.pmtiles'
+    | '/owner/callback'
+    | '/owner/signin'
     | '/stores/$storeId'
     | '/admin'
+    | '/owner'
     | '/admin/stores/$storeId'
   id:
     | '__root__'
@@ -163,11 +207,15 @@ export interface FileRouteTypes {
     | '/saves'
     | '/share'
     | '/visits'
+    | '/dev/instagram'
     | '/dev/mails'
     | '/images/$key'
     | '/map/tiles.pmtiles'
+    | '/owner/callback'
+    | '/owner/signin'
     | '/stores/$storeId'
     | '/admin/'
+    | '/owner/'
     | '/admin/stores/$storeId'
   fileRoutesById: FileRoutesById
 }
@@ -178,11 +226,15 @@ export interface RootRouteChildren {
   SavesRoute: typeof SavesRoute
   ShareRoute: typeof ShareRoute
   VisitsRoute: typeof VisitsRoute
+  DevInstagramRoute: typeof DevInstagramRoute
   DevMailsRoute: typeof DevMailsRoute
   ImagesKeyRoute: typeof ImagesKeyRoute
   MapTilesDotpmtilesRoute: typeof MapTilesDotpmtilesRoute
+  OwnerCallbackRoute: typeof OwnerCallbackRoute
+  OwnerSigninRoute: typeof OwnerSigninRoute
   StoresStoreIdRoute: typeof StoresStoreIdRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  OwnerIndexRoute: typeof OwnerIndexRoute
   AdminStoresStoreIdRoute: typeof AdminStoresStoreIdRoute
 }
 
@@ -237,6 +289,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dev/instagram': {
+      id: '/dev/instagram'
+      path: '/dev/instagram'
+      fullPath: '/dev/instagram'
+      preLoaderRoute: typeof DevInstagramRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dev/mails': {
       id: '/dev/mails'
       path: '/dev/mails'
@@ -256,6 +315,27 @@ declare module '@tanstack/react-router' {
       path: '/map/tiles.pmtiles'
       fullPath: '/map/tiles.pmtiles'
       preLoaderRoute: typeof MapTilesDotpmtilesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/owner/': {
+      id: '/owner/'
+      path: '/owner'
+      fullPath: '/owner/'
+      preLoaderRoute: typeof OwnerIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/owner/callback': {
+      id: '/owner/callback'
+      path: '/owner/callback'
+      fullPath: '/owner/callback'
+      preLoaderRoute: typeof OwnerCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/owner/signin': {
+      id: '/owner/signin'
+      path: '/owner/signin'
+      fullPath: '/owner/signin'
+      preLoaderRoute: typeof OwnerSigninRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stores/$storeId': {
@@ -282,11 +362,15 @@ const rootRouteChildren: RootRouteChildren = {
   SavesRoute: SavesRoute,
   ShareRoute: ShareRoute,
   VisitsRoute: VisitsRoute,
+  DevInstagramRoute: DevInstagramRoute,
   DevMailsRoute: DevMailsRoute,
   ImagesKeyRoute: ImagesKeyRoute,
   MapTilesDotpmtilesRoute: MapTilesDotpmtilesRoute,
+  OwnerCallbackRoute: OwnerCallbackRoute,
+  OwnerSigninRoute: OwnerSigninRoute,
   StoresStoreIdRoute: StoresStoreIdRoute,
   AdminIndexRoute: AdminIndexRoute,
+  OwnerIndexRoute: OwnerIndexRoute,
   AdminStoresStoreIdRoute: AdminStoresStoreIdRoute,
 }
 export const routeTree = rootRouteImport

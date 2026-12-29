@@ -1,8 +1,15 @@
 /** What the screen says about an operation, and what can be done next. */
 export type Notice = Readonly<{
   message: string;
-  action: "close" | "reload" | "visits" | "saves" | "retry" | "choose";
-  /** For the actions `retry` and `choose`. */
+  action:
+    | "close"
+    | "reload"
+    | "visits"
+    | "saves"
+    | "retry"
+    | "choose"
+    | "reopen";
+  /** For the actions `retry`, `choose` and `reopen`. */
   retry?: () => void;
 }>;
 

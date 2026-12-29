@@ -25,6 +25,8 @@ const LOOKS = {
 } as const;
 type Look = keyof typeof LOOKS;
 
+const TILE_ICON = { small: 20, round: 19.62 } as const;
+
 /** The look of a row, for a `<button>` or a link around `OptionRowContent`. */
 export const optionRowClass = (look: Look) =>
   `flex w-full items-center gap-3.5 rounded-control bg-surface pr-[19px] pl-[13px] text-left hover:bg-pale active:opacity-70 ${LOOKS[look].row}`;
@@ -32,15 +34,17 @@ export const optionRowClass = (look: Look) =>
 /** Holds the icon or the picture at the start of a row. */
 export function RowTile({
   plain = false,
+  round = false,
   children,
 }: {
   /** For what has a background of its own. */
   plain?: boolean;
+  round?: boolean;
   children: ReactNode;
 }) {
   return (
     <span
-      className={`flex size-[42px] shrink-0 items-center justify-center overflow-hidden rounded-12 ${plain ? "" : "bg-canvas"}`}
+      className={`flex size-[42px] shrink-0 items-center justify-center overflow-hidden ${round ? "rounded-999" : "rounded-12"} ${plain ? "" : "bg-canvas"}`}
     >
       {children}
     </span>
@@ -85,6 +89,7 @@ export function OptionRow({
   icon: RowIcon,
   onSelect,
   look = "place",
+  tile = "icon",
   ...content
 }: {
   icon: Icon;
@@ -92,17 +97,20 @@ export function OptionRow({
   caption?: string;
   onSelect: () => void;
   look?: Look;
+  /** Some icons are small in every look. */
+  tile?: "icon" | keyof typeof TILE_ICON;
 }) {
+  const { iconSize, iconClass } =
+    tile === "icon"
+      ? LOOKS[look]
+      : { iconSize: TILE_ICON[tile], iconClass: "" };
   return (
     <button type="button" onClick={onSelect} className={optionRowClass(look)}>
       <OptionRowContent
         {...content}
         leading={
-          <RowTile>
-            <RowIcon
-              size={LOOKS[look].iconSize}
-              className={LOOKS[look].iconClass}
-            />
+          <RowTile round={tile === "round"}>
+            <RowIcon size={iconSize} className={iconClass} />
           </RowTile>
         }
       />

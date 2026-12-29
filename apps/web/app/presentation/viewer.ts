@@ -27,16 +27,18 @@ const USER_COOKIE = "__Host-wynd-user";
 /** The longest that browsers keep a cookie. The session has no end. */
 const COOKIE_DAYS = 400;
 
+/** For a cookie that no script reads and no other site sends along. */
+export const COOKIE = {
+  httpOnly: true,
+  secure: true,
+  sameSite: "lax",
+  path: "/",
+} as const;
+
 const readToken = () => getCookie(USER_COOKIE) || null;
 
 const setToken = (token: string, maxAge: number) =>
-  setCookie(USER_COOKIE, token, {
-    httpOnly: true,
-    secure: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge,
-  });
+  setCookie(USER_COOKIE, token, { ...COOKIE, maxAge });
 
 const keepToken = (token: string) =>
   setToken(token, COOKIE_DAYS * 24 * 60 * 60);
@@ -63,7 +65,7 @@ export async function withUser<T>(
 
 const addressOfDevice = () => getRequestHeader("cf-connecting-ip") ?? "unknown";
 
-/** Counts a save by URL. `false` when the address has sent too many. */
+/** Counts what makes calls to other services. `false` when the address has sent too many. */
 export function allowsIntake(container: Container): Promise<boolean> {
   return container.intakeLimiter.allows(addressOfDevice());
 }

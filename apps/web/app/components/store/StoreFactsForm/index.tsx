@@ -48,6 +48,7 @@ type Errors = Readonly<{
 /** Where a store is and what it is, typed over what is known of it. */
 export function StoreFactsForm({
   known,
+  source,
   submitLabel,
   busy,
   onSubmit,
@@ -60,6 +61,8 @@ export function StoreFactsForm({
     category: Category | null;
     location: Location | null;
   }>;
+  /** Where what is known comes from. */
+  source?: string;
   submitLabel: string;
   busy: boolean;
   onSubmit: (
@@ -121,9 +124,15 @@ export function StoreFactsForm({
         submit();
       }}
     >
-      <p className="text-meta font-normal text-muted">
-        公式SNSと照らし合わせて確認してください。
-      </p>
+      {source === undefined ? (
+        <p className="text-meta font-normal text-muted">
+          公式SNSと照らし合わせて確認してください。
+        </p>
+      ) : (
+        <p className="text-meta font-normal [overflow-wrap:anywhere] [word-spacing:2.5px]">
+          {source}
+        </p>
+      )}
       <TextField
         ref={nameField}
         className="mt-4 -mr-2.5"

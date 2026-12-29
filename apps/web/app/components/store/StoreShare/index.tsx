@@ -26,10 +26,13 @@ const isAbort = (error: unknown) =>
 export function StoreShare({
   store,
   url,
+  trigger = "circle",
 }: {
   store: SharedStore;
   /** The one to send, with the origin. */
   url: string;
+  /** What opens the sheet: an icon on top of the page, or a whole button. */
+  trigger?: "circle" | "button";
 }) {
   const [open, setOpen] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -77,12 +80,14 @@ export function StoreShare({
     <>
       <button
         type="button"
-        aria-label="お店を共有"
+        aria-label={trigger === "circle" ? "お店を共有" : undefined}
         aria-haspopup="dialog"
         onClick={openSheet}
-        className={circleButtonClass}
+        className={
+          trigger === "circle" ? circleButtonClass : buttonClass("primary")
+        }
       >
-        <ShareIcon />
+        {trigger === "circle" ? <ShareIcon /> : "共有する"}
       </button>
       <Sheet open={open} title="お店を共有" onClose={() => setOpen(false)}>
         <SharedStoreCard store={store} />

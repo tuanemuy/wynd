@@ -2,12 +2,9 @@
 
 import { REPORT_KINDS, type ReportKind } from "@repo/core/domain/report/entity";
 import { startTransition, useActionState, useId, useState } from "react";
-import { NoticeToast } from "@/components/bookmark/NoticeToast";
 import type { Notice } from "@/components/bookmark/notice";
 import { buttonClass } from "@/components/ui/Button";
-import { circleButtonClass } from "@/components/ui/CircleButton";
-import { CheckIcon, DotsIcon } from "@/components/ui/icons";
-import { Sheet } from "@/components/ui/Sheet";
+import { CheckIcon } from "@/components/ui/icons";
 import { submitReportFn } from "../action";
 
 const KIND_LABELS: Readonly<Record<ReportKind, string>> = {
@@ -25,44 +22,6 @@ const NOT_REPORTABLE: Notice = {
 
 /** Lets anyone tell what is wrong with a store. */
 export function StoreReport({
-  storeId,
-  name,
-}: {
-  storeId: string;
-  name: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
-  return (
-    <>
-      <button
-        type="button"
-        aria-label="誤りを報告"
-        aria-haspopup="dialog"
-        onClick={() => {
-          setNotice(null);
-          setOpen(true);
-        }}
-        className={circleButtonClass}
-      >
-        <DotsIcon />
-      </button>
-      <Sheet open={open} title="誤りを報告" onClose={() => setOpen(false)}>
-        <ReportForm
-          storeId={storeId}
-          name={name}
-          onDone={(outcome) => {
-            setOpen(false);
-            setNotice(outcome);
-          }}
-        />
-      </Sheet>
-      <NoticeToast notice={notice} onDone={() => setNotice(null)} />
-    </>
-  );
-}
-
-function ReportForm({
   storeId,
   name,
   onDone,

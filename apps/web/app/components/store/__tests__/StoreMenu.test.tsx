@@ -5,7 +5,7 @@ import {
   renderInRouter,
 } from "@/components/bookmark/__tests__/renderInRouter";
 import { submitReportFn } from "../action";
-import { StoreReport } from "../StoreReport";
+import { StoreMenu } from "../StoreMenu";
 
 vi.mock("../action", () => ({ submitReportFn: vi.fn() }));
 
@@ -24,8 +24,9 @@ const choose = (name: string) =>
 const answer = (kind: string) =>
   vi.mocked(submitReportFn).mockResolvedValue({ kind } as never);
 const open = async () => {
-  await renderInRouter(<StoreReport storeId="s" name="喫茶 水音" />);
-  await tap("誤りを報告");
+  await renderInRouter(<StoreMenu storeId="s" name="喫茶 水音" />);
+  await tap("その他の操作");
+  await tap("誤りを報告する");
 };
 const sheet = () => screen.queryByRole("dialog");
 
@@ -95,4 +96,16 @@ it.each([
       name: "その他（重複登録など）",
     }).checked,
   ).toBe(true);
+});
+
+it.each([
+  [/^店舗ページを編集/, "/owner?store=s"],
+  ["周辺のお店を探す", "/"],
+])("leads elsewhere: %s", async (name, href) => {
+  const router = await renderInRouter(<StoreMenu storeId="s" name="水音" />);
+  const go = vi.spyOn(router, "navigate").mockResolvedValue();
+  await tap("その他の操作");
+  await act(async () => screen.getByRole("button", { name }).click());
+  const [[to] = []] = go.mock.calls;
+  expect(to && router.buildLocation(to).href).toBe(href);
 });

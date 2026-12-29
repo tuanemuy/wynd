@@ -260,7 +260,8 @@ test("a report of a visitor is closed by an admin", async ({
   await register(page, name);
 
   await visitor.goto(path.replace("/admin", ""));
-  await button(visitor, "誤りを報告").click();
+  await button(visitor, "その他の操作").click();
+  await answer(visitor, "誤りを報告する").click();
   await answer(visitor, "報告を送る").click();
   await expect(visitor.getByText("報告の種類を選んでください。")).toBeVisible();
   await dialog(visitor).getByLabel("閉店している").check();
@@ -287,7 +288,8 @@ test("a report of a visitor is closed by an admin", async ({
   await answer(page, "登録しない").click();
   await answer(page, "登録しない").click();
   await expect(button(page, "登録する")).toBeVisible();
-  await button(visitor, "誤りを報告").click();
+  await button(visitor, "その他の操作").click();
+  await answer(visitor, "誤りを報告する").click();
   await dialog(visitor).getByLabel("お店ではない").check();
   await answer(visitor, "報告を送る").click();
   await expect(visitor.getByText("報告を送れませんでした")).toBeVisible();

@@ -11,6 +11,7 @@ export type PublicStoreView = Readonly<{
   name: string;
   category: Category;
   address: string;
+  location: Readonly<{ lat: number; lng: number }>;
   iconUrl: string | null;
   photoUrl: string | null;
   bio: string | null;
@@ -35,6 +36,10 @@ const toView = (store: PublicStore, images: ImageStorage): PublicStoreView => ({
   name: store.name,
   category: store.category,
   address: store.place.address,
+  location: {
+    lat: store.place.location.lat,
+    lng: store.place.location.lng,
+  },
   ...imageUrls(store, images),
   bio: store.profile?.bio ?? null,
   links: store.links.map(({ kind, url, handle }) => ({ kind, url, handle })),
