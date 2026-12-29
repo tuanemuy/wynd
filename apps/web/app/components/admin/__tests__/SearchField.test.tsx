@@ -28,12 +28,14 @@ const show = (query: string) =>
       onChoose={() => {}}
     />,
   );
-const pause = () => act(() => vi.advanceTimersByTimeAsync(300));
+const pause = (ms = 300) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 it("asks once for what was typed, after a pause", async () => {
   await show("");
   fireEvent.change(field(), { target: { value: "な" } });
+  await pause(100);
   fireEvent.change(field(), { target: { value: " なぎ " } });
+  await pause(100);
   expect(onQuery).not.toHaveBeenCalled();
   await pause();
   expect(onQuery.mock.calls).toEqual([["なぎ"]]);

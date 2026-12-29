@@ -174,6 +174,19 @@ describe("a change", () => {
     expect(noticeText()).toBe(notice);
   });
 
+  it.each([
+    ["Closed", 1],
+    ["NotFound", 1],
+    ["VersionConflict", 0],
+    ["Conflict", 0],
+  ])("loads the store again, unless someone else has changed it: %s", async (kind, times) => {
+    answer(kind);
+    const router = await show();
+    const load = vi.spyOn(router, "invalidate");
+    await tap("掲載の変更", "閉店にする", "閉店にする");
+    expect(load).toHaveBeenCalledTimes(times);
+  });
+
   it("tells of a failure", async () => {
     vi.mocked(manageStoreFn).mockRejectedValue(new Error("offline"));
     await show({ store: listing({ state: "closed" }) });
@@ -300,7 +313,8 @@ describe("the facts", () => {
     ["InvalidName", "店名は100文字以内の1行で入力してください。", "保存する"],
   ])("stay after %s", async (kind, message, label) => {
     answer(kind);
-    await show({ task: "edit" });
+    const router = await show({ task: "edit" });
+    const load = vi.spyOn(router, "invalidate");
     write("住所", "京都市");
     await tap("保存する");
     expect(alerts()).toEqual([message]);
@@ -308,6 +322,7 @@ describe("the facts", () => {
       screen.getByRole<HTMLInputElement>("textbox", { name: "住所" }).value,
     ).toBe("京都市");
     expect(button(label)).toBeDefined();
+    expect(load).not.toHaveBeenCalled();
     expect(onLeave).not.toHaveBeenCalled();
     expect(noticeText()).toBe("");
   });
