@@ -9,6 +9,7 @@
 - [Wrangler config layout](#wrangler-config-layout)
 - [One-time Cloudflare resource creation](#one-time-cloudflare-resource-creation)
 - [Secrets and vars](#secrets-and-vars)
+- [Login mails](#login-mails)
 - [Deployment](#deployment)
 - [D1 migrations](#d1-migrations)
 - [Map, locations and places](#map-locations-and-places)
@@ -95,7 +96,7 @@ pnpm --filter @repo/web exec wrangler secret put MY_SECRET --config wrangler.pro
 | `INSTAGRAM_USER_ID`      | The id of our own professional Instagram account, which asks about the others                                                             |
 | `INSTAGRAM_ACCESS_TOKEN` | A token of a system user with `instagram_basic`, `instagram_manage_insights` and `pages_read_engagement` for the Page of that account |
 
-The local config sets `sample`, which knows only the made-up accounts of `packages/core/src/adapters/sample/linkProfileSource.ts`. A Worker whose `APP_URL` is not local refuses it.
+The local config sets `sample`, which knows only the made-up accounts of `packages/core/src/adapters/sample/linkProfileSource.ts`. A Worker whose `APP_URL` is not local refuses it. `none` asks no service and needs no secret: a store saved by the URL of an account then waits for an admin to complete it.
 
 `pnpm test:unit` checks the adapter against a stub of the API. With credentials, it checks the real one as well:
 
@@ -103,6 +104,21 @@ The local config sets `sample`, which knows only the made-up accounts of `packag
 INSTAGRAM_USER_ID=… INSTAGRAM_ACCESS_TOKEN=… INSTAGRAM_TEST_ACCOUNT=<a professional account> \
   pnpm vitest run --project unit packages/core/src/adapters/instagram
 ```
+
+## Login mails
+
+`MAILER` says what sends the login links.
+
+| `MAILER`     | What happens to a mail                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cloudflare` | [Cloudflare Email Service](https://developers.cloudflare.com/email-service/) sends it from `MAIL_FROM`, through the `EMAIL` binding         |
+| `sample`     | The Worker keeps it in memory. `GET /dev/mails?to=<address>` returns the mails to an address. Mails to `unavailable@example.com` fail. Local only |
+
+Before the first deployment, set up the domain of `MAIL_FROM` for Email Sending in the Cloudflare dashboard. Its DNS has to be on Cloudflare. Without the Workers Paid plan, mails reach only the verified addresses of the account. `allowed_sender_addresses` of the binding names the same address as `MAIL_FROM`.
+
+A mail that fails is logged as `Sending a login link failed` with the error code of the service, and never with the address or the link. To send a real mail before a release, deploy staging and log in there.
+
+`/login` completes a login with a POST from the page, so a mail scanner that only fetches the link leaves it usable.
 
 ## Deployment
 
@@ -159,7 +175,7 @@ pnpm db:execute:staging --file=/tmp/places.sql
 
 ## Rate limits
 
-`GUEST_LIMITER` limits how many guests one IP address starts, and `INTAKE_LIMITER` how many stores it saves by URL, by the `[[ratelimits]]` of each config. Cloudflare counts per location, so it holds back a flood and is no exact limit. A `namespace_id` is shared by the Workers of an account: give each stage its own.
+`GUEST_LIMITER` limits how many guests one IP address starts, and `INTAKE_LIMITER` how many stores it saves by URL. `LOGIN_LIMITER` limits how many login links it asks for, and `LOGIN_EMAIL_LIMITER` how many one email gets. They are set by the `[[ratelimits]]` of each config. Cloudflare counts per location, so it holds back a flood and is no exact limit. A `namespace_id` is shared by the Workers of an account: give each stage its own.
 
 ## Scheduled jobs
 
