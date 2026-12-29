@@ -101,7 +101,7 @@ function Photo({
 function ClosedLabel({ className = "" }: { className?: string }) {
   return (
     <span
-      className={`flex h-[37px] items-center rounded-12 bg-dock px-[18px] text-body text-surface ${className}`}
+      className={`flex h-[37px] items-center rounded-12 bg-dock px-[18px] text-body-strong text-surface ${className}`}
     >
       閉店
     </span>
