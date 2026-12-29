@@ -11,8 +11,12 @@ declare global {
       MAP: R2Bucket;
       GUEST_LIMITER: RateLimit;
       INTAKE_LIMITER: RateLimit;
+      LOGIN_LIMITER: RateLimit;
+      LOGIN_EMAIL_LIMITER: RateLimit;
+      EMAIL: SendEmail;
       APP_URL: string;
       LINK_PROFILE_SOURCE: string;
+      MAILER: string;
       MIGRATIONS: D1Migration[];
     }
   }

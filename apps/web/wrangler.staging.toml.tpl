@@ -25,8 +25,17 @@ binding = "ASSETS"
 
 [vars]
 APP_URL = "${APP_URL}"
-# Needs the secrets INSTAGRAM_USER_ID and INSTAGRAM_ACCESS_TOKEN.
+# Needs the secrets INSTAGRAM_USER_ID and INSTAGRAM_ACCESS_TOKEN. "none" asks
+# no service, and needs none.
 LINK_PROFILE_SOURCE = "instagram"
+MAILER = "cloudflare"
+# An address of a domain that is set up for Email Service.
+MAIL_FROM = "noreply@maku-ja.com"
+
+# Sends the mails with the login links.
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["noreply@maku-ja.com"]
 
 [[d1_databases]]
 binding = "DB"
@@ -55,6 +64,18 @@ simple = { limit = 30, period = 60 }
 name = "INTAKE_LIMITER"
 namespace_id = "1012"
 simple = { limit = 20, period = 60 }
+
+# How many login links one address may ask for, and one email may get, so that
+# no one floods a mailbox.
+[[ratelimits]]
+name = "LOGIN_LIMITER"
+namespace_id = "1022"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "LOGIN_EMAIL_LIMITER"
+namespace_id = "1032"
+simple = { limit = 2, period = 60 }
 
 # Must list exactly the crons of `SCHEDULE` in app/worker/cloudflare/handlers.ts.
 [triggers]

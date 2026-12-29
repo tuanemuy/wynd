@@ -1,4 +1,5 @@
 import type { LoginLinkRepository } from "@repo/core/domain/account/ports/loginLinkRepository";
+import type { Mailer } from "@repo/core/domain/account/ports/mailer";
 import type { TokenGenerator } from "@repo/core/domain/account/ports/tokenGenerator";
 import type { UserRepository } from "@repo/core/domain/account/ports/userRepository";
 import type { UserSessionRepository } from "@repo/core/domain/account/ports/userSessionRepository";
@@ -18,6 +19,7 @@ import type { StoreTx } from "@repo/core/domain/store/transaction";
 import type { SurveyRepository } from "@repo/core/domain/survey/ports/surveyRepository";
 import type { SurveyTx } from "@repo/core/domain/survey/transaction";
 import type { Logger } from "../ports/logger";
+import type { Mailbox } from "../ports/mailbox";
 import type { MapArchive } from "../ports/mapArchive";
 import type { RateLimiter } from "../ports/rateLimiter";
 
@@ -59,6 +61,13 @@ export type Container = Readonly<{
   guestLimiter: RateLimiter;
   /** For saves by URL, which ask other services, by the same address. */
   intakeLimiter: RateLimiter;
+  /** For the mails with login links, by the address they are asked from. */
+  loginLimiter: RateLimiter;
+  /** For the same mails, by the email they go to. */
+  loginEmailLimiter: RateLimiter;
+  mailer: Mailer;
+  /** What the made-up mailer kept. `null` with the real one. */
+  mailbox: Mailbox | null;
   images: ImageStorage;
   profiles: LinkProfileSource;
   places: PlaceDirectory;

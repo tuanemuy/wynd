@@ -44,12 +44,28 @@ describe.each([
     expect(limits.map(([, name, namespace]) => [name, namespace])).toEqual([
       ["GUEST_LIMITER", `100${stage}`],
       ["INTAKE_LIMITER", `101${stage}`],
+      ["LOGIN_LIMITER", `102${stage}`],
+      ["LOGIN_EMAIL_LIMITER", `103${stage}`],
     ]);
   });
 
   it("reads made-up accounts only locally", () => {
     const [, source] = /^LINK_PROFILE_SOURCE = "(\w+)"/m.exec(toml) ?? [];
     expect(source).toBe(file === "wrangler.toml" ? "sample" : "instagram");
+  });
+
+  it("mails only once deployed, from the one address it may use", () => {
+    const [, mailer] = /^MAILER = "(\w+)"/m.exec(toml) ?? [];
+    const [, from] = /^MAIL_FROM = "(.+)"/m.exec(toml) ?? [];
+    const [, allowed] =
+      /^\[\[send_email\]\]\nname = "EMAIL"\nallowed_sender_addresses = \["(.+)"\]/m.exec(
+        toml,
+      ) ?? [];
+    expect([mailer, from, allowed]).toEqual(
+      file === "wrangler.toml"
+        ? ["sample", undefined, undefined]
+        : ["cloudflare", "noreply@maku-ja.com", "noreply@maku-ja.com"],
+    );
   });
 
   it("declares a single Worker", () => {

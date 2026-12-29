@@ -25,6 +25,8 @@ binding = "ASSETS"
 APP_URL = "http://localhost:3000"
 # Made-up accounts. `serverCloudflare.ts` refuses them outside a local machine.
 LINK_PROFILE_SOURCE = "sample"
+# Keeps the mails instead of sending them: GET /dev/mails?to=<address>
+MAILER = "sample"
 
 [[d1_databases]]
 binding = "DB"
@@ -53,6 +55,18 @@ simple = { limit = 10000, period = 60 }
 [[ratelimits]]
 name = "INTAKE_LIMITER"
 namespace_id = "1011"
+simple = { limit = 10000, period = 60 }
+
+# How many login links one address may ask for, and one email may get, so that
+# no one floods a mailbox.
+[[ratelimits]]
+name = "LOGIN_LIMITER"
+namespace_id = "1021"
+simple = { limit = 10000, period = 60 }
+
+[[ratelimits]]
+name = "LOGIN_EMAIL_LIMITER"
+namespace_id = "1031"
 simple = { limit = 10000, period = 60 }
 
 # Must list exactly the crons of `SCHEDULE` in app/worker/cloudflare/handlers.ts.

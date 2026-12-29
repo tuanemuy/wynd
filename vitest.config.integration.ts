@@ -33,11 +33,21 @@ export default defineConfig({
             namespace_id: "2",
             simple: { limit: 2, period: 60 },
           },
+          LOGIN_LIMITER: {
+            namespace_id: "3",
+            simple: { limit: 3, period: 60 },
+          },
+          LOGIN_EMAIL_LIMITER: {
+            namespace_id: "4",
+            simple: { limit: 2, period: 60 },
+          },
         },
+        email: { send_email: [{ name: "EMAIL" }] },
         bindings: {
           MIGRATIONS: migrations,
           APP_URL: "http://localhost:3000",
           LINK_PROFILE_SOURCE: "sample",
+          MAILER: "sample",
         },
       },
     }),
