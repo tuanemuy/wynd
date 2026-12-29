@@ -1,6 +1,6 @@
 # デザイントークン
 
-wynd のフレームで使われている値。「変数」は `get_variable_defs` が返したもの、「スタイル」はテキストスタイル、「実測」は PNG の画素か座標から求めたもの。実測の角丸と線は ±1px の誤差を含み、確定するには Figma の値の確認が要る。
+wynd のフレームで使われている値。「変数」は `get_variable_defs` が返したもの、「スタイル」はテキストスタイル、「実測」は PNG の画素か座標から求めたもの。下の表に「Figma の値」とあるものは、ノードから読んだ値。
 
 ## 色
 
@@ -18,7 +18,7 @@ wynd のフレームで使われている値。「変数」は `get_variable_def
 | --color-done | #30DC42 | 変数 source-done |
 | --color-urgent | #E01D22 | 変数 source-urgent |
 | --color-selected | #20201F | 実測。同じ値の変数が無い。選択ピンと、表示の切り替えの選択側 |
-| --color-scrim | 約 rgba(10, 9, 9, .30) | 実測。#FFFFFF が #B6B6B6、#EFEDEC が #ABA9A9 になる |
+| --color-scrim | rgba(10, 9, 9, .30) | Figma の値。ink の 30% |
 
 #000000 で描かれた文字は `--color-ink` に寄せる。
 
@@ -53,7 +53,9 @@ wynd のフレームで使われている値。「変数」は `get_variable_def
 | トークン | 値 | 出所 |
 | --- | --- | --- |
 | --radius-8・12・16・20・999 | 8・12・16・20・999 | 変数 |
-| --radius-control | 約 14.7 | 実測。ボタンと入力欄。12×1.2264 と推定 |
+| --radius-control | 14.717 | Figma の値。ボタン・入力欄・一覧の行 |
+| --radius-card | 18.396 | Figma の値。大きい店のカード |
+| --radius-sheet | 28 | Figma の値。シートの上の角 |
 
 カード・シートの上の角・ダイアログ・トースト・一覧の行は 20、骨組みの写真は 8。端末の枠の約 36 は実装しない。
 
@@ -61,16 +63,16 @@ wynd のフレームで使われている値。「変数」は `get_variable_def
 
 | トークン | 値 | 出所 |
 | --- | --- | --- |
-| --shadow-raised | 0 4px 12px rgba(10, 9, 9, .10) | 実測からの推定 |
-
-通常ピンと現在地ボタンの影は未測定。
+| --shadow-raised | 0 4px 14px rgba(46, 41, 33, .12) | Figma の値。検索・絞り込み・表示の切り替え・現在地のボタン |
+| --shadow-card | 0 4px 15px rgba(33, 31, 26, .12) | Figma の値。店のカード |
+| --shadow-pin | 0 3px 7px rgba(33, 29, 26, .14) | Figma の値。地図のピン |
 
 ## 線
 
 | トークン | 値 | 出所 |
 | --- | --- | --- |
 | --border-hairline | 1px | 実測。区切り線・保存とチェックインの枠・検索欄のエラー |
-| --border-field | 約 1.5px | 実測。フォーカス（dock）と入力欄のエラー（urgent） |
+| --border-field | 1.5px | Figma の値。フォーカス（dock）・入力欄のエラー（urgent）・未選択の枠（muted） |
 
 ## 大きさ
 

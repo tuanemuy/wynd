@@ -25,7 +25,6 @@
 
 ## 画面
 
-- 保存の画面で「行った」を選んだが、その保存がほかの端末で外されていて、店が保存できない店だったとき（`recordVisit` の `NotSavable`）の状態／pages/index.md#保存「記録できない」
 - `addStoreByUrl` が `Conflict` を返したときの状態／pages/index.md#確認の一覧
 - `cancelSurvey` が `Conflict` を返したときの状態／pages/index.md#自動調査
 - ログアウトした後に移る状態／pages/index.md#アカウント

@@ -2,7 +2,7 @@
 
 目標: 利用者が周辺の店を探し、保存し、送れて、店の人と管理者が店を管理できる wynd を、`spec/` の全範囲で動かし、統合検証まで終える。範囲は [brief.md](brief.md)、判断は [design.md](design.md)。
 
-現在地: P3 を検証中、P2 の修正を再読中、P4 を実装中、Figma の正確な値を取得中。障害なし。次: P5。 done 1 / 33。review 6。更新 2026-12-29T01:47:50+00:00
+現在地: P2・P3 の反例を修正中、P4 を検証中、Figma の正確な値を取得中。障害なし。次: P5。 done 2 / 33。review 6。更新 2026-12-29T02:44:07+00:00
 
 ## 運用
 
@@ -34,15 +34,15 @@ P11 は統合後の全範囲の読み。本番の設定（wrangler・Pulumi・�
 | ID | フェーズ | 項目 | spec | テストケース・基準 | 状態 |
 | --- | --- | --- | --- | --- | --- |
 | F01 | P1 | スコープと競合 | domains/index.md#UnitOfWork、共有カーネル | TC-ports-unitOfWork 全行（27〜29 は、使う表ができるフェーズで足す）、clock、idGenerator | done |
-| S01 | P2 | 周辺の店を一覧で見る | explore.md | findStoresNearby 全行、storeRepository の該当行 | review |
-| S02 | P2 | 店のページを見る・公式SNS・Googleマップ・公開の規則 | store.md | getPublicStore、getStoreCounts、該当するポートの行 | review |
-| S03 | P3 | 地図で見る・範囲を移す・現在地 | explore.md | 該当するシナリオと異常系 | review |
-| S04 | P3 | 場所を検索して範囲を移す | explore.md | searchDestinations、placeDirectory の searchLocations の行、storeRepository の該当行 | review |
-| S05 | P3 | カテゴリーでしぼり込む | explore.md | findStoresNearby の該当行 | review |
-| S06 | P4 | 店を保存する・外す | save.md | saveStore、unsaveStore、getMySave、startGuest、resolveViewer、saveRepository・userRepository・userSessionRepository・userDirectory・saverCounter・tokenGenerator の行 | in_progress |
-| S07 | P4 | 「行った」を記録し、訪問履歴を見て消す | save.md | recordVisit、deleteVisit、listMyVisits | in_progress |
-| S08 | P4 | メモを付ける | save.md | setMemo | in_progress |
-| S09 | P4 | 保存した店を地図と一覧で見る | save.md | listMySaves | in_progress |
+| S01 | P2 | 周辺の店を一覧で見る | explore.md | findStoresNearby 全行、storeRepository の該当行 | done |
+| S02 | P2 | 店のページを見る・公式SNS・Googleマップ・公開の規則 | store.md | getPublicStore、getStoreCounts、該当するポートの行 | in_progress |
+| S03 | P3 | 地図で見る・範囲を移す・現在地 | explore.md | 該当するシナリオと異常系 | in_progress |
+| S04 | P3 | 場所を検索して範囲を移す | explore.md | searchDestinations、placeDirectory の searchLocations の行、storeRepository の該当行 | in_progress |
+| S05 | P3 | カテゴリーでしぼり込む | explore.md | findStoresNearby の該当行 | in_progress |
+| S06 | P4 | 店を保存する・外す | save.md | saveStore、unsaveStore、getMySave、startGuest、resolveViewer、saveRepository・userRepository・userSessionRepository・userDirectory・saverCounter・tokenGenerator の行 | review |
+| S07 | P4 | 「行った」を記録し、訪問履歴を見て消す | save.md | recordVisit、deleteVisit、listMyVisits | review |
+| S08 | P4 | メモを付ける | save.md | setMemo | review |
+| S09 | P4 | 保存した店を地図と一覧で見る | save.md | listMySaves | review |
 | S10 | P5 | 地図にない店をURLで保存する（共有メニューを含む） | save.md | saveStoreByUrl、linkProfileSource、placeDirectory、imageStorage、storeRepository の行 | pending |
 | S11 | P6 | アカウントにつなぐ・別の端末でログインする | account.md | requestLoginLink、completeLogin、loginLinkRepository、mailer、userAttachments の行 | pending |
 | S12 | P6 | アカウントを見る・ログアウトする | account.md | logout、resolveViewer | pending |
@@ -56,10 +56,10 @@ P11 は統合後の全範囲の読み。本番の設定（wrangler・Pulumi・�
 | S20 | P9 | 店のページを人に送り、プレビュー画像が出る | store.md | renderStorePreview、previewRenderer | pending |
 | S21 | P10 | 地域を指定して自動調査し、止める | admin.md | startSurvey、cancelSurvey、listSurveys、runSurveySteps、surveyRepository、placeDirectory の searchArea の行、TC-ports-unitOfWork の Survey の行 | pending |
 | S22 | P10 | 使わない画像・期限切れのトークンを消す | usecases | cleanUpImages、cleanUpAccountTokens | pending |
-| V01 | P3 | 周辺 の見た目 | design/index.md#周辺 | screen-appearance.md | review |
+| V01 | P3 | 周辺 の見た目 | design/index.md#周辺 | screen-appearance.md | in_progress |
 | V02 | P9 | 店のページ の見た目 | design/index.md#店のページ | 同上 | pending |
-| V03 | P4 | 保存 の見た目 | design/index.md#保存 | 同上 | in_progress |
-| V04 | P4 | 訪問履歴 の見た目 | design/index.md#訪問履歴 | 同上 | in_progress |
+| V03 | P4 | 保存 の見た目 | design/index.md#保存 | 同上 | review |
+| V04 | P4 | 訪問履歴 の見た目 | design/index.md#訪問履歴 | 同上 | review |
 | V05 | P5 | URLで保存 の見た目 | design/index.md#URLで保存 | 同上 | pending |
 | V06 | P6 | アカウント の見た目 | design/index.md#アカウント | 同上 | pending |
 | V07 | P7 | 確認の一覧 の見た目 | design/index.md#確認の一覧 | 同上 | pending |
