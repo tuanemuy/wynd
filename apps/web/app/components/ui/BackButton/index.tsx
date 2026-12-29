@@ -18,7 +18,7 @@ export function BackButton({
   to,
   label,
 }: {
-  to: "/" | "/saves";
+  to: "/" | "/saves" | "/admin";
   /** Names the link to `to`. */
   label: string;
 }) {
