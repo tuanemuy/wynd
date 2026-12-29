@@ -1,6 +1,12 @@
 import { UserId } from "@repo/core/domain/shared/id";
 import { expect, it } from "vitest";
-import { LoginLink, type Member, User, UserSession } from "../entity";
+import {
+  LoginLink,
+  type Member,
+  OwnerSession,
+  User,
+  UserSession,
+} from "../entity";
 import { LoginResolution } from "../loginResolution";
 import { Email, type TokenHash } from "../valueObject";
 
@@ -37,6 +43,29 @@ it("issues a session", () => {
     userId: id,
     createdAt: now,
   });
+});
+
+it("lets a professional account act as an owner for 12 hours", () => {
+  const result = {
+    identity: { provider: "instagram", accountId: "1" },
+    handle: "cafe",
+    professional: true,
+  } as const;
+  const issue = (professional: boolean) =>
+    OwnerSession.issue("h" as TokenHash, { ...result, professional }, now);
+  const issued = issue(true);
+  if (!issued.ok) throw new Error("Expected a session");
+  expect(issued.value).toEqual({
+    tokenHash: "h",
+    owner: { identity: result.identity, handle: "cafe" },
+    createdAt: now,
+    expiresAt: new Date(12 * 3_600_000),
+  });
+  const { expiresAt } = issued.value;
+  const lastMoment = new Date(expiresAt.getTime() - 1);
+  expect(OwnerSession.isActive(issued.value, lastMoment)).toBe(true);
+  expect(OwnerSession.isActive(issued.value, expiresAt)).toBe(false);
+  expect(issue(false)).toEqual({ ok: false, error: { kind: "NotEligible" } });
 });
 
 it("makes an account that is no admin", () => {

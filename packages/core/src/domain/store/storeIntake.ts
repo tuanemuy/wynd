@@ -1,3 +1,4 @@
+import type { OwnerActor } from "@repo/core/domain/shared/actor";
 import type { GeoPoint } from "@repo/core/domain/shared/geo";
 import type { StoreId } from "@repo/core/domain/shared/id";
 import type { Instant } from "@repo/core/domain/shared/instant";
@@ -14,7 +15,7 @@ import type { StoreTx } from "./transaction";
 import {
   type ImageKey,
   type IntakeFacts,
-  type StoreLink,
+  StoreLink,
   StoreName,
   StoreProfile,
 } from "./valueObject";
@@ -42,6 +43,14 @@ export type ResolvedIntake =
       facts: IntakeFacts | null;
     }>
   | Readonly<{ kind: "new"; facts: IntakeFacts }>;
+
+const NO_HINTS: IntakeHints = {
+  name: null,
+  address: null,
+  near: null,
+  place: null,
+  extraLinks: [],
+};
 
 const firstName = (
   candidates: readonly (string | null | undefined)[],
@@ -134,6 +143,21 @@ export const StoreIntake = {
       category: match?.categoryHint ?? "other",
       profile: profileOf(iconKey, account?.bio ?? null),
       favored: RegistrationPolicy.favors(link, account?.professional ?? false),
+    };
+  },
+
+  /**
+   * What is known about the store of an owner that is not registered. The owner
+   * signed in with a professional account, whatever the profile says.
+   */
+  prefillForOwner: async (
+    sources: IntakeSources,
+    owner: OwnerActor,
+  ): Promise<IntakeFacts> => {
+    const link = StoreLink.forOwner(owner);
+    return {
+      ...(await StoreIntake.fill(sources, link, NO_HINTS)),
+      favored: RegistrationPolicy.favors(link, true),
     };
   },
 

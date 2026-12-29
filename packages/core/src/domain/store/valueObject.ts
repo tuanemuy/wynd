@@ -1,3 +1,4 @@
+import type { OwnerActor } from "@repo/core/domain/shared/actor";
 import type { GeoPoint } from "@repo/core/domain/shared/geo";
 import type { StoreId } from "@repo/core/domain/shared/id";
 import type { InvalidOneLineText } from "@repo/core/domain/shared/oneLineText";
@@ -194,6 +195,15 @@ export const StoreLink = {
       handle: null,
       key: `website:${site}${query}`.toLowerCase() as LinkKey,
     });
+  },
+
+  /** The link of the account that the owner signed in with. */
+  forOwner: ({ identity: { provider }, handle }: OwnerActor): StoreLink => {
+    const site = SOCIAL_SITES.find(({ kind }) => kind === provider);
+    const link = site && socialLink(site.hosts[0], `${site.prefix}${handle}`);
+    if (link?.handle !== handle)
+      throw new Error(`Not a handle of ${provider}: ${handle}`);
+    return link;
   },
 };
 

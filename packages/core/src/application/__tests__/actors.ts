@@ -18,12 +18,12 @@ export const A1 = adminOf(91);
 export const A2 = adminOf(92);
 export const BY_ADMIN: StoreManager = { kind: "admin", admin: A1 };
 
-const owner = (accountId: string, handle: string) =>
+export const ownerOf = (accountId: string, handle: string) =>
   ({ identity: { provider: "instagram", accountId }, handle }) as OwnerActor;
 
 /** The owners X and Y of the test cases. */
-export const X = owner("1001", "yanaka_bar");
-export const Y = owner("2002", "another_shop");
+export const X = ownerOf("1001", "yanaka_bar");
+export const Y = ownerOf("2002", "another_shop");
 export const byOwner = (actor: OwnerActor): StoreManager => ({
   kind: "owner",
   owner: actor,

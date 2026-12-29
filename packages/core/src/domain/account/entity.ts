@@ -1,8 +1,8 @@
-import type { AdminActor } from "@repo/core/domain/shared/actor";
+import type { AdminActor, OwnerActor } from "@repo/core/domain/shared/actor";
 import type { UserId } from "@repo/core/domain/shared/id";
 import type { Instant } from "@repo/core/domain/shared/instant";
 import { err, ok, type Result } from "@repo/core/lib/result";
-import type { Email, TokenHash } from "./valueObject";
+import type { Email, OwnerSignInResult, TokenHash } from "./valueObject";
 
 export type Guest = Readonly<{ kind: "guest"; id: UserId; createdAt: Instant }>;
 
@@ -60,6 +60,38 @@ export const UserSession = {
     userId,
     createdAt: now,
   }),
+};
+
+/** Lets a device act as the owner of a store until it expires. */
+export type OwnerSession = Readonly<{
+  tokenHash: TokenHash;
+  owner: OwnerActor;
+  createdAt: Instant;
+  expiresAt: Instant;
+}>;
+
+export type NotEligible = Readonly<{ kind: "NotEligible" }>;
+
+export const OWNER_SESSION_HOURS = 12;
+
+export const OwnerSession = {
+  /** The only place that makes an `OwnerActor`. */
+  issue: (
+    tokenHash: TokenHash,
+    { identity, handle, professional }: OwnerSignInResult,
+    now: Instant,
+  ): Result<OwnerSession, NotEligible> =>
+    professional
+      ? ok({
+          tokenHash,
+          owner: { identity, handle } as OwnerActor,
+          createdAt: now,
+          expiresAt: new Date(now.getTime() + OWNER_SESSION_HOURS * 3_600_000),
+        })
+      : err({ kind: "NotEligible" }),
+
+  isActive: (session: OwnerSession, now: Instant): boolean =>
+    now < session.expiresAt,
 };
 
 export type LoginLink = Readonly<{

@@ -10,18 +10,18 @@ import type { StoreId } from "@repo/core/domain/shared/id";
 import type { Instant } from "@repo/core/domain/shared/instant";
 import { err, ok, type Result } from "@repo/core/lib/result";
 import { type IntakeOrigin, RegistrationPolicy } from "./registrationPolicy";
-import type {
-  Address,
-  Category,
-  ImageKey,
-  IntakeFacts,
-  LinkKey,
-  Place,
-  PreviewContent,
-  SourceFacts,
-  StoreFacts,
+import {
+  type Address,
+  type Category,
+  type ImageKey,
+  type IntakeFacts,
+  type LinkKey,
+  type Place,
+  type PreviewContent,
+  type SourceFacts,
+  type StoreFacts,
   StoreLink,
-  StoreName,
+  type StoreName,
 } from "./valueObject";
 
 /**
@@ -70,6 +70,8 @@ export type PublishedStore = StoreBase &
   Readonly<{ kind: "published"; name: StoreName; place: Place }> &
   Publication;
 
+type VerifiedStore = PublishedStore & Readonly<{ ownership: Ownership }>;
+
 /** A duplicate that only points to the store it was merged into. */
 export type MergedStore = Readonly<{
   kind: "merged";
@@ -102,6 +104,9 @@ export type NotClosable = Readonly<{ kind: "NotClosable" }>;
 export type NotReopenable = Readonly<{ kind: "NotReopenable" }>;
 export type NotRemovable = Readonly<{ kind: "NotRemovable" }>;
 export type NotRevocable = Readonly<{ kind: "NotRevocable" }>;
+export type NotClaimable = Readonly<{ kind: "NotClaimable" }>;
+export type NotWithdrawable = Readonly<{ kind: "NotWithdrawable" }>;
+export type NotWithdrawn = Readonly<{ kind: "NotWithdrawn" }>;
 export type NotMergeable = Readonly<{ kind: "NotMergeable" }>;
 
 const isOneOf = <T extends string>(
@@ -148,6 +153,18 @@ const baseOf = ({
   version,
 });
 
+/** What the form to register a store starts with. */
+export type RegistrationFacts = Pick<
+  IntakeFacts,
+  "name" | "place" | "category" | "profile"
+>;
+
+const ownershipOf = (owner: OwnerActor): Ownership => ({
+  identity: owner.identity,
+  linkKey: StoreLink.forOwner(owner).key,
+  photoKey: null,
+});
+
 /** The form of a store that the registration policy lists. */
 const listByPolicy = (
   store: LiveStore,
@@ -190,10 +207,22 @@ export const Store = {
     );
   },
 
-  isHeldBy: (store: LiveStore, { identity }: OwnerActor): boolean =>
+  isHeldBy: (
+    store: LiveStore,
+    { identity }: OwnerActor,
+  ): store is VerifiedStore =>
     store.kind === "published" &&
     store.ownership?.identity.provider === identity.provider &&
     store.ownership.identity.accountId === identity.accountId,
+
+  /** Whether the store has a page and only lacks the word of this owner. */
+  isClaimableBy: (
+    store: LiveStore,
+    owner: OwnerActor,
+  ): store is PublishedStore =>
+    store.kind === "published" &&
+    store.links.some(({ key }) => key === StoreLink.forOwner(owner).key) &&
+    (store.ownership === null || Store.isHeldBy(store, owner)),
 
   canManage: (store: LiveStore, manager: StoreManager): boolean =>
     manager.kind === "admin" || Store.isHeldBy(store, manager.owner),
@@ -305,6 +334,119 @@ export const Store = {
       ? ok({ ...store, status: { kind: "listed", review: "settled" } })
       : err({ kind: "NotReopenable" });
   },
+
+  verify: (
+    store: PublishedStore,
+    owner: OwnerActor,
+  ): Result<PublishedStore, NotClaimable> => {
+    if (!Store.isClaimableBy(store, owner))
+      return err({ kind: "NotClaimable" });
+    if (store.ownership) return ok(store);
+    return ok({
+      ...store,
+      status:
+        store.status.kind === "listed"
+          ? { kind: "listed", review: "settled" }
+          : store.status,
+      ownership: ownershipOf(owner),
+    });
+  },
+
+  /** What the store has comes first, then what was found out for the owner. */
+  registrationFacts: (
+    store: DraftStore | null,
+    base: IntakeFacts,
+  ): RegistrationFacts => {
+    if (!store) {
+      const { name, place, category, profile } = base;
+      return { name, place, category, profile };
+    }
+    return {
+      name: store.name ?? base.name,
+      place: Store.placeOf(store) ?? base.place,
+      category: store.category === "other" ? base.category : store.category,
+      profile: Store.combineSources(store, base).profile,
+    };
+  },
+
+  /**
+   * Registers a store and verifies it for its owner at once, without the
+   * registration policy. `id` and `now` are for a store that is made here.
+   */
+  claim: (
+    store: DraftStore | null,
+    owner: OwnerActor,
+    { id, now }: Readonly<{ id: StoreId; now: Instant }>,
+    base: IntakeFacts,
+    { name, place, category }: StoreFacts,
+  ): PublishedStore => {
+    const { links, placeRef, profile, favored } = store
+      ? Store.combineSources(store, base)
+      : base;
+    return {
+      id: store?.id ?? id,
+      createdAt: store?.createdAt ?? now,
+      version: store?.version ?? 0,
+      links,
+      placeRef,
+      profile,
+      favored,
+      kind: "published",
+      name,
+      place,
+      category,
+      status: { kind: "listed", review: "settled" },
+      ownership: ownershipOf(owner),
+    };
+  },
+
+  withdraw: (
+    store: LiveStore,
+    owner: OwnerActor,
+  ): Result<PublishedStore, Forbidden | NotWithdrawable> => {
+    if (!Store.isHeldBy(store, owner)) return err({ kind: "Forbidden" });
+    const { kind } = store.status;
+    return kind === "withdrawn"
+      ? err({ kind: "NotWithdrawable" })
+      : ok({
+          ...store,
+          status: { kind: "withdrawn", wasClosed: kind === "closed" },
+        });
+  },
+
+  /** Brings the store back as it was before `withdraw`. */
+  restore: (
+    store: LiveStore,
+    owner: OwnerActor,
+  ): Result<PublishedStore, Forbidden | NotWithdrawn> => {
+    if (!Store.isHeldBy(store, owner)) return err({ kind: "Forbidden" });
+    if (store.status.kind !== "withdrawn") return err({ kind: "NotWithdrawn" });
+    return ok({
+      ...store,
+      status: store.status.wasClosed
+        ? { kind: "closed" }
+        : { kind: "listed", review: "settled" },
+    });
+  },
+
+  /** `null` takes the photo off. */
+  setPhoto: (
+    store: LiveStore,
+    owner: OwnerActor,
+    photoKey: ImageKey | null,
+  ): Result<PublishedStore, Forbidden> =>
+    Store.isHeldBy(store, owner)
+      ? ok({ ...store, ownership: { ...store.ownership, photoKey } })
+      : err({ kind: "Forbidden" }),
+
+  /** Gives the verification up, with the photo. The state stays. */
+  release: (
+    store: LiveStore,
+    owner: OwnerActor,
+  ): Result<PublishedStore, Forbidden> =>
+    Store.isHeldBy(store, owner)
+      ? ok({ ...store, ownership: null })
+      : err({ kind: "Forbidden" }),
 
   /** Takes a wrong link off. The store may no longer be a favored one. */
   removeLink: (

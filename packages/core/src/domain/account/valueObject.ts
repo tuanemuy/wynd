@@ -1,3 +1,4 @@
+import type { OwnerIdentity } from "@repo/core/domain/shared/actor";
 import { err, ok, type Result } from "@repo/core/lib/result";
 
 declare const accountBrand: unique symbol;
@@ -19,3 +20,12 @@ export const Email = {
 
 /** Made by `TokenGenerator` only. The token itself is never stored. */
 export type TokenHash = string & { readonly [accountBrand]: "TokenHash" };
+
+/** The account of a social service that someone signed in with. */
+export type OwnerSignInResult = Readonly<{
+  identity: OwnerIdentity;
+  /** Lowercase. */
+  handle: string;
+  /** Whether it is a business or a creator account. */
+  professional: boolean;
+}>;
