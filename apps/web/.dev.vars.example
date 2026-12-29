@@ -12,6 +12,7 @@
 # deploys. Reserve this file for credentials and tokens that must not
 # be checked in.
 #
-# Example (uncomment and replace when you add a secret-backed feature):
-# AUTH_SECRET="replace-me"
-# SOME_THIRD_PARTY_API_KEY="replace-me"
+# To read real Instagram accounts locally (docs/runtime_cloudflare.md):
+# LINK_PROFILE_SOURCE="instagram"
+# INSTAGRAM_USER_ID="replace-me"
+# INSTAGRAM_ACCESS_TOKEN="replace-me"

@@ -11,6 +11,7 @@ import type { Clock } from "@repo/core/domain/shared/ports/clock";
 import type { IdGenerator } from "@repo/core/domain/shared/ports/idGenerator";
 import type { UnitOfWork } from "@repo/core/domain/shared/ports/unitOfWork";
 import type { ImageStorage } from "@repo/core/domain/store/ports/imageStorage";
+import type { LinkProfileSource } from "@repo/core/domain/store/ports/linkProfileSource";
 import type { PlaceDirectory } from "@repo/core/domain/store/ports/placeDirectory";
 import type { StoreRepository } from "@repo/core/domain/store/ports/storeRepository";
 import type { StoreTx } from "@repo/core/domain/store/transaction";
@@ -56,7 +57,10 @@ export type Container = Readonly<{
   logger: Logger;
   /** For the start of guests, by the address they come from. */
   guestLimiter: RateLimiter;
+  /** For saves by URL, which ask other services, by the same address. */
+  intakeLimiter: RateLimiter;
   images: ImageStorage;
+  profiles: LinkProfileSource;
   places: PlaceDirectory;
   mapArchive: MapArchive;
   repositories: Repositories;

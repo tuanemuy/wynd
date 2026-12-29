@@ -84,8 +84,8 @@ async function saveSampleUsers(env: ServerEnv): Promise<void> {
 }
 
 /**
- * `PUT /{key}` stores an image, `POST /locations` runs the statements that load
- * the locations, and `POST /` does everything else.
+ * `PUT /{key}` stores an image, `POST /data` runs the statements that load the
+ * locations or the places, and `POST /` does everything else.
  */
 export default {
   async fetch(request: Request, env: ServerEnv): Promise<Response> {
@@ -94,7 +94,7 @@ export default {
       await env.IMAGES.put(key, await request.arrayBuffer());
       return new Response();
     }
-    if (key === "locations") {
+    if (key === "data") {
       const statements: string[] = await request.json();
       await env.DB.batch(
         statements.map((statement) => env.DB.prepare(statement)),

@@ -10,7 +10,9 @@ declare global {
       IMAGES: R2Bucket;
       MAP: R2Bucket;
       GUEST_LIMITER: RateLimit;
+      INTAKE_LIMITER: RateLimit;
       APP_URL: string;
+      LINK_PROFILE_SOURCE: string;
       MIGRATIONS: D1Migration[];
     }
   }

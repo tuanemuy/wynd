@@ -29,6 +29,13 @@
       "when": 1798509960845,
       "tag": "0003_user_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798517516535,
+      "tag": "0004_places",
+      "breakpoints": true
     }
   ]
 }

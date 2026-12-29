@@ -29,10 +29,15 @@ export default defineConfig({
             namespace_id: "1",
             simple: { limit: 2, period: 60 },
           },
+          INTAKE_LIMITER: {
+            namespace_id: "2",
+            simple: { limit: 2, period: 60 },
+          },
         },
         bindings: {
           MIGRATIONS: migrations,
           APP_URL: "http://localhost:3000",
+          LINK_PROFILE_SOURCE: "sample",
         },
       },
     }),

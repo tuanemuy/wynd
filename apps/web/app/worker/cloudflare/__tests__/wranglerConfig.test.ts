@@ -33,15 +33,23 @@ describe.each([
     expect(new Set(buckets.map(([, , name]) => name)).size).toBe(2);
   });
 
-  it("limits the start of guests, in a namespace of its own", () => {
-    const [, namespace] =
-      /^\[\[ratelimits\]\]\nname = "GUEST_LIMITER"\nnamespace_id = "(\d+)"\nsimple = \{ limit = \d+, period = 60 \}/m.exec(
-        toml,
-      ) ?? [];
-    expect(namespace).toBe(
-      { "wrangler.toml": "1001", "wrangler.staging.toml.tpl": "1002" }[file] ??
-        "1003",
-    );
+  it("limits each entry in a namespace of its own", () => {
+    const limits = [
+      ...toml.matchAll(
+        /^\[\[ratelimits\]\]\nname = "(\w+)"\nnamespace_id = "(\d+)"\nsimple = \{ limit = \d+, period = 60 \}/gm,
+      ),
+    ];
+    const stage =
+      { "wrangler.toml": "1", "wrangler.staging.toml.tpl": "2" }[file] ?? "3";
+    expect(limits.map(([, name, namespace]) => [name, namespace])).toEqual([
+      ["GUEST_LIMITER", `100${stage}`],
+      ["INTAKE_LIMITER", `101${stage}`],
+    ]);
+  });
+
+  it("reads made-up accounts only locally", () => {
+    const [, source] = /^LINK_PROFILE_SOURCE = "(\w+)"/m.exec(toml) ?? [];
+    expect(source).toBe(file === "wrangler.toml" ? "sample" : "instagram");
   });
 
   it("declares a single Worker", () => {

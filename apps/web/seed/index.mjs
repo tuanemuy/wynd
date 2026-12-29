@@ -2,11 +2,12 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { locationStatements } from "@repo/core/adapters/d1/locationData";
+import { placeStatements } from "@repo/core/adapters/d1/placeData";
 import { unstable_readConfig, unstable_startWorker } from "wrangler";
 
 /**
  * Fills the local D1 and R2 with made-up stores, a map of the streets around
- * them, and a few locations to search for. The work runs in a local
+ * them, and a few locations and places to search for. The work runs in a local
  * Worker over the files of `wrangler dev`, so it cannot reach a deployed
  * database. Running it again brings the stores back to how `stores.ts` has them.
  *
@@ -37,6 +38,7 @@ const worker = await unstable_startWorker({
     DB: { type: "d1", database_id: database.database_id },
     ...buckets,
     APP_URL: { type: "plain_text", value: "http://localhost" },
+    LINK_PROFILE_SOURCE: { type: "plain_text", value: "sample" },
   },
   build: { bundle: true },
   dev: {
@@ -68,11 +70,16 @@ try {
     const body = await readFile(path.join(directory, "images", file));
     await send(key, { method: "PUT", body });
   }
-  const csv = await readFile(path.join(directory, "locations.csv"), "utf8");
-  await send("locations", {
-    method: "POST",
-    body: JSON.stringify(locationStatements(csv)),
-  });
+  for (const [file, toStatements] of [
+    ["locations.csv", locationStatements],
+    ["places.jsonl", placeStatements],
+  ]) {
+    const data = await readFile(path.join(directory, file), "utf8");
+    await send("data", {
+      method: "POST",
+      body: JSON.stringify(toStatements(data)),
+    });
+  }
   console.log(await send("", { method: "POST" }));
 } finally {
   await worker.dispose();

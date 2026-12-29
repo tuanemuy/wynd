@@ -8,6 +8,7 @@ import { stores as storesTable } from "../schema";
 import {
   AWAITING_REVIEW,
   addStore,
+  at,
   bounds,
   CLOSED,
   draftStore,
@@ -39,6 +40,8 @@ const uow = unitsOfWork.store;
 
 const [id1, id2, id3] = [storeId(1), storeId(2), storeId(3)];
 const [a, b] = [instagram("a"), instagram("b")];
+
+const R1 = placeRef("R1");
 
 const saved = <T extends Store>(store: T, version: number) => ({
   ok: true,
@@ -285,6 +288,43 @@ describe("StoreRepository", () => {
   it("TC-ports-storeRepository-29 finds nothing for unknown ids", async () => {
     await addStore(publishedStore(1));
     expect(await stores.findManyByIds([storeId(8), storeId(9)])).toEqual([]);
+  });
+
+  it("TC-ports-storeRepository-30 finds a store by its place", async () => {
+    const A = await add(publishedStore(1, "Luna", { placeRef: R1 }));
+    expect(await stores.findByPlaceRef(R1)).toEqual(A);
+  });
+
+  it("TC-ports-storeRepository-31 finds a rejected store by its place", async () => {
+    const A = await add(
+      draftStore(1, { kind: "rejected", place: null }, { placeRef: R1 }),
+    );
+    expect(await stores.findByPlaceRef(R1)).toEqual(A);
+  });
+
+  it("TC-ports-storeRepository-32 finds no store for another place", async () => {
+    await add(publishedStore(1, "Luna", { placeRef: R1 }));
+    expect(await stores.findByPlaceRef(placeRef("R2"))).toBeNull();
+  });
+
+  it("TC-ports-storeRepository-33 finds no merged store by its place", async () => {
+    await add(publishedStore(1, "Luna", { placeRef: R1 }));
+    await add(publishedStore(2));
+    unwrap(await stores.save(mergedStore(1, 2), 1));
+    expect(await stores.findByPlaceRef(R1)).toBeNull();
+  });
+
+  it("TC-ports-storeRepository-93 finds the oldest store of a place", async () => {
+    for (const [n, time] of [
+      [1, "10:00"],
+      [3, "09:00"],
+      [2, "09:00"],
+    ] as const) {
+      await add(
+        publishedStore(n, "Luna", { placeRef: R1, createdAt: at(time) }),
+      );
+    }
+    expect((await stores.findByPlaceRef(R1))?.id).toBe(id2);
   });
 
   it("finds more stores than a statement has parameters", async () => {

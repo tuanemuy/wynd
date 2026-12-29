@@ -11,7 +11,8 @@
 - [Secrets and vars](#secrets-and-vars)
 - [Deployment](#deployment)
 - [D1 migrations](#d1-migrations)
-- [Map and locations](#map-and-locations)
+- [Map, locations and places](#map-locations-and-places)
+- [Rate limits](#rate-limits)
 - [Scheduled jobs](#scheduled-jobs)
 - [Granting the admin role](#granting-the-admin-role)
 
@@ -33,7 +34,7 @@ pnpm start                             # wrangler dev over the build output
 
 `dev` and `start` share the local D1 and R2 state under `apps/web/.wrangler/`.
 
-`pnpm db:seed` fills that state with the stores of `apps/web/seed/stores.ts`: listed ones, a closed, a withdrawn, a draft and a merged one around (35.0089, 135.7663), and more than the nearby screen shows around (35.6595, 139.7005). It also puts a made-up map of the streets around those stores and a few locations to search for (`seed/locations.csv`). It works on local files only, and can be run again. Set the location of the browser there to see them.
+`pnpm db:seed` fills that state with the stores of `apps/web/seed/stores.ts`: listed ones, a closed, a withdrawn, a draft and a merged one around (35.0089, 135.7663), and more than the nearby screen shows around (35.6595, 139.7005). It also puts a made-up map of the streets around those stores and a few locations and places to search for (`seed/locations.csv`, `seed/places.jsonl`). It works on local files only, and can be run again. Set the location of the browser there to see them.
 
 The tables check their rows when they are read, so rows from before a migration that adds a column can be invalid. Start over with `rm -rf apps/web/.wrangler/state`, then migrate and seed.
 
@@ -87,6 +88,22 @@ pnpm --filter @repo/web exec wrangler secret put MY_SECRET --config wrangler.sta
 pnpm --filter @repo/web exec wrangler secret put MY_SECRET --config wrangler.production.toml
 ```
 
+`LINK_PROFILE_SOURCE` says where the name, the bio and the icon of an Instagram account come from. The deployed configs set `instagram`, which asks the Business Discovery of the [Instagram API with Facebook Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/business-discovery). It needs two secrets, and every request fails without them:
+
+| Secret                   | Value                                                                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `INSTAGRAM_USER_ID`      | The id of our own professional Instagram account, which asks about the others                                                             |
+| `INSTAGRAM_ACCESS_TOKEN` | A token of a system user with `instagram_basic`, `instagram_manage_insights` and `pages_read_engagement` for the Page of that account |
+
+The local config sets `sample`, which knows only the made-up accounts of `packages/core/src/adapters/sample/linkProfileSource.ts`. A Worker whose `APP_URL` is not local refuses it.
+
+`pnpm test:unit` checks the adapter against a stub of the API. With credentials, it checks the real one as well:
+
+```bash
+INSTAGRAM_USER_ID=… INSTAGRAM_ACCESS_TOKEN=… INSTAGRAM_TEST_ACCOUNT=<a professional account> \
+  pnpm vitest run --project unit packages/core/src/adapters/instagram
+```
+
 ## Deployment
 
 ```bash
@@ -116,9 +133,9 @@ pnpm db:execute:production --file=/abs/path.sql  # against production
 
 `db:execute` passes its options to `wrangler d1 execute`, so `--command "<SQL>"` works too. A relative path starts from `apps/web`.
 
-## Map and locations
+## Map, locations and places
 
-Both are data that a deployment needs and the repository does not hold.
+All are data that a deployment needs and the repository does not hold.
 
 The map is one PMTiles archive with the layers of the [Protomaps basemap](https://docs.protomaps.com/basemaps/layers), under the key `map.pmtiles` of the `MAP` bucket. The app serves it in ranges at `/map/tiles.pmtiles`, and shows the `attribution` of its metadata on the map. Extract Japan from a build of Protomaps, then upload it with any S3 client, since it is over the size that `wrangler r2 object put` takes:
 
@@ -133,9 +150,16 @@ node apps/web/scripts/locations.ts data.csv > /tmp/locations.sql
 pnpm db:execute:staging --file=/tmp/locations.sql
 ```
 
+The places are the stores that a save by URL can find an address and a category for. They are lines of JSON such as `{"id":"…","name":"Cafe Luna","address":"東京都渋谷区神南1-1-1","lat":35.664,"lng":139.699,"type":"cafe","links":["https://cafe-luna.example"]}`. `type` is a category of [Overture Maps](https://docs.overturemaps.org/guides/places/) or `null`, and the store keeps `id` as its reference to the place. Loading them replaces all earlier ones:
+
+```bash
+node apps/web/scripts/places.ts data.jsonl > /tmp/places.sql
+pnpm db:execute:staging --file=/tmp/places.sql
+```
+
 ## Rate limits
 
-`GUEST_LIMITER` limits how many guests one IP address starts, by the `[[ratelimits]]` of each config. Cloudflare counts per location, so it holds back a flood and is no exact limit. A `namespace_id` is shared by the Workers of an account: give each stage its own.
+`GUEST_LIMITER` limits how many guests one IP address starts, and `INTAKE_LIMITER` how many stores it saves by URL, by the `[[ratelimits]]` of each config. Cloudflare counts per location, so it holds back a flood and is no exact limit. A `namespace_id` is shared by the Workers of an account: give each stage its own.
 
 ## Scheduled jobs
 

@@ -41,7 +41,8 @@ describe("searchDestinations", () => {
       }),
     );
     const searchLocations = vi.fn(async () => ok([YANAKA, SENDAGI]));
-    expect(await search("谷中", { searchLocations })).toEqual({
+    const places = { ...createFakePlaceDirectory([]), searchLocations };
+    expect(await search("谷中", places)).toEqual({
       locations: { kind: "Found", candidates: [YANAKA, SENDAGI] },
       stores: [
         {

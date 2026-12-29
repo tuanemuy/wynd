@@ -1,13 +1,18 @@
 import type {
   LocationCandidate,
   PlaceDirectory,
+  PlaceHint,
+  PlaceMatch,
 } from "@repo/core/domain/store/ports/placeDirectory";
+import { Address, type Category } from "@repo/core/domain/store/valueObject";
 import { describe, expect, it } from "vitest";
-import { failure, point, unwrap } from "./fixtures";
+import { failure, placeRef, point, storeName, unwrap } from "./fixtures";
 
 type Setup = Readonly<{
   /** A directory that holds exactly these. */
   holding(locations: readonly LocationCandidate[]): Promise<PlaceDirectory>;
+  /** A directory that holds exactly these places. */
+  holdingPlaces(places: readonly PlaceMatch[]): Promise<PlaceDirectory>;
   unreachable(): PlaceDirectory;
   /** Refuses every search because of a limit. */
   refusing(): PlaceDirectory;
@@ -36,6 +41,34 @@ const inShinjuku = (count: number): LocationCandidate[] =>
     location: point(35.69, 139.7 + i / 1000),
   }));
 
+const matchOf = (
+  id: string,
+  name: string,
+  address: string,
+  categoryHint: Category | null,
+  links: readonly string[] = [],
+): PlaceMatch => ({
+  placeRef: placeRef(id),
+  name: storeName(name),
+  place: {
+    address: unwrap(Address.parse(address)),
+    location: point(35.664, 139.699),
+  },
+  categoryHint,
+  links,
+});
+const P1 = matchOf("p1", "Cafe Luna", "東京都渋谷区神南1-1-1", "cafe", [
+  "https://cafe-luna.example",
+]);
+
+const hint = (values: Partial<PlaceHint>): PlaceHint => ({
+  name: null,
+  address: null,
+  text: null,
+  near: null,
+  ...values,
+});
+
 /** Every adapter of `PlaceDirectory` keeps this, and so do its fakes. */
 export function describePlaceDirectory(name: string, setup: Setup): void {
   const countOf = async (stored: number, limit: number) => {
@@ -46,7 +79,93 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
     return unwrap(await directory.searchLocations("新宿", limit)).length;
   };
 
+  const lookUp = async (
+    places: readonly PlaceMatch[],
+    values: Partial<PlaceHint>,
+  ) => (await setup.holdingPlaces(places)).lookup(hint(values));
+
   describe(`PlaceDirectory: ${name}`, () => {
+    it("TC-ports-placeDirectory-01 finds a place by its name and address", async () => {
+      expect(
+        await lookUp([P1], {
+          name: "Cafe Luna",
+          address: "東京都渋谷区神南1-1-1",
+        }),
+      ).toEqual({ ok: true, value: P1 });
+    });
+
+    it("TC-ports-placeDirectory-02 finds a place by a name of its own", async () => {
+      expect(await lookUp([P1], { name: "Cafe Luna" })).toEqual({
+        ok: true,
+        value: P1,
+      });
+    });
+
+    it("TC-ports-placeDirectory-03 finds the only place of an address", async () => {
+      expect(await lookUp([P1], { address: "東京都渋谷区神南1-1-1" })).toEqual({
+        ok: true,
+        value: P1,
+      });
+    });
+
+    it("TC-ports-placeDirectory-04 finds a place without links", async () => {
+      const P2 = matchOf(
+        "p2",
+        "Sol Books",
+        "東京都渋谷区神南2-2-2",
+        "shopping",
+      );
+      expect(await lookUp([P1, P2], { name: "Sol Books" })).toEqual({
+        ok: true,
+        value: { ...P2, links: [] },
+      });
+    });
+
+    it("TC-ports-placeDirectory-05 does not choose between two places", async () => {
+      const places = ["1-1-1", "2-2-2"].map((block) =>
+        matchOf(block, "Cafe Star", `東京都渋谷区神南${block}`, "cafe"),
+      );
+      expect(await lookUp(places, { name: "Cafe Star" })).toEqual({
+        ok: true,
+        value: null,
+      });
+    });
+
+    it("TC-ports-placeDirectory-06 finds no place for unknown hints", async () => {
+      expect(
+        await lookUp([P1], { name: "存在しない店", address: "存在しない住所" }),
+      ).toEqual({ ok: true, value: null });
+    });
+
+    it("TC-ports-placeDirectory-07 needs a name or an address", async () => {
+      expect(
+        await lookUp([P1], {
+          text: "Cafe Luna 東京都渋谷区神南1-1-1",
+          near: point(35.664, 139.699),
+        }),
+      ).toEqual({ ok: true, value: null });
+    });
+
+    it("TC-ports-placeDirectory-08 looks nothing up when it cannot be reached", async () => {
+      expect(
+        await setup.unreachable().lookup(hint({ name: "Cafe Luna" })),
+      ).toEqual(failure("DirectoryUnavailable"));
+    });
+
+    it("TC-ports-placeDirectory-09 looks nothing up when it refuses", async () => {
+      expect(
+        await setup.refusing().lookup(hint({ name: "Cafe Luna" })),
+      ).toEqual(failure("DirectoryUnavailable"));
+    });
+
+    it("TC-ports-placeDirectory-29 hints at no category for another kind", async () => {
+      const P3 = matchOf("p3", "渋谷区役所", "東京都渋谷区宇田川町1-1", null);
+      expect(await lookUp([P1, P3], { name: "渋谷区役所" })).toEqual({
+        ok: true,
+        value: P3,
+      });
+    });
+
     it("TC-ports-placeDirectory-14 finds areas and stations", async () => {
       const directory = await setup.holding([
         SHIBUYA_WARD,

@@ -11,7 +11,7 @@
 #   2. `pnpm cf:render:production`
 #   3. `pnpm db:apply:production`
 #   4. `pnpm deploy:production`
-#   5. `wrangler secret put <NAME> --config wrangler.production.toml` (if any)
+#   5. `wrangler secret put <NAME> --config wrangler.production.toml` (see "Secrets and vars" of docs/runtime_cloudflare.md)
 #   6. `pulumi -C infra/cloudflare/pulumi/routes -s production up`
 # =========================================================================
 name = "${RESOURCE_PREFIX}"
@@ -25,6 +25,8 @@ binding = "ASSETS"
 
 [vars]
 APP_URL = "${APP_URL}"
+# Needs the secrets INSTAGRAM_USER_ID and INSTAGRAM_ACCESS_TOKEN.
+LINK_PROFILE_SOURCE = "instagram"
 
 [[d1_databases]]
 binding = "DB"
@@ -47,6 +49,12 @@ bucket_name = "${R2_MAP_BUCKET_NAME}"
 name = "GUEST_LIMITER"
 namespace_id = "1003"
 simple = { limit = 30, period = 60 }
+
+# How many stores one address may save by URL, each of which asks other services.
+[[ratelimits]]
+name = "INTAKE_LIMITER"
+namespace_id = "1013"
+simple = { limit = 20, period = 60 }
 
 # Must list exactly the crons of `SCHEDULE` in app/worker/cloudflare/handlers.ts.
 [triggers]

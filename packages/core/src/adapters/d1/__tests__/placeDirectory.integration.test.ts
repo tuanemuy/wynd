@@ -3,12 +3,29 @@ import { createFakePlaceDirectory } from "@repo/core/application/__tests__/place
 import type { LocationCandidate } from "@repo/core/domain/store/ports/placeDirectory";
 import { describe, expect, it, vi } from "vitest";
 import { locationStatements } from "../locationData";
+import { placeStatements } from "../placeData";
 import { createD1PlaceDirectory } from "../placeDirectory";
-import { unwrap } from "./fixtures";
+import { point, unwrap } from "./fixtures";
 import { describePlaceDirectory } from "./placeDirectoryContract";
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const directory = createD1PlaceDirectory(env.DB, logger);
+
+type PlaceData = Readonly<{
+  id: string;
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  type: string | null;
+  links: readonly string[];
+}>;
+const loadPlaces = (places: readonly PlaceData[]) =>
+  env.DB.batch(
+    placeStatements(
+      places.map((place) => JSON.stringify(place)).join("\n"),
+    ).map((statement) => env.DB.prepare(statement)),
+  );
 
 const load = (lines: readonly string[]) =>
   env.DB.batch(
@@ -37,12 +54,29 @@ describePlaceDirectory("D1", {
     );
     return directory;
   },
+  holdingPlaces: async (places) => {
+    await loadPlaces(
+      places.map(({ placeRef, name, place, categoryHint, links }) => ({
+        id: placeRef,
+        name,
+        address: place.address,
+        lat: place.location.lat,
+        lng: place.location.lng,
+        type:
+          { cafe: "cafe", shopping: "bookstore" }[categoryHint as string] ??
+          "city_hall",
+        links,
+      })),
+    );
+    return directory;
+  },
   unreachable: () => failing("D1_ERROR: Network connection lost."),
   refusing: () => failing("D1 DB is overloaded. Too many requests queued."),
 });
 
 describePlaceDirectory("the fake", {
   holding: async (locations) => createFakePlaceDirectory(locations),
+  holdingPlaces: async (places) => createFakePlaceDirectory([], places),
   unreachable: () => createFakePlaceDirectory("unavailable"),
   refusing: () => createFakePlaceDirectory("unavailable"),
 });
@@ -94,5 +128,103 @@ describe("createD1PlaceDirectory", () => {
   it("keeps a quote of a label", async () => {
     await load(["area,L'Avenue,,35,135"]);
     expect(await labels("l'a")).toEqual(["L'Avenue"]);
+  });
+});
+
+describe("lookup of createD1PlaceDirectory", () => {
+  const TOKYO = point(35.664, 139.699);
+  const OSAKA = point(34.7024, 135.4959);
+  const place = (
+    id: string,
+    overrides: Partial<PlaceData> = {},
+  ): PlaceData => ({
+    id,
+    name: "カフェ ルナ",
+    address: "東京都渋谷区神南1-1-1",
+    ...TOKYO,
+    type: null,
+    links: [],
+    ...overrides,
+  });
+  const branch = place("osaka", {
+    address: "大阪府大阪市北区梅田3-1",
+    ...OSAKA,
+  });
+
+  const found = async (values: object) => {
+    const hint = { name: null, address: null, text: null, near: null };
+    return unwrapOrNull(await directory.lookup({ ...hint, ...values }))
+      ?.placeRef;
+  };
+  const unwrapOrNull = <T>(
+    result: Readonly<{ ok: true; value: T } | { ok: false }>,
+  ) => {
+    if (!result.ok) throw new Error("The directory is unavailable");
+    return result.value;
+  };
+
+  it("does not mind how the name and the address are written", async () => {
+    await loadPlaces([place("a")]);
+    expect(await found({ name: "ｶﾌｪルナ" })).toBe("a");
+    expect(
+      await found({
+        address: "〒150-0041 渋谷区神南一丁目１番１号 ルナビル2F",
+      }),
+    ).toBe("a");
+  });
+
+  it("takes neither the name nor the address alone when both are given", async () => {
+    await loadPlaces([place("a"), branch]);
+    expect(
+      await found({ name: "カフェルナ", address: "東京都渋谷区神南1-1-2" }),
+    ).toBeUndefined();
+    expect(
+      await found({ name: "カフェルナ", address: "大阪市北区梅田3-1" }),
+    ).toBe("osaka");
+  });
+
+  it("tells branches apart by where the user looks", async () => {
+    await loadPlaces([place("a"), branch]);
+    expect(await found({ name: "カフェルナ", near: OSAKA })).toBe("osaka");
+    expect(
+      await found({ name: "カフェルナ", near: point(43, 141) }),
+    ).toBeUndefined();
+  });
+
+  it("tells branches apart by the address of the text first", async () => {
+    await loadPlaces([place("a"), branch]);
+    const text = "渋谷区神南1丁目1-1で営業中";
+    expect(await found({ name: "カフェルナ", text, near: OSAKA })).toBe("a");
+  });
+
+  it("finds a place wherever the user looks when its name is its own", async () => {
+    await loadPlaces([place("a")]);
+    expect(await found({ name: "カフェルナ", near: OSAKA })).toBe("a");
+  });
+
+  it("does not tell places at one block apart", async () => {
+    await loadPlaces([place("a"), place("b", { name: "別の店" })]);
+    expect(await found({ address: "渋谷区神南1-1-1" })).toBeUndefined();
+  });
+
+  it("logs why nothing could be looked up", async () => {
+    await failing("down").lookup({
+      name: "a",
+      address: null,
+      text: null,
+      near: null,
+    });
+    expect(logger.error).toHaveBeenLastCalledWith(expect.any(String), {
+      cause: expect.objectContaining({ message: "down" }),
+    });
+  });
+
+  it("takes places of any number, with quotes in their names", async () => {
+    await loadPlaces(
+      Array.from({ length: 1500 }, (_, i) =>
+        place(`p${i}`, { name: `L'Avenue ${i}` }),
+      ),
+    );
+    expect(await found({ name: "l'avenue 1499" })).toBe("p1499");
   });
 });

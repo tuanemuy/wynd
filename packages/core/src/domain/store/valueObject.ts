@@ -77,6 +77,109 @@ export type StoreLink = Readonly<{ url: string; key: LinkKey }> &
     | Readonly<{ kind: "website"; handle: null }>
   );
 
+export type InvalidUrl = Readonly<{ kind: "InvalidUrl" }>;
+
+/** Of review sites and maps, whose pages are not the store's own. */
+const UNACCEPTED_HOSTS = [
+  "tabelog.com",
+  "retty.me",
+  "hotpepper.jp",
+  "maps.google.com",
+  "maps.app.goo.gl",
+];
+/** Not accepted below `/maps`. */
+const MAP_HOSTS = ["google.com", "goo.gl"];
+
+type SocialSite = Readonly<{
+  kind: SocialLinkKind;
+  /** The first is that of the normalized URL. */
+  hosts: readonly [string, ...string[]];
+  /** What comes before the handle in the path. */
+  prefix: "/" | "/@";
+  /** Paths that are pages of the service, not accounts. */
+  reserved: readonly string[];
+}>;
+
+const SOCIAL_SITES: readonly SocialSite[] = [
+  {
+    kind: "instagram",
+    hosts: ["instagram.com"],
+    prefix: "/",
+    reserved: ["p", "reel", "reels", "stories", "explore", "accounts", "tv"],
+  },
+  { kind: "tiktok", hosts: ["tiktok.com"], prefix: "/@", reserved: [] },
+  {
+    kind: "x",
+    hosts: ["x.com", "twitter.com"],
+    prefix: "/",
+    reserved: ["home", "i", "intent", "share", "search"],
+  },
+  {
+    kind: "facebook",
+    hosts: ["facebook.com"],
+    prefix: "/",
+    reserved: ["profile.php", "share", "groups", "events"],
+  },
+  { kind: "youtube", hosts: ["youtube.com"], prefix: "/@", reserved: [] },
+  {
+    kind: "threads",
+    hosts: ["threads.net", "threads.com"],
+    prefix: "/@",
+    reserved: [],
+  },
+];
+
+const HANDLE = /^[a-z0-9._-]{1,50}$/;
+
+function readUrl(raw: string): URL | null {
+  const text = raw.trim();
+  // `URL` also takes "https:host" and drops line breaks.
+  return /^https?:\/\/[^\s/]\S*$/i.test(text) && URL.canParse(text)
+    ? new URL(text)
+    : null;
+}
+
+const isAccepted = (host: string, path: string) =>
+  !UNACCEPTED_HOSTS.some(
+    (refused) => host === refused || host.endsWith(`.${refused}`),
+  ) && !(MAP_HOSTS.includes(host) && path.startsWith("/maps"));
+
+function socialLink(host: string, path: string): StoreLink | null {
+  const site = SOCIAL_SITES.find(({ hosts }) => hosts.includes(host));
+  if (!site || !path.startsWith(site.prefix)) return null;
+  const { kind, hosts, prefix, reserved } = site;
+  const [handle = ""] = path.slice(prefix.length).toLowerCase().split("/");
+  if (!HANDLE.test(handle) || reserved.includes(handle)) return null;
+  return {
+    kind,
+    url: `https://${hosts[0]}${prefix}${handle}`,
+    handle,
+    key: `${kind}:${handle}` as LinkKey,
+  };
+}
+
+export const StoreLink = {
+  parse: (raw: string): Result<StoreLink, InvalidUrl> => {
+    const url = readUrl(raw);
+    if (!url) return err({ kind: "InvalidUrl" });
+    const host = url.hostname
+      .replace(/\.$/, "")
+      .replace(/^(?:(?:www|m)\.)+(?=[^.]+\.)/, "");
+    if (!isAccepted(host, url.pathname)) return err({ kind: "InvalidUrl" });
+    const path = url.pathname.replace(/\/+$/, "");
+    const port = url.port && `:${url.port}`;
+    return ok(
+      socialLink(host, url.pathname) ?? {
+        kind: "website",
+        // Some sites answer only with the "www.", so the URL keeps it.
+        url: `${url.protocol}//${url.host}${path}`,
+        handle: null,
+        key: `website:${host}${port}${path.toLowerCase()}` as LinkKey,
+      },
+    );
+  },
+};
+
 export const BIO_MAX_LENGTH = 1000;
 
 /** A profile with neither value does not exist: the store holds `null`. */
@@ -114,10 +217,28 @@ export const StoreProfile = {
   },
 };
 
+/** Where a store comes from, which it gathers from every link and place. */
+export type SourceFacts = Readonly<{
+  links: readonly [StoreLink, ...StoreLink[]];
+  placeRef: PlaceRef | null;
+  profile: StoreProfile | null;
+  favored: boolean;
+}>;
+
+/** What was found out about a store from its URL. */
+export type IntakeFacts = SourceFacts &
+  Readonly<{
+    name: StoreName | null;
+    place: Place | null;
+    category: Category;
+  }>;
+
 const startsWith = (bytes: Uint8Array, signature: string, offset = 0) =>
   [...signature].every(
     (character, i) => bytes[offset + i] === character.charCodeAt(0),
   );
+
+export const IMAGE_MAX_BYTES = 10 * 2 ** 20;
 
 /** The formats an image may have. */
 export type ImageFormat = "image/jpeg" | "image/png" | "image/webp";

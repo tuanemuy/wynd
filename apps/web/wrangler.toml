@@ -23,6 +23,8 @@ binding = "ASSETS"
 
 [vars]
 APP_URL = "http://localhost:3000"
+# Made-up accounts. `serverCloudflare.ts` refuses them outside a local machine.
+LINK_PROFILE_SOURCE = "sample"
 
 [[d1_databases]]
 binding = "DB"
@@ -45,6 +47,12 @@ bucket_name = "wynd-map"
 [[ratelimits]]
 name = "GUEST_LIMITER"
 namespace_id = "1001"
+simple = { limit = 10000, period = 60 }
+
+# How many stores one address may save by URL, each of which asks other services.
+[[ratelimits]]
+name = "INTAKE_LIMITER"
+namespace_id = "1011"
 simple = { limit = 10000, period = 60 }
 
 # Must list exactly the crons of `SCHEDULE` in app/worker/cloudflare/handlers.ts.

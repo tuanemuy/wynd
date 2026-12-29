@@ -139,6 +139,21 @@ export function createStoreRepository(scope: Scope): StoreRepository {
       return store?.kind === "merged" ? null : store;
     },
 
+    findByPlaceRef: async (ref) => {
+      // A merged store has no place, so it is never one of these.
+      const row = await scope.read((db) =>
+        db
+          .select()
+          .from(stores)
+          .where(eq(stores.placeRef, ref))
+          .orderBy(asc(stores.createdAt), asc(stores.id))
+          .limit(1)
+          .get(),
+      );
+      const store = row ? toStore(row) : null;
+      return store?.kind === "merged" ? null : store;
+    },
+
     findManyByIds: async (ids) => {
       const rows = await Promise.all(
         ids.map((id) => scope.lookup(stores, { id })),

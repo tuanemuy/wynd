@@ -1,16 +1,72 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { Logger } from "@repo/core/application/ports/logger";
 import { GeoPoint } from "@repo/core/domain/shared/geo";
-import type { PlaceDirectory } from "@repo/core/domain/store/ports/placeDirectory";
+import type {
+  PlaceDirectory,
+  PlaceHint,
+  PlaceMatch,
+} from "@repo/core/domain/store/ports/placeDirectory";
+import {
+  Address,
+  type PlaceRef,
+  StoreName,
+} from "@repo/core/domain/store/valueObject";
 import { err, ok } from "@repo/core/lib/result";
 import { toSearchText } from "@repo/core/lib/searchText";
-import { asc, gt, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import { z } from "zod";
+import { categoryOf } from "./placeCategory";
+import { addressKey, mentionsAddress, nameKey } from "./placeText";
 import { limitWithin } from "./repositories/limit";
 import { valid } from "./repositories/rehydrate";
-import { locations } from "./schema";
+import { locations, places } from "./schema";
 
-/** Searches the locations that `locationData.ts` puts into the database. */
+/** Branches of a name farther away than this are not the ones a user means. */
+const NEAR_METERS = 1000;
+/** A name of more places than this says nothing about one of them. */
+const MAX_MATCHES = 200;
+
+function toMatch(row: typeof places.$inferSelect): PlaceMatch {
+  const { id, name, address, lat, lng, type, links } = row;
+  return {
+    placeRef: id as PlaceRef,
+    name: valid(StoreName.parse(name)),
+    place: {
+      address: valid(Address.parse(address)),
+      location: valid(GeoPoint.create({ lat, lng })),
+    },
+    categoryHint: categoryOf(type),
+    links: z.array(z.string()).parse(links),
+  };
+}
+
+const onlyOne = <T>(items: readonly T[]): T | null =>
+  items.length === 1 ? (items[0] ?? null) : null;
+
+/** Tells places of one name apart by what else the hint says. */
+function pick(
+  matches: readonly PlaceMatch[],
+  { text, near }: PlaceHint,
+): PlaceMatch | null {
+  if (matches.length <= 1) return onlyOne(matches);
+  const named = matches.filter(({ place }) =>
+    mentionsAddress(text ?? "", place.address),
+  );
+  if (named.length > 0) return onlyOne(named);
+  return onlyOne(
+    near
+      ? matches.filter(
+          ({ place }) => GeoPoint.distance(place.location, near) <= NEAR_METERS,
+        )
+      : [],
+  );
+}
+
+/**
+ * Searches the places that `placeData.ts` puts into the database, and the
+ * locations of `locationData.ts`.
+ */
 export function createD1PlaceDirectory(
   d1: D1Database,
   logger: Logger,
@@ -30,7 +86,32 @@ export function createD1PlaceDirectory(
       .limit(limit);
   };
 
+  const findPlaces = async (hint: PlaceHint): Promise<PlaceMatch[]> => {
+    const name = nameKey(hint.name ?? "");
+    const address = addressKey(hint.address ?? "");
+    if (!name && !address) return [];
+    const rows = await db
+      .select()
+      .from(places)
+      .where(
+        and(
+          name ? eq(places.nameKey, name) : undefined,
+          address ? eq(places.addressKey, address) : undefined,
+        ),
+      )
+      .limit(MAX_MATCHES + 1);
+    return rows.length > MAX_MATCHES ? [] : rows.map(toMatch);
+  };
+
   return {
+    lookup: async (hint) => {
+      try {
+        return ok(pick(await findPlaces(hint), hint));
+      } catch (cause) {
+        logger.error("Failed to look up a place", { cause });
+        return err({ kind: "DirectoryUnavailable" });
+      }
+    },
     searchLocations: async (query, limit) => {
       const count = limitWithin(limit, 10);
       try {

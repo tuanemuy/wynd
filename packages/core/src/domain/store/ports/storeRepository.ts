@@ -6,7 +6,7 @@ import type { GeoBounds, GeoPoint } from "@repo/core/domain/shared/geo";
 import type { StoreId } from "@repo/core/domain/shared/id";
 import type { Result } from "@repo/core/lib/result";
 import type { LiveStore, PublishedStore, Store } from "../entity";
-import type { Category, LinkKey } from "../valueObject";
+import type { Category, LinkKey, PlaceRef } from "../valueObject";
 
 export type SaveStoreError =
   | VersionConflict
@@ -20,6 +20,11 @@ export type SaveStoreError =
 export interface StoreRepository {
   findById(id: StoreId): Promise<Store | null>;
   findByLinkKey(key: LinkKey): Promise<LiveStore | null>;
+  /**
+   * In any state but merged. The oldest one when there are several, then the
+   * first by id.
+   */
+  findByPlaceRef(ref: PlaceRef): Promise<LiveStore | null>;
   /** Those that exist, in the order of `ids`. */
   findManyByIds(ids: readonly StoreId[]): Promise<readonly Store[]>;
   /**

@@ -2,32 +2,32 @@ import { createHash } from "node:crypto";
 import type { OwnerIdentity } from "@repo/core/domain/shared/actor";
 import type { StoreId } from "@repo/core/domain/shared/id";
 import type { Instant } from "@repo/core/domain/shared/instant";
-import { RegistrationPolicy } from "./registrationPolicy";
+import { type IntakeOrigin, RegistrationPolicy } from "./registrationPolicy";
 import type {
   Category,
   ImageKey,
+  IntakeFacts,
   LinkKey,
   Place,
-  PlaceRef,
   PreviewContent,
+  SourceFacts,
   StoreLink,
   StoreName,
-  StoreProfile,
 } from "./valueObject";
 
-type StoreBase = Readonly<{
-  id: StoreId;
-  /** Keys do not repeat. The first is the link the store was created from. */
-  links: readonly [StoreLink, ...StoreLink[]];
-  category: Category;
-  profile: StoreProfile | null;
-  placeRef: PlaceRef | null;
-  /** Known to hold a link of an account the registration policy favors. */
-  favored: boolean;
-  createdAt: Instant;
-  /** Set by `StoreRepository.save`. */
-  version: number;
-}>;
+/**
+ * The keys of `links` do not repeat, and the first is the link the store was
+ * created from. `favored` means that the store is known to hold a link of an
+ * account the registration policy favors.
+ */
+type StoreBase = SourceFacts &
+  Readonly<{
+    id: StoreId;
+    category: Category;
+    createdAt: Instant;
+    /** Set by `StoreRepository.save`. */
+    version: number;
+  }>;
 
 export type DraftStatus = Readonly<
   | { kind: "awaitingConfirmation"; place: Place }
@@ -93,6 +93,25 @@ export type SavedStatus =
 export type PublicStore = PublishedStore &
   Readonly<{ status: { kind: "listed" | "closed" } }>;
 
+/** Sources to add to a store, which may hold all of their links already. */
+type AddedSources = Omit<SourceFacts, "links"> &
+  Readonly<{ links: readonly StoreLink[] }>;
+
+const waitingWith = (place: Place | null): DraftStatus =>
+  place ? { kind: "awaitingConfirmation", place } : { kind: "awaitingAddress" };
+
+/** The form of a store that the registration policy lists. */
+const listByPolicy = (
+  store: LiveStore,
+  facts: Readonly<{ name: StoreName; place: Place }>,
+): PublishedStore => ({
+  ...store,
+  ...facts,
+  kind: "published",
+  status: { kind: "listed", review: "awaitingReview" },
+  ownership: null,
+});
+
 export const Store = {
   isExplorable: (store: Store): boolean =>
     store.kind === "published" &&
@@ -127,17 +146,65 @@ export const Store = {
     if (store.kind !== "draft" || store.status.kind !== "awaitingConfirmation")
       return store;
     const { name, favored } = store;
-    const facts = { name, place: store.status.place, favored };
-    return RegistrationPolicy.decide(facts, saverCount) === "listed" &&
-      RegistrationPolicy.hasListingFacts(facts)
-      ? {
-          ...store,
-          ...facts,
-          kind: "published",
-          status: { kind: "listed", review: "awaitingReview" },
-          ownership: null,
-        }
+    const facts = { name, place: store.status.place };
+    return RegistrationPolicy.decide({ ...facts, favored }, saverCount) ===
+      "listed" && RegistrationPolicy.hasListingFacts(facts)
+      ? listByPolicy(store, facts)
       : store;
+  },
+
+  createFromIntake: (
+    id: StoreId,
+    { name, place, category, links, placeRef, profile, favored }: IntakeFacts,
+    origin: IntakeOrigin,
+    now: Instant,
+  ): LiveStore => {
+    const draft: DraftStore = {
+      kind: "draft",
+      id,
+      name,
+      category,
+      links,
+      placeRef,
+      profile,
+      favored,
+      status: waitingWith(place),
+      createdAt: now,
+      version: 0,
+    };
+    return Store.reconsider(draft, RegistrationPolicy.saversAtCreation(origin));
+  },
+
+  /** What the first one has stays, and the second one adds to it. */
+  combineSources: (primary: SourceFacts, secondary: AddedSources) => {
+    const keys = primary.links.map(({ key }) => key);
+    const added = secondary.links.filter(({ key }) => !keys.includes(key));
+    return {
+      links: [...primary.links, ...added],
+      placeRef: primary.placeRef ?? secondary.placeRef,
+      profile: primary.profile ?? secondary.profile,
+      favored: primary.favored || secondary.favored,
+    } satisfies SourceFacts;
+  },
+
+  /**
+   * Adds what an intake found to a store that was there already. A place only
+   * fills in one that is missing.
+   */
+  addSources: (
+    store: LiveStore,
+    facts: AddedSources & Pick<IntakeFacts, "name" | "place">,
+  ): LiveStore => {
+    const combined = { ...store, ...Store.combineSources(store, facts) };
+    return combined.kind === "draft" &&
+      combined.status.kind === "awaitingAddress" &&
+      facts.place
+      ? {
+          ...combined,
+          name: combined.name ?? facts.name,
+          status: waitingWith(facts.place),
+        }
+      : combined;
   },
 
   googleMapsUrl: ({ name, place }: PublishedStore): string =>

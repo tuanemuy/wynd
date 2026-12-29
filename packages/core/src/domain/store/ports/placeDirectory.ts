@@ -1,5 +1,6 @@
 import type { GeoPoint } from "@repo/core/domain/shared/geo";
 import type { Result } from "@repo/core/lib/result";
+import type { Category, Place, PlaceRef, StoreName } from "../valueObject";
 
 export type LocationCandidate = Readonly<{
   label: string;
@@ -7,11 +8,36 @@ export type LocationCandidate = Readonly<{
   location: GeoPoint;
 }>;
 
+export type PlaceHint = Readonly<{
+  name: string | null;
+  address: string | null;
+  /** Only helps to tell matches apart. */
+  text: string | null;
+  near: GeoPoint | null;
+}>;
+
+export type PlaceMatch = Readonly<{
+  placeRef: PlaceRef;
+  name: StoreName;
+  place: Place;
+  /** `null`, not `"other"`, when the kind of the place fits no category. */
+  categoryHint: Category | null;
+  /** The sites and accounts that the directory knows for the place. */
+  links: readonly string[];
+}>;
+
 /** The service cannot be reached, or refuses because of a limit. */
 export type DirectoryUnavailable = Readonly<{ kind: "DirectoryUnavailable" }>;
 
 /** The search of places. It only reads. */
 export interface PlaceDirectory {
+  /**
+   * The place that the hint points to. `null` unless exactly one is certain,
+   * and always `null` without a name and an address.
+   */
+  lookup(
+    hint: PlaceHint,
+  ): Promise<Result<PlaceMatch | null, DirectoryUnavailable>>;
   /** Areas and stations, in an order of the service. `limit` is 1 to 10. */
   searchLocations(
     query: string,

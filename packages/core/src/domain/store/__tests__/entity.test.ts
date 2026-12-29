@@ -5,10 +5,13 @@ import { type DraftStore, type PublishedStore, Store } from "../entity";
 import {
   Address,
   type ImageKey,
+  type IntakeFacts,
   type LinkKey,
   type Place,
+  type PlaceRef,
   type StoreLink,
   StoreName,
+  StoreProfile,
 } from "../valueObject";
 
 const parsed = <T>(result: { ok: true; value: T } | { ok: false }) => {
@@ -236,5 +239,135 @@ describe("Store", () => {
       ].map((store) => revision(store as PublishedStore));
       expect(new Set(revisions).size).toBe(revisions.length);
     });
+  });
+});
+
+describe("the sources of a store", () => {
+  const key = (raw: string) => raw as LinkKey;
+  const site: StoreLink = {
+    kind: "website",
+    url: "https://a.example",
+    handle: null,
+    key: key("website:a.example"),
+  };
+  const profile = parsed(
+    StoreProfile.create({ iconKey: "icon" as ImageKey, bio: null }),
+  );
+  const facts: IntakeFacts = {
+    links: [site],
+    name: name("別の名前"),
+    place: place(35, 139),
+    placeRef: "R1" as PlaceRef,
+    category: "bar",
+    profile,
+    favored: true,
+  };
+
+  it("fills in what is missing and keeps the links once each", () => {
+    expect(
+      Store.combineSources(listed, { ...facts, links: [link, site] }),
+    ).toEqual({ links: [link, site], placeRef: "R1", profile, favored: true });
+  });
+
+  it("keeps what the first one has", () => {
+    const first = { ...facts, favored: true };
+    const other = parsed(StoreProfile.create({ iconKey: null, bio: "b" }));
+    expect(
+      Store.combineSources(first, {
+        links: [],
+        placeRef: "R2" as PlaceRef,
+        profile: other,
+        favored: false,
+      }),
+    ).toEqual({ links: [site], placeRef: "R1", profile, favored: true });
+  });
+
+  it("changes nothing but the sources of a store with a place", () => {
+    expect(Store.addSources(listed, facts)).toEqual({
+      ...listed,
+      links: [link, site],
+      placeRef: "R1",
+      profile,
+      favored: true,
+    });
+  });
+
+  it("gives a store that awaits its address the place and a name", () => {
+    expect(Store.addSources(draft, facts)).toMatchObject({
+      name: "別の名前",
+      category: "cafe",
+      status: { kind: "awaitingConfirmation", place: facts.place },
+    });
+    expect(
+      Store.addSources({ ...draft, name: name("港") }, facts),
+    ).toMatchObject({ name: "港", status: { kind: "awaitingConfirmation" } });
+  });
+
+  it.each([
+    ["without a place", draft, { ...facts, place: null }],
+    [
+      "that awaits confirmation",
+      {
+        ...draft,
+        status: { kind: "awaitingConfirmation", place: place(1, 1) },
+      } as DraftStore,
+      facts,
+    ],
+    [
+      "that is rejected",
+      { ...draft, status: { kind: "rejected", place: null } } as DraftStore,
+      facts,
+    ],
+  ])("leaves the name and the state of one %s", (_, store, added) => {
+    const { name: before, status } = store;
+    expect(Store.addSources(store, added)).toMatchObject({
+      name: before,
+      status,
+    });
+  });
+
+  const now = new Date("2026-05-01T10:00Z");
+  const create = (
+    overrides: Partial<IntakeFacts>,
+    origin: "userSave" | "admin" | "survey" = "userSave",
+  ) =>
+    Store.createFromIntake(
+      StoreId.create("n"),
+      { ...facts, ...overrides },
+      origin,
+      now,
+    );
+
+  it("lists a new store of a favored account for review", () => {
+    expect(create({}, "admin")).toEqual({
+      ...facts,
+      id: "n",
+      kind: "published",
+      status: { kind: "listed", review: "awaitingReview" },
+      ownership: null,
+      createdAt: now,
+      version: 0,
+    });
+  });
+
+  it.each([
+    "userSave",
+    "admin",
+    "survey",
+  ] as const)("makes any other new store wait (%s)", (origin) => {
+    const { place: at, ...rest } = facts;
+    expect(create({ favored: false }, origin)).toEqual({
+      ...rest,
+      favored: false,
+      id: "n",
+      kind: "draft",
+      status: { kind: "awaitingConfirmation", place: at },
+      createdAt: now,
+      version: 0,
+    });
+  });
+
+  it("makes a new store without a place wait for its address", () => {
+    expect(create({ place: null }).status).toEqual({ kind: "awaitingAddress" });
   });
 });
