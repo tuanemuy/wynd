@@ -17,7 +17,7 @@ pnpm monorepo. One lockfile at the root; packages resolve each other via package
 
 - `packages/core` (`@repo/core`) — domain / application / adapters + shared `lib/` primitives. Framework-free; imported everywhere as `@repo/core/*`.
 - `apps/web` (`@repo/web`) — the TanStack Start app: routes, components, the presentation layer, the server entry, the scheduled jobs, `scripts/`, and the runtime configs (vite / wrangler / drizzle).
-- `infra/cloudflare/pulumi` (`@repo/infra-cloudflare`) — Pulumi resources and Wrangler-config rendering. Pinned to TypeScript 6 on purpose: `@pulumi/pulumi` peers on `typescript <7` because its Node runtime uses the compiler's programmatic API, which TypeScript 7.0 does not ship. Do not bump it with the rest of the workspace until Pulumi widens that range.
+- `infra/cloudflare/pulumi` (`@repo/infra-cloudflare`) — the D1 database, the buckets and the domain, by Pulumi. Pinned to TypeScript 6 on purpose: `@pulumi/pulumi` peers on `typescript <7` because its Node runtime uses the compiler's programmatic API, which TypeScript 7.0 does not ship. Do not bump it with the rest of the workspace until Pulumi widens that range.
 - Root — shared tooling only: Biome, TypeScript, vitest orchestration configs, delegating scripts, and `scripts/` for checks over the whole repo. `apps/web` and `packages/core` declare no `typescript` of their own — their `tsc` is the root's (pnpm puts the workspace root's `node_modules/.bin` on every package script's `PATH`), so there is one compiler version to bump; only `infra/cloudflare/pulumi` pins its own. `@types/*` are publicly hoisted (see `pnpm-workspace.yaml`) so `.d.ts` files inside the pnpm store can resolve `react` / `vitest` types.
 
 A future app (MCP server, CLI, …) is a new `apps/*` package that declares `"@repo/core": "workspace:*"` and owns its DI wiring or reuses one from `packages/core/src/application/di/`. No tsconfig `paths` mirror is needed.
@@ -31,7 +31,7 @@ Run from the repo root — root scripts delegate to `@repo/web` where relevant:
 - `pnpm typecheck` (root `tsc` for the vitest configs and `scripts/` + `pnpm -r typecheck` across packages)
 - `pnpm test` / `pnpm test:unit` / `pnpm test:integration` (vitest runs at the root, spanning `apps/web` and `packages/core`)
 - `pnpm test:e2e` (Playwright over the Cloudflare D1 build; not part of `pnpm test`)
-- `pnpm check:testcases [ID prefix…]` (matches the IDs in `spec/testcases/` with the names of the tests)
+- `pnpm check:testcases [ID prefix…]` (matches the IDs in `spec/testcases/` with the names of the tests; CI requires all of them)
 - `pnpm db:generate --name=<what_changes>` (writes a migration from `schema.ts`; commit it) / `pnpm db:migrate` (applies the migrations to the local D1) / `pnpm db:seed` (fills it with made-up stores; E2E uses the same)
 - Read `docs/test.md` before writing or changing a test
 - Web-only scripts not delegated at the root: `pnpm --filter @repo/web <script>` (or run inside `apps/web`)
@@ -92,7 +92,7 @@ A failure is either expected or not:
 
 ## Runtime
 
-Cloudflare Workers + D1. One Worker — `apps/web/app/server.cloudflare.ts` (fetch / scheduled) over `apps/web/app/worker/cloudflare/handlers.ts`, wired by `packages/core/src/application/di/serverCloudflare.ts`. The root `dev` / `build` / `start` scripts alias the `:cf` ones.
+Cloudflare Workers + D1. One Worker — `apps/web/app/server.cloudflare.ts` (fetch / scheduled) over `apps/web/app/worker/cloudflare/handlers.ts`, wired by `packages/core/src/application/di/serverCloudflare.ts`. What it needs is `ServerEnv` in `di/serverEnv.ts`: a new setting goes there and into `wrangler.toml` and both `.tpl` files, which `deployConfig.test.ts` compares.
 
 Operational guidance is in `docs/runtime_cloudflare.md`; D1's limits and the unit of work on D1 are in `docs/storage_design.md`.
 

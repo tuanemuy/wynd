@@ -1,86 +1,31 @@
 #!/usr/bin/env tsx
 /**
- * Render `wrangler.<stage>.toml` from a `.tpl` template by substituting
- * placeholders with outputs from the Cloudflare resources Pulumi stack.
+ * Renders `wrangler.<stage>.toml` from its `.tpl` with the outputs of the
+ * `wynd-cf-resources` Pulumi stack, which `pulumi up` has to have made.
  *
- * Usage:
- *   pnpm cf:render:<stage>
- *
- * Placeholders recognised in the template (any `${NAME}` occurrence is
- * substituted; unknown names abort the run so we never ship a half-rendered
- * config):
- *   ${APP_URL}            — public URL of the deployment
- *   ${D1_DATABASE_ID}     — D1 database id
- *   ${D1_DATABASE_NAME}   — D1 database name
- *   ${R2_IMAGES_BUCKET_NAME} — bucket of the store images
- *   ${R2_MAP_BUCKET_NAME} — bucket of the map
- *   ${RESOURCE_PREFIX}    — worker / resource name prefix (e.g. `…-staging`)
- *
- * Pulumi outputs are read via `pulumi -C <dir> -s <stage> stack output --json`
- * — the CLI must already be authenticated and the resources stack already
- * `pulumi up`-ed for the target stage.
+ * Usage: pnpm cf:render:<stage>
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+import { renderWranglerConfig } from "./wranglerTemplate";
 
-const SUPPORTED_STAGES = ["staging", "production"] as const;
-type Stage = (typeof SUPPORTED_STAGES)[number];
+const STAGES = ["staging", "production"];
 
-function isStage(value: string): value is Stage {
-  return (SUPPORTED_STAGES as readonly string[]).includes(value);
-}
-
-const stageArg = process.argv[2];
-if (stageArg === undefined || !isStage(stageArg)) {
-  console.error(`usage: pnpm cf:render:<${SUPPORTED_STAGES.join("|")}>`);
+const stage = process.argv[2];
+if (stage === undefined || !STAGES.includes(stage)) {
+  console.error(`usage: pnpm cf:render:<${STAGES.join("|")}>`);
   process.exit(1);
 }
-const stage: Stage = stageArg;
 
-const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const repoRoot = resolve(webRoot, "../..");
-const resourcesDir = resolve(repoRoot, "infra/cloudflare/pulumi/resources");
-const templatePath = resolve(webRoot, `wrangler.${stage}.toml.tpl`);
-const outPath = resolve(webRoot, `wrangler.${stage}.toml`);
-
-const raw = execFileSync(
+const webRoot = resolve(import.meta.dirname, "..");
+const resources = resolve(webRoot, "../../infra/cloudflare/pulumi/resources");
+const outputs = execFileSync(
   "pulumi",
-  [
-    "-C",
-    resourcesDir,
-    "-s",
-    stage,
-    "stack",
-    "output",
-    "--json",
-    "--show-secrets",
-  ],
+  ["-C", resources, "-s", stage, "stack", "output", "--json"],
   { encoding: "utf8" },
 );
-const outputs = JSON.parse(raw) as Record<string, string>;
-
-const substitutions: Record<string, string | undefined> = {
-  APP_URL: outputs.exportedAppUrl,
-  D1_DATABASE_ID: outputs.databaseId,
-  D1_DATABASE_NAME: outputs.databaseName,
-  R2_IMAGES_BUCKET_NAME: outputs.imagesBucketName,
-  R2_MAP_BUCKET_NAME: outputs.mapBucketName,
-  RESOURCE_PREFIX: outputs.exportedPrefix,
-};
-
-const template = readFileSync(templatePath, "utf8");
-const rendered = template.replace(/\$\{([A-Z0-9_]+)\}/g, (_match, name) => {
-  const value = substitutions[name];
-  if (value === undefined) {
-    throw new Error(
-      `Unknown placeholder \${${name}} in ${templatePath}. ` +
-        `Known: ${Object.keys(substitutions).join(", ")}`,
-    );
-  }
-  return value;
-});
-
-writeFileSync(outPath, rendered);
-console.log(`wrote ${outPath}`);
+const file = resolve(webRoot, `wrangler.${stage}.toml`);
+const template = readFileSync(`${file}.tpl`, "utf8");
+writeFileSync(file, renderWranglerConfig(template, JSON.parse(outputs)));
+console.log(`wrote ${file}`);

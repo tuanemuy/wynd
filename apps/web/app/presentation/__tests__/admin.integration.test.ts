@@ -6,10 +6,8 @@ import {
   unwrapVoid,
 } from "@repo/core/adapters/d1/__tests__/fixtures";
 import { addressStatements } from "@repo/core/adapters/d1/addressData";
-import {
-  createContainer,
-  type ServerEnv,
-} from "@repo/core/application/di/serverCloudflare";
+import { createContainer } from "@repo/core/application/di/serverCloudflare";
+import type { ServerEnv } from "@repo/core/application/di/serverEnv";
 import type { LinkKey } from "@repo/core/domain/store/valueObject";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -70,7 +68,8 @@ async function addDraft(url: string): Promise<string> {
 
 const knowAddress = () =>
   env.DB.batch(
-    addressStatements(`address,lat,lng\n${FACTS.address},35,135`).map(
+    Array.from(
+      addressStatements(["address,lat,lng", `${FACTS.address},35,135`]),
       (statement) => env.DB.prepare(statement),
     ),
   );

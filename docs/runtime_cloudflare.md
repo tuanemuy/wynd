@@ -1,23 +1,11 @@
 # Runtime: Cloudflare Workers (D1, R2)
 
-`pnpm dev` / `pnpm build` / `pnpm start` alias to the `:cf` variants. One Worker serves HTTP and runs the crons, over one D1 database and two R2 buckets, one for images and one for the map. See [`storage_design.md`](./storage_design.md) for D1's limits and the unit of work.
+One Worker serves HTTP and runs the crons, over one D1 database and two R2 buckets, one for images and one for the map. See [`storage_design.md`](./storage_design.md) for D1's limits and the unit of work.
 
-## Table of contents
-
-- [Quick start](#quick-start)
-- [The Worker](#the-worker)
-- [Wrangler config layout](#wrangler-config-layout)
-- [One-time Cloudflare resource creation](#one-time-cloudflare-resource-creation)
-- [Secrets and vars](#secrets-and-vars)
-- [Sign-in of store owners](#sign-in-of-store-owners)
-- [Login mails](#login-mails)
-- [Deployment](#deployment)
-- [D1 migrations](#d1-migrations)
-- [Map, locations and places](#map-locations-and-places)
-- [Preview images](#preview-images)
-- [Rate limits](#rate-limits)
-- [Scheduled jobs](#scheduled-jobs)
-- [Granting the admin role](#granting-the-admin-role)
+- [Quick start](#quick-start): on a local machine
+- [はじめて公開する](#はじめて公開する): the first release, in order, in Japanese
+- [公開した後](#公開した後): updates, new data and rollback, in Japanese
+- [Reference](#the-worker): what each part does
 
 ## Quick start
 
@@ -43,6 +31,247 @@ The tables check their rows when they are read, so rows from before a migration 
 
 Secrets for local dev go in `apps/web/.dev.vars` (copy `apps/web/.dev.vars.example`), mirroring `wrangler secret put` in production. Without that file, wrangler reads `apps/web/.env` instead, and its values override `[vars]` such as `APP_URL`. Non-secret config belongs in the matching `apps/web/wrangler*.toml` `[vars]`.
 
+## はじめて公開する
+
+上から順に進める。コマンドはすべてリポジトリの一番上で打つ。`production` を `staging` に替えると、ステージング（`wynd-staging.maku-ja.com`）が同じ手順でできる。
+
+最初の公開では、Metaのアプリを使わない。URLから追加した店は管理者が情報を入れて登録し、店の人の本人確認は「Instagramにつながらない」と出る。アプリができたら[Metaのアプリを用意する](./meta_app.md)へ進む。
+
+### 1. 道具をそろえる
+
+| 道具 | 使う所 |
+| --- | --- |
+| Node.js 22.18以上、pnpm | すべて |
+| [Pulumi CLI](https://www.pulumi.com/docs/iac/download-install/) | D1・R2・ドメインを作る |
+| [DuckDB CLI](https://duckdb.org/docs/installation/) | 住所・地名・店のデータを取り出す |
+| [pmtiles CLI](https://docs.protomaps.com/pmtiles/cli) | 地図を切り出す |
+| [rclone](https://rclone.org/install/) | 地図をR2に上げる |
+
+Cloudflareのアカウントには、Workersの有料プラン、R2の契約、ドメイン `maku-ja.com` が要る。空きディスクは20 GBほど見ておく。
+
+```bash
+pnpm install
+pnpm --filter @repo/web exec wrangler login
+pnpm --filter @repo/web exec wrangler whoami   # アカウントIDを控える
+```
+
+### 2. D1とR2を作る
+
+1. `infra/cloudflare/pulumi/resources/Pulumi.production.yaml` の `REPLACE_WITH_CF_ACCOUNT_ID` を、控えたアカウントIDに替えてコミットする。IDは秘密ではない
+2. Cloudflareの[APIトークン](https://dash.cloudflare.com/profile/api-tokens)を作る。権限は次のとおり
+
+   | 範囲 | 権限 |
+   | --- | --- |
+   | アカウント | D1: 編集、Workers R2 Storage: 編集、Workers スクリプト: 編集 |
+   | ゾーン `maku-ja.com` | ゾーン: 読み取り、DNS: 編集、Workers ルート: 編集 |
+
+3. 作る
+
+   ```bash
+   pulumi login
+   export CLOUDFLARE_API_TOKEN=…
+   pnpm --filter @repo/infra-cloudflare exec pulumi -C resources stack init production
+   pnpm --filter @repo/infra-cloudflare exec pulumi -C resources -s production preview
+   pnpm --filter @repo/infra-cloudflare exec pulumi -C resources -s production up
+   ```
+
+   `preview` に出るのは、D1が1つとR2のバケットが2つ（`wynd-production-images` と `wynd-production-map`）。ドメインの設定には触れない。D1は `up` を打った場所の近くにできる
+
+4. 設定ファイルを書き出す。`apps/web/wrangler.production.toml` ができる。gitには入らない
+
+   ```bash
+   pnpm cf:render:production
+   unset CLOUDFLARE_API_TOKEN
+   ```
+
+`unset` を忘れると、この後の `wrangler` もこのトークンを使い、権限が足りずに失敗する。
+
+`pulumi login` は状態をPulumi Cloudに置く。`pulumi login --local` にすると手元に置けるが、その場合は `~/.pulumi` を失わないようにし、`Pulumi.production.yaml` に足される `encryptionsalt` もコミットする。
+
+### 3. メールの送信元を用意する
+
+ログイン用のリンクは `noreply@maku-ja.com` から送る。
+
+> [!WARNING]
+> `maku-ja.com` にDMARCのレコードが無いと、次の操作で `v=DMARC1; p=reject;` が足される。このドメインからほかのサービスでもメールを送っていて、SPFやDKIMが整っていないと、そのメールが届かなくなる。当てはまるなら、先に `_dmarc.maku-ja.com` に `v=DMARC1; p=none;` のTXTレコードを作っておく。すでにあるDMARCは変わらない。
+
+1. Cloudflareの管理画面で「Compute」「Email Service」「Email Sending」を開く
+2. 「Onboard Domain」で `maku-ja.com` を選び、足されるDNSのレコードを見てから「Done」を押す。足されるのは `cf-bounce` の下のMX・SPFとDKIMで、今あるメールの受信は変わらない（[文書](https://developers.cloudflare.com/email-service/configuration/domains/)）
+3. 状態が有効になるのを待つ。ふつうは5〜15分、最長で24時間
+
+新しいアカウントには1日に送れる数の上限があり、使ううちに上がる。料金は月3,000通まで有料プランに含まれ、その後は1,000通ごとに$0.35。
+
+### 4. 表を作る
+
+```bash
+pnpm db:apply:production
+```
+
+### 5. 住所・地名・店のデータを入れる
+
+住所が無いと、住所から場所を決められず、店を登録できない。地名と駅は検索に、店は自動調査とURLからの追加に使う。3つとも[Overture Maps](https://docs.overturemaps.org/)から取り出す。
+
+1. [リリースの一覧](https://docs.overturemaps.org/release-calendar/)で新しい版の名前を見て、取り出す。古い版はなくなることがある
+
+   ```bash
+   export SQL="$PWD/apps/web/scripts/overture"
+   export RELEASE=2026-12-16.0
+   mkdir -p /tmp/wynd-data && cd /tmp/wynd-data
+   for name in addresses places locations; do
+     duckdb -c "INSTALL httpfs; LOAD httpfs; SET s3_region = 'us-west-2'; SET VARIABLE release = '$RELEASE'" \
+       -c ".read $SQL/source.sql" -c ".read $SQL/$name.sql"
+   done
+   cd -
+   ```
+
+2. SQLにする
+
+   ```bash
+   node apps/web/scripts/dataSql.ts addresses /tmp/wynd-data/addresses.csv > /tmp/wynd-data/addresses.sql
+   node apps/web/scripts/dataSql.ts places /tmp/wynd-data/places.jsonl > /tmp/wynd-data/places.sql
+   node apps/web/scripts/dataSql.ts locations /tmp/wynd-data/locations.csv > /tmp/wynd-data/locations.sql
+   ```
+
+3. 小さいものから入れる。入れているあいだ、D1はほかの問い合わせに答えない。途中で失敗すると元の状態に戻るので、もう一度打てばよい
+
+   ```bash
+   pnpm db:execute:production --file=/tmp/wynd-data/locations.sql
+   pnpm db:execute:production --file=/tmp/wynd-data/places.sql
+   pnpm db:execute:production --file=/tmp/wynd-data/addresses.sql
+   ```
+
+4. 数を確かめる。下の表と大きく違わなければよい
+
+   ```bash
+   pnpm db:execute:production --command "SELECT (SELECT count(*) FROM addresses) AS addresses, (SELECT count(*) FROM places) AS places, (SELECT count(*) FROM locations) AS locations"
+   ```
+
+2026-12-16.0の日本全体を手元で量った値:
+
+| データ | 行 | SQL | D1での大きさ | 書き込む行（索引を含む） |
+| --- | --- | --- | --- | --- |
+| `addresses` | 16,422,529 | 1.70 GB | 2.57 GB | 約4,900万 |
+| `places` | 1,315,335 | 391 MB | 0.63 GB | 約660万 |
+| `locations` | 140,466 | 13 MB | 0.01 GB | 約40万 |
+| 合計 | 約1,790万 | 2.1 GB | 約3.2 GB | 約5,600万 |
+
+D1の上限は、1つのデータベースが10 GB、取り込むファイルが5 GB、1つの文が100 kB。どれにも収まる。有料プランには月5,000万行の書き込みと5 GBの保存が含まれるので、最初の取り込みの超過は$6ほど。同じ月に入れ直すと、古い行を消す分も数えて$60〜110かかる。取り込みが終わると、数えられた行数（`rows written`）が出る。本物のD1にこの大きさを入れることは、まだ試していない。
+
+### 6. 地図を入れる
+
+1. [Protomapsのビルドの一覧](https://maps.protomaps.com/builds/)から新しい日付を選び、日本を切り出す。続けて、地図に出す出典を入れる
+
+   ```bash
+   cd /tmp/wynd-data
+   pmtiles extract https://build.protomaps.com/<日付>.pmtiles map.pmtiles --bbox=122.9,24.0,146.0,45.6
+   pmtiles show map.pmtiles --metadata > metadata.json
+   cd -
+   node apps/web/scripts/mapMetadata.ts /tmp/wynd-data/metadata.json > /tmp/wynd-data/credited.json
+   pmtiles edit /tmp/wynd-data/map.pmtiles --metadata=/tmp/wynd-data/credited.json
+   pmtiles verify /tmp/wynd-data/map.pmtiles
+   ```
+
+2. 管理画面の「R2」「Manage API Tokens」で、`wynd-production-map` に書き込めるトークンを作り、上げる。`wrangler` では大きすぎて上げられない
+
+   ```bash
+   export RCLONE_S3_PROVIDER=Cloudflare RCLONE_S3_NO_CHECK_BUCKET=true
+   export RCLONE_S3_ENDPOINT=https://<アカウントID>.r2.cloudflarestorage.com
+   export RCLONE_S3_ACCESS_KEY_ID=… RCLONE_S3_SECRET_ACCESS_KEY=…
+   rclone copyto --progress /tmp/wynd-data/map.pmtiles :s3:wynd-production-map/map.pmtiles
+   ```
+
+地図と店の出典は、地図とプレビュー画像の隅、そこからリンクする `/licenses.txt`（`apps/web/public/licenses.txt`）に出る。データの元を変えたら、このファイルも直す。
+
+### 7. デプロイする
+
+```bash
+pnpm deploy:production:dry   # ビルドして、つながる先の一覧を見る。何も変えない
+pnpm deploy:production
+```
+
+一覧の `DB`・`IMAGES`・`MAP` が `wynd-production-…` で、`APP_URL` が `https://wynd.maku-ja.com` になっていることを見る。この時点では、まだ外から開けない。
+
+最初の公開で入れる秘密の値は無い。
+
+### 8. ドメインをつなぐ
+
+```bash
+export CLOUDFLARE_API_TOKEN=…          # 手順2のトークン
+pnpm --filter @repo/infra-cloudflare exec pulumi -C routes stack init production
+pnpm --filter @repo/infra-cloudflare exec pulumi -C routes -s production preview
+pnpm --filter @repo/infra-cloudflare exec pulumi -C routes -s production up
+unset CLOUDFLARE_API_TOKEN
+```
+
+`wynd.maku-ja.com` のDNSのレコードと証明書もここでできる。同じ名前のレコードがすでにあると失敗する。使っていないものなら先に消す。
+
+### 9. 自分を管理者にする
+
+1. `https://wynd.maku-ja.com/account` で自分のアドレスを入れ、届いたリンクからログインする
+2. 役割を付ける。アドレスは小文字で書く
+
+   ```bash
+   pnpm db:execute:production --command "UPDATE users SET role = 'admin' WHERE email = '<アドレス>'"
+   ```
+
+3. `https://wynd.maku-ja.com/admin` を開く。画面のどこからもリンクしていない
+
+### 10. 確かめる
+
+| すること | 見えるもの |
+| --- | --- |
+| `/` を開く | 地図と、下の端の出典 |
+| 出典の「Overture Mapsほか」を押す | 出典の一覧 |
+| 「渋谷」で検索する | 地名、区、駅 |
+| `/account` でログインする | `noreply@maku-ja.com` からのメール。迷惑メールに入っていないこと |
+| `/admin/surveys` で250 mの調査を始める | 1分ごとに進み、店が確認待ちに並ぶ |
+| 店を1つ登録し、そのURLをチャットに貼る | 地図の入ったプレビュー画像 |
+
+うまくいかないときは、開いたままでログを見る。
+
+```bash
+pnpm --filter @repo/web exec wrangler tail --config wrangler.production.toml
+```
+
+`The Worker is not set up: …` は設定の不足で、足りないものの名前が並ぶ。ひな形（`apps/web/wrangler.production.toml.tpl`）を直し、`pnpm cf:render:production` からやり直す。
+
+## 公開した後
+
+### 新しい版を出す
+
+```bash
+pnpm db:apply:production     # 移行があるとき。必ずデプロイより先
+pnpm deploy:production
+```
+
+`apps/web/wrangler.production.toml` が手元に無いか、ひな形が変わったときは、先に `pnpm cf:render:production` を打つ。
+
+### 元に戻す
+
+コードは、1つ前の版に戻せる。D1とR2の中身は戻らない。
+
+```bash
+pnpm --filter @repo/web exec wrangler deployments list --config wrangler.production.toml
+pnpm --filter @repo/web exec wrangler rollback --config wrangler.production.toml
+```
+
+移行は戻さない。1つ前のコードが新しい表でも動くように移行を書く（[D1 migrations](#d1-migrations)）。
+
+D1は、30日前までの好きな時点に戻せる。**戻した時点より後の保存や登録はすべて消える。** データを壊したときだけ使う。
+
+```bash
+pnpm --filter @repo/web exec wrangler d1 time-travel info DB --config wrangler.production.toml --timestamp=2027-01-01T00:00:00+09:00
+pnpm --filter @repo/web exec wrangler d1 time-travel restore DB --config wrangler.production.toml --timestamp=2027-01-01T00:00:00+09:00
+```
+
+戻した直後に出る1つ前のブックマークを `--bookmark` に渡すと、戻したこと自体を取り消せる。
+
+公開をやめるときは、`pulumi -C routes -s production destroy` でドメインだけを外す。データは残る。D1と画像のバケットは、Pulumiが消すのを断る（`protect`）。
+
+### データを新しくする
+
+手順5・6をもう一度行う。SQLは表の行を全部消してから入れるので、古い行は残らない。取り込みのあいだはアプリも答えられない。利用の少ない時間に行い、費用がかさむ `addresses` は年に1回ほどにする。
+
 ## The Worker
 
 `apps/web/app/server.cloudflare.ts` exports both handlers. Each builds a container from the bindings (`createContainer`).
@@ -60,27 +289,20 @@ Secrets for local dev go in `apps/web/.dev.vars` (copy `apps/web/.dev.vars.examp
 | `apps/web/wrangler.staging.toml`    | Generated staging config (`pnpm cf:render:staging`).                                                           |
 | `apps/web/wrangler.production.toml` | Generated production config (`pnpm cf:render:production`).                                                     |
 
-Each stage file is rendered from its `.tpl` and suffixes every Cloudflare resource name (Worker, D1 database, R2 bucket) so the stages never collide inside one account. `[triggers] crons` of each config lists exactly the crons of `SCHEDULE`; `wranglerConfig.test.ts` checks it.
+Each stage file is rendered from its `.tpl` and names every Cloudflare resource after its stage (`wynd-production-d1`), so the stages never collide inside one account.
+
+`deployConfig.test.ts` runs the Pulumi programs with mocks, renders the templates with their outputs, and fails when a config has a binding, a variable, a secret or a cron too few or too many. What the Worker reads is `ServerEnv` in `packages/core/src/application/di/serverEnv.ts`. To add a setting, add it there and to `DECLARED_AS`, then to `wrangler.toml` and both `.tpl` files. A Worker that lacks a setting, or that has a `sample` service at a URL that is not local, answers every request with 500 and logs `The Worker is not set up: …` with the names of all that is wrong.
 
 `pnpm cf:types` (re)generates `worker-configuration.d.ts` from `wrangler.toml`; it also runs on `postinstall` and before `pnpm dev`.
 
-## One-time Cloudflare resource creation
+## Pulumi stacks
 
-The D1 databases and the R2 buckets are provisioned by the `@repo/infra-cloudflare` Pulumi package. Update the matching `infra/cloudflare/pulumi/resources/Pulumi.<stage>.yaml`, authenticate the Pulumi and Cloudflare CLIs, then create the persistent resources:
+| Stack | What it makes |
+| --- | --- |
+| `infra/cloudflare/pulumi/resources` | The D1 database and the R2 buckets. Its outputs fill the templates |
+| `infra/cloudflare/pulumi/routes` | The custom domain of the Worker. It reads the outputs of `resources` and needs no config. The Worker has to be deployed first |
 
-```bash
-pnpm --filter @repo/infra-cloudflare exec pulumi -C resources -s staging up
-pnpm --filter @repo/infra-cloudflare exec pulumi -C resources -s production up
-```
-
-Render the ignored, stage-specific Wrangler configs from those Pulumi outputs:
-
-```bash
-pnpm cf:render:staging
-pnpm cf:render:production
-```
-
-Rerun the matching render command whenever a persistent-resource output or public URL changes.
+The zone `maku-ja.com` is looked up, not owned, because it serves other things too. Rerun `pnpm cf:render:<stage>` whenever an output changes.
 
 ## Secrets and vars
 
@@ -91,7 +313,7 @@ pnpm --filter @repo/web exec wrangler secret put MY_SECRET --config wrangler.sta
 pnpm --filter @repo/web exec wrangler secret put MY_SECRET --config wrangler.production.toml
 ```
 
-`LINK_PROFILE_SOURCE` says where the name, the bio and the icon of an Instagram account come from. The deployed configs set `instagram`, which asks the Business Discovery of the [Instagram API with Facebook Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/business-discovery). It needs two secrets, and every request fails without them:
+`LINK_PROFILE_SOURCE` says where the name, the bio and the icon of an Instagram account come from. The deployed configs set `none`, until the Meta app exists. `instagram` asks the Business Discovery of the [Instagram API with Facebook Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/business-discovery). It needs two secrets, and every request fails without them. List them under `[secrets] required` of the template, so that a deployment without them is refused:
 
 | Secret                   | Value                                                                                                                                     |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -132,7 +354,7 @@ A photo reaches the Worker as a body of at most 10 MiB and a little more. Anythi
 | `cloudflare` | [Cloudflare Email Service](https://developers.cloudflare.com/email-service/) sends it from `MAIL_FROM`, through the `EMAIL` binding         |
 | `sample`     | The Worker keeps it in memory. `GET /dev/mails?to=<address>` returns the mails to an address. Mails to `unavailable@example.com` fail. Local only |
 
-Before the first deployment, set up the domain of `MAIL_FROM` for Email Sending in the Cloudflare dashboard. Its DNS has to be on Cloudflare. Without the Workers Paid plan, mails reach only the verified addresses of the account. `allowed_sender_addresses` of the binding names the same address as `MAIL_FROM`.
+The domain of `MAIL_FROM` has to be [set up for Email Sending](#3-メールの送信元を用意する), with its DNS on Cloudflare. Without the Workers Paid plan, mails reach only the verified addresses of the account. `allowed_sender_addresses` of the binding names the same address as `MAIL_FROM`.
 
 A mail that fails is logged as `Sending a login link failed` with the error code of the service, and never with the address or the link.
 
@@ -164,7 +386,7 @@ The migrations are in `packages/core/src/adapters/d1/migrations/`, committed. To
 Apply a migration before you deploy the code that needs it. The code that is still running has to work on the new schema too, so remove a column only in a later release than the last code that reads it.
 
 ```bash
-pnpm db:migrate                        # apply to the local D1 (alias of db:apply:local)
+pnpm db:migrate                        # apply to the local D1
 pnpm db:apply:staging                  # apply to the staging D1
 pnpm db:apply:production               # apply to the production D1
 pnpm db:execute:local --file=/abs/path.sql       # run SQL against the local D1
@@ -176,34 +398,25 @@ pnpm db:execute:production --file=/abs/path.sql  # against production
 
 ## Map, locations and places
 
-All are data that a deployment needs and the repository does not hold.
+All are data that a deployment needs and the repository does not hold. [手順5](#5-住所地名店のデータを入れる) and [手順6](#6-地図を入れる) tell how to make and load them. `dataSql.ts` prints the SQL that replaces all rows of one table, so a file can be loaded again at any time. A file with a wrong line or without data is refused before anything is loaded.
 
-The map is one PMTiles archive with the layers of the [Protomaps basemap](https://docs.protomaps.com/basemaps/layers), under the key `map.pmtiles` of the `MAP` bucket. The app serves it in ranges at `/map/tiles.pmtiles`, and shows the `attribution` of its metadata on the map. Extract Japan from a build of Protomaps, then upload it with any S3 client, since it is over the size that `wrangler r2 object put` takes:
+| Data | File | Notes |
+| --- | --- | --- |
+| Map | One PMTiles archive with the layers of the [Protomaps basemap](https://docs.protomaps.com/basemaps/layers), under the key `map.pmtiles` of the `MAP` bucket | Served in ranges at `/map/tiles.pmtiles`. The `attribution` of its metadata is shown on the map and the preview images |
+| Locations | CSV with the header `kind,label,reading,lat,lng` | `kind` is `area` or `station`, and `reading` is in kana or empty |
+| Places | Lines of JSON such as `{"id":"…","name":"Cafe Luna","address":"東京都渋谷区神南1-1-1","lat":35.664,"lng":139.699,"type":"food_and_drink/casual_eatery/cafe","links":["https://cafe-luna.example"]}` | The stores that a save by URL can find an address and a category for, and that a survey finds. `type` is the path of the [taxonomy of Overture](https://docs.overturemaps.org/guides/places/) or `null`. A store keeps `id` as its reference to the place |
+| Addresses | CSV with the header `address,lat,lng` | What an address that is typed for a store is located by, and what names the area of a survey. `address` starts with the prefecture and goes down to a block or finer. An address with a finer end gets the location of the block that it is in |
 
-```bash
-pmtiles extract https://build.protomaps.com/<date>.pmtiles map.pmtiles --bbox=122.9,24.0,146.0,45.6
-```
-
-The locations are areas and stations, in a CSV with the header `kind,label,reading,lat,lng`. `kind` is `area` or `station`, and `reading` is in kana or empty. Loading them replaces all earlier ones:
-
-```bash
-node apps/web/scripts/locations.ts data.csv > /tmp/locations.sql
-pnpm db:execute:staging --file=/tmp/locations.sql
-```
-
-The places are the stores that a save by URL can find an address and a category for, and that a survey of an area finds. They are lines of JSON such as `{"id":"…","name":"Cafe Luna","address":"東京都渋谷区神南1-1-1","lat":35.664,"lng":139.699,"type":"cafe","links":["https://cafe-luna.example"]}`. `type` is a category of [Overture Maps](https://docs.overturemaps.org/guides/places/) or `null`, and the store keeps `id` as its reference to the place. Loading them replaces all earlier ones:
+To try real data on a local machine, take a small part of Japan. A whole country is too large for the local D1:
 
 ```bash
-node apps/web/scripts/places.ts data.jsonl > /tmp/places.sql
-pnpm db:execute:staging --file=/tmp/places.sql
+duckdb -c "INSTALL httpfs; LOAD httpfs; SET s3_region = 'us-west-2'; SET VARIABLE release = '2026-12-16.0'; SET VARIABLE west = 139.68; SET VARIABLE south = 35.64; SET VARIABLE east = 139.73; SET VARIABLE north = 35.69" \
+  -c ".read apps/web/scripts/overture/source.sql" -c ".read apps/web/scripts/overture/places.sql"
+node apps/web/scripts/dataSql.ts places places.jsonl > places.sql
+pnpm db:execute:local --file="$PWD/places.sql"
 ```
 
-The addresses are what an address that is typed for a store is located by. They also name the area of a survey (`/admin/surveys`), which is shown as a point where no address is within 1 km. They are a CSV with the header `address,lat,lng`, where `address` starts with the prefecture and goes down to a block or finer, made from the [Address Base Registry](https://www.digital.go.jp/policies/base_registry_address). An address with a finer end gets the location of the block that it is in. Without this data no address can be located, so neither an admin nor a save can register a store by its address. Loading them replaces all earlier ones:
-
-```bash
-node apps/web/scripts/addresses.ts data.csv > /tmp/addresses.sql
-pnpm db:execute:staging --file=/tmp/addresses.sql
-```
+`SET VARIABLE source = '<directory>'` in place of `release` reads a copy of the release.
 
 ## Preview images
 

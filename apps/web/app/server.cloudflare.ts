@@ -3,10 +3,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { ScheduledController } from "@cloudflare/workers-types";
 import { installContainerStore } from "@repo/core/application/di/containerStore";
-import {
-  createContainer,
-  type ServerEnv,
-} from "@repo/core/application/di/serverCloudflare";
+import { createContainer } from "@repo/core/application/di/serverCloudflare";
+import type { ServerEnv } from "@repo/core/application/di/serverEnv";
 import type { Container } from "@repo/core/application/di/types";
 import { default as defaultEntry } from "@tanstack/react-start/server-entry";
 import { handleScheduled } from "@/worker/cloudflare/handlers";

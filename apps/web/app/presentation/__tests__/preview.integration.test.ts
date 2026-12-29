@@ -10,10 +10,8 @@ import {
 import { createSampleMap } from "@repo/core/adapters/map/sampleMap";
 import { MAP_ARCHIVE_KEY } from "@repo/core/adapters/r2/mapArchive";
 import { installContainerStore } from "@repo/core/application/di/containerStore";
-import {
-  createContainer,
-  type ServerEnv,
-} from "@repo/core/application/di/serverCloudflare";
+import { createContainer } from "@repo/core/application/di/serverCloudflare";
+import type { ServerEnv } from "@repo/core/application/di/serverEnv";
 import type { Container } from "@repo/core/application/di/types";
 import { Store } from "@repo/core/domain/store/entity";
 import { expect, it, vi } from "vitest";

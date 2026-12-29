@@ -1,9 +1,7 @@
 import { env } from "cloudflare:test";
 import { addressStatements } from "@repo/core/adapters/d1/addressData";
-import {
-  createContainer,
-  type ServerEnv,
-} from "@repo/core/application/di/serverCloudflare";
+import { createContainer } from "@repo/core/application/di/serverCloudflare";
+import type { ServerEnv } from "@repo/core/application/di/serverEnv";
 import type { SampleSignInAnswer } from "@repo/core/application/ports/sampleSignIn";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OwnerCommand } from "@/components/owner/schema";
@@ -47,7 +45,8 @@ beforeEach(async () => {
   setCookie.mockClear();
   address.value = `192.0.2.${++device}`;
   await env.DB.batch(
-    addressStatements(`address,lat,lng\n${FACTS.address},35,135`).map(
+    Array.from(
+      addressStatements(["address,lat,lng", `${FACTS.address},35,135`]),
       (statement) => env.DB.prepare(statement),
     ),
   );

@@ -23,7 +23,7 @@ binding = "ASSETS"
 
 [vars]
 APP_URL = "http://localhost:3000"
-# Made-up accounts. `serverCloudflare.ts` refuses them outside a local machine.
+# Made-up accounts. `serverEnv.ts` refuses them outside a local machine.
 LINK_PROFILE_SOURCE = "sample"
 # Keeps the mails instead of sending them: GET /dev/mails?to=<address>
 MAILER = "sample"

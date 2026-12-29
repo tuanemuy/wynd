@@ -5,10 +5,8 @@ import {
   repositories,
   unwrapVoid,
 } from "@repo/core/adapters/d1/__tests__/fixtures";
-import {
-  createContainer,
-  type ServerEnv,
-} from "@repo/core/application/di/serverCloudflare";
+import { createContainer } from "@repo/core/application/di/serverCloudflare";
+import type { ServerEnv } from "@repo/core/application/di/serverEnv";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   allowsIntake,

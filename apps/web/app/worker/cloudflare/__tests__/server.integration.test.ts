@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { getContainer } from "@repo/core/application/di/containerStore";
-import type { ServerEnv } from "@repo/core/application/di/serverCloudflare";
+import type { ServerEnv } from "@repo/core/application/di/serverEnv";
 import { UserId } from "@repo/core/domain/shared/id";
 import { describe, expect, it, vi } from "vitest";
 import worker from "../../../server.cloudflare";

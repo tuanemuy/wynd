@@ -1,23 +1,19 @@
 import * as cloudflare from "@pulumi/cloudflare";
 import * as pulumi from "@pulumi/pulumi";
 
-const config = new pulumi.Config();
-const accountId = config.require("accountId");
-const resourcesStackRef = config.require("resourcesStackRef");
+const resources = new pulumi.StackReference(
+  `${pulumi.getOrganization()}/wynd-cf-resources/${pulumi.getStack()}`,
+);
+const hostname = resources.requireOutput("exportedAppHostname");
 
-const resources = new pulumi.StackReference(resourcesStackRef);
-const zoneId = resources.requireOutput("zoneId");
-const appHostname = resources.requireOutput("exportedAppHostname");
-const prefix = resources.requireOutput("exportedPrefix");
-
-// Custom Domain binding for the primary Worker. Cloudflare resolves the
-// service name eagerly — `wrangler deploy` must have run first.
+// Makes the DNS record and the certificate too. The Worker has to be there, so
+// `wrangler deploy` must have run first.
 new cloudflare.WorkersDomain("app", {
-  accountId,
-  zoneId,
-  hostname: appHostname,
-  service: prefix,
+  accountId: resources.requireOutput("exportedAccountId"),
+  zoneId: resources.requireOutput("zoneId"),
+  hostname,
+  service: resources.requireOutput("exportedPrefix"),
   environment: "production",
 });
 
-export const boundHostname = appHostname;
+export const boundHostname = hostname;

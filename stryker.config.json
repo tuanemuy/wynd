@@ -2,6 +2,7 @@
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "plugins": ["@stryker-mutator/vitest-runner"],
   "testRunner": "vitest",
+  "ignorePatterns": [".spec-implement"],
   "mutate": ["packages/core/src/domain/**/*.ts", "!**/__tests__/**"],
   "mutator": { "excludedMutations": ["StringLiteral"] },
   "reporters": ["clear-text", "progress"]

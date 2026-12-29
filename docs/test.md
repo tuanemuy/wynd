@@ -78,7 +78,7 @@ it("TC-ports-saveRepository-05 refuses a second save of the same pair", async ()
 - **Run count**: `FC_NUM_RUNS` sets it. The default is 100, and `.github/workflows/nightly.yml` uses 1000.
 
 ```bash
-FC_NUM_RUNS=1000 pnpm test:integration:cf property.integration
+FC_NUM_RUNS=1000 pnpm test:integration property.integration
 ```
 
 ## Commands

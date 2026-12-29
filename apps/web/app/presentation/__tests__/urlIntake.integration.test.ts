@@ -1,9 +1,7 @@
 import { env } from "cloudflare:test";
 import { repositories } from "@repo/core/adapters/d1/__tests__/fixtures";
-import {
-  createContainer,
-  type ServerEnv,
-} from "@repo/core/application/di/serverCloudflare";
+import { createContainer } from "@repo/core/application/di/serverCloudflare";
+import type { ServerEnv } from "@repo/core/application/di/serverEnv";
 import type { LinkKey } from "@repo/core/domain/store/valueObject";
 import { beforeEach, expect, it, vi } from "vitest";
 import { saveByUrl } from "../urlIntake";

@@ -1,11 +1,4 @@
 /// <reference path="./wasm.d.ts" />
-import type {
-  D1Database,
-  Fetcher,
-  R2Bucket,
-  RateLimit,
-  SendEmail,
-} from "@cloudflare/workers-types";
 import webpDecoder from "@jsquash/webp/codec/dec/webp_dec.wasm";
 import { createAssetReader } from "@repo/core/adapters/cloudflare/assets";
 import { createCloudflareMailer } from "@repo/core/adapters/cloudflare/mailer";
@@ -39,55 +32,16 @@ import type { LinkProfileSource } from "@repo/core/domain/store/ports/linkProfil
 import { ownerCallbackUrlOf } from "@repo/core/lib/ownerUrl";
 import resvg from "@resvg/resvg-wasm/index_bg.wasm";
 import { ConsoleLogger } from "../ports/logger";
+import { assertServerEnv, type ServerEnv } from "./serverEnv";
 import type { Container } from "./types";
-
-/** The bindings, `[vars]` and secrets of the Worker. */
-export type ServerEnv = Readonly<{
-  DB: D1Database;
-  IMAGES: R2Bucket;
-  MAP: R2Bucket;
-  /** The static files, with the fonts of the preview images. */
-  ASSETS: Fetcher;
-  GUEST_LIMITER: RateLimit;
-  INTAKE_LIMITER: RateLimit;
-  LOGIN_LIMITER: RateLimit;
-  LOGIN_EMAIL_LIMITER: RateLimit;
-  REPORT_LIMITER: RateLimit;
-  APP_URL: string;
-  /** "cloudflare", or "sample" to keep the mails on a local machine. */
-  MAILER: string;
-  /** For "cloudflare": the binding, and the address the mails come from. */
-  EMAIL?: SendEmail;
-  MAIL_FROM?: string;
-  /**
-   * "instagram", "none" to ask no service, or "sample" for made-up accounts on
-   * a local machine.
-   */
-  LINK_PROFILE_SOURCE: string;
-  /** Secrets, for "instagram". */
-  INSTAGRAM_USER_ID?: string;
-  INSTAGRAM_ACCESS_TOKEN?: string;
-  /**
-   * "instagram", "none" to let no owner in, or "sample" for a made-up page to
-   * sign in on, on a local machine.
-   */
-  OWNER_IDENTITY_PROVIDER: string;
-  /** Secrets, for "instagram": the app of Meta. */
-  META_APP_ID?: string;
-  META_APP_SECRET?: string;
-  META_LOGIN_CONFIG_ID?: string;
-}>;
 
 /** Where `apps/web/vite/previewFonts.ts` puts them. */
 const PREVIEW_FONTS_PATH = "/preview-fonts/";
 
-const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
-
-/** Throws for a setting that would only pretend to work once deployed. */
-function assertLocal(env: ServerEnv, setting: string): void {
-  if (!LOCAL_HOSTS.includes(new URL(env.APP_URL).hostname)) {
-    throw new Error(`${setting} "sample" is only for local use`);
-  }
+/** `assertServerEnv` has checked that it is there. */
+function given<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error("A setting was not checked");
+  return value;
 }
 
 // The container is made for each request, and the mails have to outlive it.
@@ -95,50 +49,34 @@ let sampleMailbox: SampleMailbox | null = null;
 
 function mailOf(env: ServerEnv): Pick<Container, "mailer" | "mailbox"> {
   const { siteName } = content;
-  switch (env.MAILER) {
-    case "sample":
-      assertLocal(env, "MAILER");
-      sampleMailbox ??= createSampleMailbox(siteName);
-      return { mailer: sampleMailbox.mailer, mailbox: sampleMailbox };
-    case "cloudflare":
-      if (!env.EMAIL || !env.MAIL_FROM) {
-        throw new Error("EMAIL or MAIL_FROM is not set");
-      }
-      return {
-        mailer: createCloudflareMailer(
-          env.EMAIL,
-          { from: env.MAIL_FROM, siteName },
-          ConsoleLogger,
-        ),
-        mailbox: null,
-      };
-    default:
-      throw new Error('MAILER is not "cloudflare" or "sample"');
+  if (env.MAILER === "sample") {
+    sampleMailbox ??= createSampleMailbox(siteName);
+    return { mailer: sampleMailbox.mailer, mailbox: sampleMailbox };
   }
+  return {
+    mailer: createCloudflareMailer(
+      given(env.EMAIL),
+      { from: given(env.MAIL_FROM), siteName },
+      ConsoleLogger,
+    ),
+    mailbox: null,
+  };
 }
 
 function linkProfileSourceOf(env: ServerEnv): LinkProfileSource {
-  const { INSTAGRAM_USER_ID, INSTAGRAM_ACCESS_TOKEN } = env;
   switch (env.LINK_PROFILE_SOURCE) {
     case "sample":
-      assertLocal(env, "LINK_PROFILE_SOURCE");
       return createSampleLinkProfileSource();
     case "instagram":
-      if (!INSTAGRAM_USER_ID || !INSTAGRAM_ACCESS_TOKEN) {
-        throw new Error(
-          "INSTAGRAM_USER_ID and INSTAGRAM_ACCESS_TOKEN are not set",
-        );
-      }
       return createInstagramLinkProfileSource(
-        { userId: INSTAGRAM_USER_ID, accessToken: INSTAGRAM_ACCESS_TOKEN },
+        {
+          userId: given(env.INSTAGRAM_USER_ID),
+          accessToken: given(env.INSTAGRAM_ACCESS_TOKEN),
+        },
         ConsoleLogger,
       );
-    case "none":
-      return NoLinkProfileSource;
     default:
-      throw new Error(
-        'LINK_PROFILE_SOURCE is not "instagram", "none" or "sample"',
-      );
+      return NoLinkProfileSource;
   }
 }
 
@@ -152,10 +90,8 @@ function ownerSignInOf(
   env: ServerEnv,
 ): Pick<Container, "ownerIdentities" | "sampleSignIn"> {
   const callbackUrl = ownerCallbackUrlOf(env.APP_URL);
-  const { META_APP_ID, META_APP_SECRET, META_LOGIN_CONFIG_ID } = env;
   switch (env.OWNER_IDENTITY_PROVIDER) {
     case "sample":
-      assertLocal(env, "OWNER_IDENTITY_PROVIDER");
       sampleOwnerIdentities ??= createSampleOwnerIdentities(
         {
           signInUrl: new URL(SAMPLE_SIGN_IN_PATH, env.APP_URL).href,
@@ -168,36 +104,29 @@ function ownerSignInOf(
         sampleSignIn: sampleOwnerIdentities,
       };
     case "instagram":
-      if (!META_APP_ID || !META_APP_SECRET || !META_LOGIN_CONFIG_ID) {
-        throw new Error(
-          "META_APP_ID, META_APP_SECRET and META_LOGIN_CONFIG_ID are not set",
-        );
-      }
       return {
         ownerIdentities: createInstagramOwnerIdentityProvider(
           {
-            appId: META_APP_ID,
-            appSecret: META_APP_SECRET,
-            configId: META_LOGIN_CONFIG_ID,
+            appId: given(env.META_APP_ID),
+            appSecret: given(env.META_APP_SECRET),
+            configId: given(env.META_LOGIN_CONFIG_ID),
             redirectUri: callbackUrl,
           },
           ConsoleLogger,
         ),
         sampleSignIn: null,
       };
-    case "none":
+    default:
       return {
         ownerIdentities: createNoOwnerIdentityProvider(callbackUrl),
         sampleSignIn: null,
       };
-    default:
-      throw new Error(
-        'OWNER_IDENTITY_PROVIDER is not "instagram", "none" or "sample"',
-      );
   }
 }
 
+/** Throws when the settings are not complete. */
 export function createContainer(env: ServerEnv): Container {
+  assertServerEnv(env);
   const mapArchive = createR2MapArchive(env.MAP);
   return {
     config: { ...content, appUrl: env.APP_URL },

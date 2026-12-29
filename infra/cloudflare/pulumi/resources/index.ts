@@ -8,10 +8,9 @@ const appHostname = config.require("appHostname");
 const appUrl = config.require("appUrl");
 const prefix = config.require("resourcePrefix");
 
-const zone = new cloudflare.Zone("zone", {
-  accountId,
-  zone: zoneName,
-});
+// The domain also serves other sites and mail, so it is not managed here: a
+// stack that owned it would take all of it down with itself.
+const zone = cloudflare.getZoneOutput({ accountId, name: zoneName });
 
 const db = new cloudflare.D1Database(
   "db",
@@ -39,6 +38,7 @@ const map = new cloudflare.R2Bucket("map", {
   name: `${prefix}-map`,
 });
 
+export const exportedAccountId = accountId;
 export const zoneId = zone.id;
 export const databaseId = db.id;
 export const databaseName = db.name;

@@ -1,9 +1,7 @@
 import { env } from "cloudflare:test";
 import { installContainerStore } from "@repo/core/application/di/containerStore";
-import {
-  createContainer,
-  type ServerEnv,
-} from "@repo/core/application/di/serverCloudflare";
+import { createContainer } from "@repo/core/application/di/serverCloudflare";
+import type { ServerEnv } from "@repo/core/application/di/serverEnv";
 import { expect, it } from "vitest";
 import { Route } from "@/routes/images/$key";
 

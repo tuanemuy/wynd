@@ -7,7 +7,7 @@ wyndは、Metaのアプリを2つのことに使う。
 
 「確かめたこと」は、2026-12-29までにMetaの公開文書で読んだこと。**実際のアプリでは、まだどれも試していない。** 文書に無く、こちらで見込んでいることは「[見込み](#見込み文書で確かめられなかったこと)」に分けた。画面の名前は変わることがある。
 
-用意ができるまでは、`OWNER_IDENTITY_PROVIDER` と `LINK_PROFILE_SOURCE` を `none` にすればデプロイできる。店の人は本人確認できず、URLから追加した店は管理者が情報を入れて登録する。
+用意ができるまでは、本番は `OWNER_IDENTITY_PROVIDER` と `LINK_PROFILE_SOURCE` を `none` にして動かす。店の人は本人確認できず、URLから追加した店は管理者が情報を入れて登録する。
 
 ## 用意するもの
 
@@ -61,7 +61,9 @@ wyndは、Metaのアプリを2つのことに使う。
 
 ## 4. 設定に入れる
 
-本番の値は、次のコマンドで1つずつ入れる。コマンドが値をたずねる。
+秘密の値を先に入れ、それから使うように切り替える。順番が逆だと、値がそろうまでデプロイが断られる。
+
+次のコマンドで、表の値を1つずつ入れる。コマンドが値をたずねる。
 
 ```bash
 pnpm --filter @repo/web exec wrangler secret put META_APP_ID --config wrangler.production.toml
@@ -75,7 +77,19 @@ pnpm --filter @repo/web exec wrangler secret put META_APP_ID --config wrangler.p
 | `INSTAGRAM_USER_ID` | wyndのプロアカウントのID | プロフィールの取得 |
 | `INSTAGRAM_ACCESS_TOKEN` | システムユーザーのトークン | プロフィールの取得 |
 
-秘密でない `OWNER_IDENTITY_PROVIDER` と `LINK_PROFILE_SOURCE` は `wrangler.production.toml` にあり、`instagram` で使い始める。設定の一覧は [runtime_cloudflare.md](./runtime_cloudflare.md) にある。
+値がそろったら切り替える。片方だけ先に切り替えてもよい。
+
+1. ひな形 `apps/web/wrangler.production.toml.tpl` で、使う方の `OWNER_IDENTITY_PROVIDER` か `LINK_PROFILE_SOURCE` を `"instagram"` に変える
+2. 同じファイルの `[secrets]` の `required` に、上の表のうち使う方の設定名を足す
+3. `apps/web/app/worker/cloudflare/__tests__/deployConfig.test.ts` の、本番で選ぶサービスの期待値を合わせる
+4. 書き出してデプロイする
+
+   ```bash
+   pnpm cf:render:production
+   pnpm deploy:production
+   ```
+
+設定の一覧は [runtime_cloudflare.md](./runtime_cloudflare.md) にある。
 
 ## 5. 審査の前に試す
 

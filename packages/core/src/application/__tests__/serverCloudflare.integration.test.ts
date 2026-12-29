@@ -1,7 +1,8 @@
 import { env } from "cloudflare:test";
 import { StoreLink } from "@repo/core/domain/store/valueObject";
 import { describe, expect, it } from "vitest";
-import { createContainer, type ServerEnv } from "../di/serverCloudflare";
+import { createContainer } from "../di/serverCloudflare";
+import type { ServerEnv } from "../di/serverEnv";
 
 const DEPLOYED = {
   ...env,
@@ -13,6 +14,51 @@ const DEPLOYED = {
 /** Everything but what the test is about. */
 const WITHOUT_PROFILES = { ...DEPLOYED, LINK_PROFILE_SOURCE: "none" };
 
+describe("the settings", () => {
+  const start = (settings: Partial<Record<keyof ServerEnv, unknown>>) => () =>
+    createContainer({ ...WITHOUT_PROFILES, ...settings } as ServerEnv);
+
+  it.each([
+    "DB",
+    "IMAGES",
+    "MAP",
+    "ASSETS",
+    "GUEST_LIMITER",
+    "INTAKE_LIMITER",
+    "LOGIN_LIMITER",
+    "LOGIN_EMAIL_LIMITER",
+    "REPORT_LIMITER",
+    "APP_URL",
+    "MAILER",
+    "LINK_PROFILE_SOURCE",
+    "OWNER_IDENTITY_PROVIDER",
+  ] as const)("do not let it start without %s", (name) => {
+    expect(start({ [name]: undefined })).toThrow(`${name} is not set`);
+  });
+
+  it.each([
+    ["wynd.example", "is not an origin"],
+    ["https://wynd.example/", "is not an origin"],
+    ["http://wynd.example", "is not https"],
+  ])("do not let it start at the URL %s", (APP_URL, message) => {
+    expect(start({ APP_URL })).toThrow(message);
+  });
+
+  it("are named together when several are wrong, without the secrets", () => {
+    const wrong = start({
+      MAP: undefined,
+      MAILER: "sample",
+      OWNER_IDENTITY_PROVIDER: "instagram",
+      META_APP_ID: "123",
+      META_APP_SECRET: "hidden",
+    });
+    expect(wrong).toThrow(
+      /MAP is not set; .*MAILER "sample" is only for local use; .*META_LOGIN_CONFIG_ID is not set/,
+    );
+    expect(wrong).not.toThrow("hidden");
+  });
+});
+
 describe("the source of the profiles", () => {
   it("does not start with made-up accounts once deployed", () => {
     expect(() =>
@@ -21,18 +67,20 @@ describe("the source of the profiles", () => {
   });
 
   it.each([
-    {},
-    { INSTAGRAM_USER_ID: "1" },
-    { INSTAGRAM_ACCESS_TOKEN: "secret" },
-    { INSTAGRAM_USER_ID: "1", INSTAGRAM_ACCESS_TOKEN: "" },
-  ])("does not start without the credentials of Instagram (%o)", (secrets) => {
+    [{ INSTAGRAM_ACCESS_TOKEN: "secret" }, "INSTAGRAM_USER_ID is not set"],
+    [{ INSTAGRAM_USER_ID: "1" }, "INSTAGRAM_ACCESS_TOKEN is not set"],
+    [
+      { INSTAGRAM_USER_ID: "1", INSTAGRAM_ACCESS_TOKEN: "" },
+      "INSTAGRAM_ACCESS_TOKEN is not set",
+    ],
+  ])("does not start without the credentials of Instagram (%o)", (secrets, message) => {
     expect(() =>
       createContainer({
         ...DEPLOYED,
         LINK_PROFILE_SOURCE: "instagram",
         ...secrets,
       }),
-    ).toThrow("INSTAGRAM_USER_ID and INSTAGRAM_ACCESS_TOKEN");
+    ).toThrow(message);
   });
 
   it("does not start with a source that does not exist", () => {
@@ -72,11 +120,13 @@ describe("the mailer", () => {
   });
 
   it.each([
-    { MAIL_FROM: "" },
-    { EMAIL: undefined },
-  ])("does not start without what it sends with (%o)", (missing) => {
-    const settings = { ...WITHOUT_PROFILES, ...missing } as ServerEnv;
-    expect(() => createContainer(settings)).toThrow("EMAIL or MAIL_FROM");
+    "MAIL_FROM",
+    "EMAIL",
+  ])("does not start without %s, which it sends with", (missing) => {
+    const settings = { ...WITHOUT_PROFILES, [missing]: undefined } as ServerEnv;
+    expect(() => createContainer(settings)).toThrow(
+      `${missing} is not set, which MAILER "cloudflare" needs`,
+    );
   });
 
   it("does not start with a mailer that does not exist", () => {
@@ -115,7 +165,7 @@ describe("the sign-in of owners", () => {
         ...APP,
         [missing]: "",
       }),
-    ).toThrow("META_APP_ID, META_APP_SECRET and META_LOGIN_CONFIG_ID");
+    ).toThrow(`${missing} is not set`);
   });
 
   it("does not start with a service that does not exist", () => {

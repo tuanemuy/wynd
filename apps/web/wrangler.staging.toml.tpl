@@ -6,18 +6,23 @@
 # The rendered `wrangler.staging.toml` is git-ignored — do not edit it
 # directly; re-run the render script instead.
 #
-# === Before first deploy =================================================
-#   1. `pulumi -C infra/cloudflare/pulumi/resources -s staging up`
-#   2. `pnpm cf:render:staging`
-#   3. `pnpm db:apply:staging`
-#   4. `pnpm deploy:staging`
-#   5. `wrangler secret put <NAME> --config wrangler.staging.toml` (see "Secrets and vars" of docs/runtime_cloudflare.md)
-#   6. `pulumi -C infra/cloudflare/pulumi/routes -s staging up`
-# =========================================================================
+# docs/runtime_cloudflare.md tells the steps of the first deployment.
 name = "${RESOURCE_PREFIX}"
 main = "app/server.cloudflare.ts"
 compatibility_date = "2026-05-01"
 compatibility_flags = ["nodejs_compat"]
+# The app answers at the custom domain only (infra/cloudflare/pulumi/routes).
+workers_dev = false
+preview_urls = false
+
+# Keeps what the Worker logs, where a failure of it is told.
+[observability]
+enabled = true
+
+# The most that one invocation may cost. A preview image takes about 200 ms, and
+# a run of the surveys the most, over up to 10 pages of places.
+[limits]
+cpu_ms = 30000
 
 [assets]
 directory = "./dist/client"
@@ -25,15 +30,20 @@ binding = "ASSETS"
 
 [vars]
 APP_URL = "${APP_URL}"
-# Needs the secrets INSTAGRAM_USER_ID and INSTAGRAM_ACCESS_TOKEN. "none" asks
-# no service, and needs none.
-LINK_PROFILE_SOURCE = "instagram"
-# Needs the secrets META_APP_ID, META_APP_SECRET and META_LOGIN_CONFIG_ID
-# (docs/meta_app.md). "none" lets no owner in, and needs none.
-OWNER_IDENTITY_PROVIDER = "instagram"
+# "none" asks no service. "instagram" needs the app of Meta (docs/meta_app.md)
+# and its secrets, which go into `[secrets]` below.
+LINK_PROFILE_SOURCE = "none"
+# "none" lets no owner in. "instagram" needs the same app.
+OWNER_IDENTITY_PROVIDER = "none"
 MAILER = "cloudflare"
 # An address of a domain that is set up for Email Service.
 MAIL_FROM = "noreply@maku-ja.com"
+
+# The secrets without which a deployment is refused. For "instagram" above:
+# "INSTAGRAM_USER_ID", "INSTAGRAM_ACCESS_TOKEN" (LINK_PROFILE_SOURCE)
+# "META_APP_ID", "META_APP_SECRET", "META_LOGIN_CONFIG_ID" (OWNER_IDENTITY_PROVIDER)
+[secrets]
+required = []
 
 # Sends the mails with the login links.
 [[send_email]]

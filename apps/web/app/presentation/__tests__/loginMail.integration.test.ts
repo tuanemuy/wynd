@@ -1,8 +1,6 @@
 import { env } from "cloudflare:test";
-import {
-  createContainer,
-  type ServerEnv,
-} from "@repo/core/application/di/serverCloudflare";
+import { createContainer } from "@repo/core/application/di/serverCloudflare";
+import type { ServerEnv } from "@repo/core/application/di/serverEnv";
 import { beforeEach, expect, it, vi } from "vitest";
 import { mailLoginLink } from "../loginMail";
 

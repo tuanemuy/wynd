@@ -4,8 +4,6 @@
 
 設計は [`spec/index.md`](spec/index.md) にある。
 
-コードは [tanstack-start-template](https://github.com/tuanemuy/tanstack-start-template) を土台にしている。以下は、構成と使い方の説明。
-
 ## Architecture
 
 - **TanStack Start + React 19 / RSC** — file-based routes, server components for reading, server functions for writing.
@@ -19,7 +17,7 @@ packages/
    └─ src/
       ├─ domain/      # one directory per domain, and shared/
       ├─ application/ # usecases, container (di/), application errors
-      ├─ adapters/    # port implementations (d1/, map/, r2/, system/)
+      ├─ adapters/    # port implementations (d1/, r2/, instagram/, preview/, …)
       └─ lib/         # primitives shared by every layer (Result, CodedError)
 apps/
 └─ web/               # @repo/web — the TanStack Start app + its configs
@@ -31,7 +29,7 @@ apps/
    │  ├─ worker/       # scheduled jobs
    │  └─ server.cloudflare.ts # server entry
    ├─ e2e/             # Playwright
-   └─ scripts/         # Wrangler config rendering, location data
+   └─ scripts/         # Wrangler config rendering, data of the map, places and addresses
 infra/                # cloudflare (Pulumi)
 scripts/              # checks over the whole repo
 docs/                 # implementation patterns, runtime and storage
@@ -44,18 +42,19 @@ The rules are in [`AGENTS.md`](AGENTS.md); the patterns in [`docs/backend_implem
 
 Cloudflare Workers + D1. One Worker serves HTTP and runs the crons.
 
-- Deploying and operating it: [`docs/runtime_cloudflare.md`](docs/runtime_cloudflare.md)
+- Releasing it for the first time, and operating it: [`docs/runtime_cloudflare.md`](docs/runtime_cloudflare.md)
+- The Meta app, for the sign-in of owners and the profiles: [`docs/meta_app.md`](docs/meta_app.md)
 - D1's limits and the unit of work: [`docs/storage_design.md`](docs/storage_design.md)
 
 ## Requirements
 
-- Node.js (the `flake.nix` / `.envrc` direnv environment is recommended)
+- Node.js 22.18 or later. `flake.nix` has it; with direnv, `cp .envrc.example .envrc`
 - pnpm
-- A Cloudflare account, only to deploy
+- To deploy, a Cloudflare account and the tools that [the release procedure](docs/runtime_cloudflare.md#はじめて公開する) lists
 
 ## Quick Start
 
-The default scripts target Cloudflare Workers + D1, run locally — no Cloudflare account is needed.
+Everything runs locally; no Cloudflare account is needed.
 
 ```bash
 pnpm install
@@ -71,19 +70,12 @@ pnpm build
 pnpm start
 ```
 
-Deploying and operating it: [`docs/runtime_cloudflare.md`](docs/runtime_cloudflare.md).
-
 ## Development commands
 
 ```bash
-pnpm dev                         # alias of pnpm dev:cf
-pnpm dev:cf                      # vite dev (Cloudflare / workerd)
-
-pnpm build                       # alias of pnpm build:cf
-pnpm build:cf
-
-pnpm start                       # alias of pnpm start:cf
-pnpm start:cf                    # wrangler dev over the build output
+pnpm dev                         # vite dev (Cloudflare / workerd)
+pnpm build
+pnpm start                       # wrangler dev over the build output
 
 pnpm typecheck                   # tsc (TypeScript 7 native compiler)
 pnpm lint                        # Biome lint
