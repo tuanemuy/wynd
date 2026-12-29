@@ -23,7 +23,7 @@ export function WorkScreen({
   action?: ReactNode;
   children: ReactNode;
 }) {
-  const latin = "font-latin [overflow-wrap:anywhere]";
+  const latin = "font-latin outline-none [overflow-wrap:anywhere]";
   return (
     <main className="mx-auto w-full max-w-[480px] px-5 pt-3 pb-32">
       {back ? (
@@ -37,9 +37,11 @@ export function WorkScreen({
             )}
             <h1
               lang={titleLang}
+              // For `useKeptFocus`.
+              tabIndex={-1}
               className={
                 titleLang === "ja"
-                  ? "truncate text-headline"
+                  ? "truncate text-headline outline-none"
                   : storeName === undefined
                     ? `${latin} text-headline font-semibold tracking-headline`
                     : `${latin} mt-px text-section font-medium tracking-latin`

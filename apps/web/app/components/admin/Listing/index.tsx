@@ -19,9 +19,10 @@ import { circleButtonClass } from "@/components/ui/CircleButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DotsIcon } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/Sheet";
+import { useKeptFocus } from "@/components/ui/useKeptFocus";
 import { WorkScreen } from "@/components/ui/WorkScreen";
 import { closeReportFn, manageStoreFn } from "../action";
-import { nameOf, REPORT_LABELS } from "../display";
+import { nameOf, REPORT_LABELS, stateOf } from "../display";
 import { ListingCard } from "../ListingCard";
 import { LinkList, ListingView, linkNameOf } from "../ListingView";
 import { MergeStore } from "../MergeStore";
@@ -71,6 +72,8 @@ export function Listing({
 }) {
   const { change, notice, setNotice, pending } = useRecords();
   const [openSheet, setOpenSheet] = useState<"store" | "links" | null>(null);
+  /** The server refused to register the store with what is known of it. */
+  const [incomplete, setIncomplete] = useState(false);
   const [question, setQuestion] = useState<Question | null>(null);
   const searchField = useRef<HTMLInputElement>(null);
   const [shownReports, hideReport] = useOptimistic(
@@ -78,11 +81,16 @@ export function Listing({
     (shown, closed: string) => shown.filter(({ id }) => id !== closed),
   );
   const busy = pending.includes(store.id);
+  const { label: state } = stateOf(store);
+  useKeptFocus(
+    [task, state, store.version, shownReports.length, notice === null].join(),
+  );
   const name = nameOf(store);
 
   const openTask = (next: Task) => {
     setNotice(null);
     setOpenSheet(null);
+    setIncomplete(false);
     onTask(next);
   };
   const ask = (next: Question) => {
@@ -118,6 +126,7 @@ export function Listing({
   const register = () =>
     manage({ action: "register", facts: null }, (kind) => {
       if (kind !== "MissingFacts") return undefined;
+      setIncomplete(true);
       onTask("register");
       return null;
     });
@@ -319,7 +328,10 @@ export function Listing({
   if (task !== null) {
     const { title, submit } = TASKS[task];
     const isChosen =
-      store.category !== "other" || !store.state.startsWith("awaiting");
+      store.category !== "other" ||
+      !["awaitingConfirmation", "awaitingAddress", "rejected"].includes(
+        store.state,
+      );
     return (
       <WorkScreen
         title={title}
@@ -327,9 +339,12 @@ export function Listing({
         back={BACK}
       >
         <StoreFactsForm
+          // Starts anew with what someone else changed.
+          key={store.version}
+          checked={incomplete}
           known={{
             ...store,
-            // The one of a store that no one has looked at yet is a guess.
+            // The one of a store that was never registered may be a guess.
             category: isChosen ? store.category : null,
           }}
           submitLabel={submit}

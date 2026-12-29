@@ -15,8 +15,8 @@ import { addStoreFn } from "../action";
 const TIMEOUT_MS = 45_000;
 const FAILED = "お店を追加できませんでした。もう一度お試しください。";
 
-/** Whether it is written as a URL, which then is one of no store. */
-const looksLikeUrl = (text: string) => /^\S+\.\S+$/.test(text);
+/** Whether it leads to a site, which then is one of no store. */
+const isSite = (text: string) => /^https?:\/\/[^\s/]+\.[^\s/]/i.test(text);
 
 /** Adds the store of a URL, or finds the one that has it, and opens it. */
 export function AddStore({
@@ -67,7 +67,7 @@ export function AddStore({
           setError(
             result?.kind !== "InvalidUrl"
               ? FAILED
-              : looksLikeUrl(typed)
+              : isSite(typed)
                 ? "地図や口コミサイトのURLは使えません。"
                 : "お店の公式SNSかサイトのURLを入力してください。",
           ),

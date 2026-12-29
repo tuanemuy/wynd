@@ -45,11 +45,26 @@ type Errors = Readonly<{
   retry?: boolean;
 }>;
 
+const missingIn = ({
+  name,
+  address,
+  category,
+}: Readonly<{
+  name: string;
+  address: string;
+  category: Category | null;
+}>): Errors => ({
+  ...(name.trim() === "" ? { name: "店名を入力してください。" } : {}),
+  ...(address.trim() === "" ? { address: PROBLEMS.AddressNotFound } : {}),
+  ...(category === null ? { category: "登録にはカテゴリーが必要です。" } : {}),
+});
+
 /** Where a store is and what it is, typed over what is known of it. */
 export function StoreFactsForm({
   known,
   source,
   submitLabel,
+  checked = false,
   busy,
   onSubmit,
   onCancel,
@@ -64,6 +79,8 @@ export function StoreFactsForm({
   /** Where what is known comes from. */
   source?: string;
   submitLabel: string;
+  /** Tells what is missing from the start, for facts that were not enough. */
+  checked?: boolean;
   busy: boolean;
   onSubmit: (
     facts: StoreFacts,
@@ -75,7 +92,9 @@ export function StoreFactsForm({
   const [name, setName] = useState(known.name ?? "");
   const [address, setAddress] = useState(known.address ?? "");
   const [category, setCategory] = useState(known.category);
-  const [errors, setErrors] = useState<Errors>({});
+  const [errors, setErrors] = useState<Errors>(() =>
+    checked ? missingIn({ name, address, category }) : {},
+  );
   const [choosing, setChoosing] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
   const addressField = useRef<HTMLInputElement>(null);
@@ -96,13 +115,7 @@ export function StoreFactsForm({
 
   const submit = () => {
     if (busy) return;
-    const missing: Errors = {
-      ...(name.trim() === "" ? { name: "店名を入力してください。" } : {}),
-      ...(address.trim() === "" ? { address: PROBLEMS.AddressNotFound } : {}),
-      ...(category === null
-        ? { category: "登録にはカテゴリーが必要です。" }
-        : {}),
-    };
+    const missing = missingIn({ name, address, category });
     show(missing);
     if (category === null || Object.keys(missing).length > 0) return;
     onSubmit({ name, address, category }, (problem) =>

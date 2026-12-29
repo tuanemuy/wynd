@@ -36,16 +36,21 @@ const report = {
 
 type Given = Partial<ComponentProps<typeof Listing>>;
 
-function Work({ task: first = null, ...given }: Given) {
+/** What the server has by the time the screen loads again. */
+let loadAgain = (_: AdminStoreView) => {};
+
+function Work({ task: first = null, store: opened, ...given }: Given) {
   const [task, setTask] = useState(first);
+  const [store, setStore] = useState(opened ?? listing());
+  loadAgain = setStore;
   return (
     <Listing
-      store={listing()}
       reports={[]}
       query=""
       found={null}
       onQuery={() => {}}
       {...given}
+      store={store}
       task={task}
       onTask={(next) => {
         onTask(next);
@@ -155,6 +160,7 @@ describe("a change", () => {
   it.each([
     ["VersionConflict", {}, "ほかの人が情報を更新しました再読み込み"],
     ["Conflict", {}, "ほかの人が情報を更新しました再読み込み"],
+    ["NotFound", {}, "ほかの人が情報を更新しました再読み込み"],
     ["NotRemovable", {}, "本人確認に使ったリンクは外せません閉じる"],
     ["NotClosable", {}, "掲載をやめたお店は閉店にできません閉じる"],
     [
@@ -176,7 +182,7 @@ describe("a change", () => {
 
   it.each([
     ["Closed", 1],
-    ["NotFound", 1],
+    ["NotFound", 0],
     ["VersionConflict", 0],
     ["Conflict", 0],
   ])("loads the store again, unless someone else has changed it: %s", async (kind, times) => {
@@ -327,16 +333,51 @@ describe("the facts", () => {
     expect(noticeText()).toBe("");
   });
 
-  it("stay when someone else changed the store", async () => {
+  it.each([
+    ["edit", "保存する"],
+    ["review", "レビュー済みにする"],
+    ["register", "登録する"],
+  ] as const)("start anew for %s with what someone else changed, and never undo it", async (task, label) => {
     answer("VersionConflict");
-    await show({ task: "edit" });
-    write("店名", "喫茶 みずね");
-    await tap("保存する");
+    const router = await show({ task });
+    vi.spyOn(router, "invalidate").mockImplementation(async () =>
+      loadAgain(listing({ version: 4, name: "水音 改", category: "bar" })),
+    );
+    write("住所", "京都市中京区1");
+    await tap(label);
     expect(noticeText()).toBe("ほかの人が情報を更新しました再読み込み");
+    const typed = (name: string) =>
+      screen.getByRole<HTMLInputElement>("textbox", { name }).value;
+    expect(typed("住所")).toBe("京都市中京区1");
     await tap("再読み込み");
-    expect(
-      screen.getByRole<HTMLInputElement>("textbox", { name: "店名" }).value,
-    ).toBe("喫茶 みずね");
+    expect(typed("店名")).toBe("水音 改");
+    expect(typed("住所")).toBe(facts.address);
+    write("住所", "京都市中京区1");
+    await tap(label);
+    expect(sent().at(-1)).toEqual({
+      storeId: "s",
+      version: 4,
+      action: task,
+      facts: { name: "水音 改", address: "京都市中京区1", category: "bar" },
+    });
+  });
+
+  it("tell from the start what is missing for a store that was turned down", async () => {
+    answer("MissingFacts");
+    await show({
+      store: listing({
+        state: "rejected",
+        name: null,
+        address: null,
+        category: "other",
+      }),
+    });
+    await tap("登録する");
+    expect(alerts()).toEqual([
+      "店名を入力してください。",
+      "住所が見つかりません。番地まで入力してください。",
+      "登録にはカテゴリーが必要です。",
+    ]);
   });
 
   it("are asked for when a store can't be registered without them", async () => {
@@ -347,6 +388,68 @@ describe("the facts", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Add a place" }),
     ).toBeDefined();
+  });
+});
+
+describe("the focus", () => {
+  const title = () => document.activeElement?.textContent;
+  const press = async (...names: string[]) => {
+    for (const name of names) {
+      await act(async () => {
+        button(name).focus();
+        button(name).click();
+      });
+    }
+  };
+
+  it.each([
+    ["登録する", { state: "awaitingConfirmation" }, "掲載中"],
+    ["営業中に戻す", { state: "closed" }, "掲載中"],
+  ] as const)("goes to the title after %s, and the state is told", async (label, given, state) => {
+    answer("Done");
+    const router = await show({ store: listing(given) });
+    vi.spyOn(router, "invalidate").mockImplementation(async () =>
+      loadAgain(listing({ version: 4 })),
+    );
+    await press(label);
+    expect(title()).toBe("Listing review");
+    expect(document.querySelector("[aria-live=polite]")?.textContent).toBe(
+      state,
+    );
+  });
+
+  it("goes to the title of a step, and back", async () => {
+    await show();
+    await press("お店をまとめる");
+    expect(title()).toBe("Merge places");
+    cleanup();
+    await show();
+    await press(
+      "京都府京都市中京区木屋町通三条下る12 店名・住所・カテゴリーを編集",
+    );
+    expect(title()).toBe("Edit details");
+    await press("キャンセル");
+    expect(title()).toBe("Listing review");
+  });
+
+  it("goes to the title after a report is closed", async () => {
+    let finish = (_: unknown) => {};
+    vi.mocked(closeReportFn).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }) as never,
+    );
+    await show({ reports: [report] });
+    await press("処理済みにする", "処理済みにする");
+    expect(title()).toBe("Listing review");
+    await act(async () => finish({ kind: "Resolved" }));
+  });
+
+  it("stays where it is when that is still there", async () => {
+    await show({ store: listing({ verified: true, removable: false }) });
+    await press("掲載の変更");
+    await tap("お店をまとめる");
+    expect(document.activeElement).toBe(button("掲載の変更"));
   });
 });
 

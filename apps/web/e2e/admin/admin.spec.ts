@@ -213,6 +213,58 @@ test("two admins do not undo each other", async ({ browser }) => {
   await expect(button(second, "営業中に戻す")).toBeVisible();
 });
 
+test("a form that someone overtook starts anew, and undoes nothing", async ({
+  browser,
+}) => {
+  const [first, second] = [await adminPage(browser), await adminPage(browser)];
+  const path = await addStore(first);
+  await register(first, "先に開いた店");
+  const name = second.getByLabel("店名");
+  await second.goto(`${path}?task=edit`);
+  await expect(name).toHaveValue("先に開いた店");
+
+  await first.goto(`${path}?task=edit`);
+  await first.getByLabel("店名").fill("後から直した店");
+  await button(first, "保存する").click();
+  await expect(heading(first, "Listing review")).toBeVisible();
+
+  await second.getByLabel("住所").fill("神戸市中央区元町通3");
+  await button(second, "保存する").click();
+  await expect(second.getByText("ほかの人が情報を更新しました")).toBeVisible();
+  await button(second, "再読み込み").click();
+  await expect(name).toHaveValue("後から直した店");
+  await second.getByLabel("住所").fill("神戸市中央区元町通3");
+  await button(second, "保存する").click();
+  await expect(heading(second, "Listing review")).toBeVisible();
+  await expect(heading(second, "Listing review")).toBeFocused();
+  await expect(second.getByText("後から直した店")).toBeVisible();
+});
+
+test("an admin hears that the store was merged meanwhile", async ({
+  browser,
+}) => {
+  const [first, second] = [await adminPage(browser), await adminPage(browser)];
+  const name = `残る店 ${Date.now()}`;
+  const target = await addStore(first);
+  await register(first, name);
+  const source = await addStore(first);
+  await second.goto(source);
+  await expect(button(second, "入力して登録")).toBeVisible();
+
+  await first.goto(`${source}?task=merge&q=${encodeURIComponent(name)}`);
+  await button(first, "このお店にまとめる").click();
+  await answer(first, "まとめる").click();
+  await expect(first).toHaveURL(target);
+
+  await button(second, "掲載の変更").click();
+  await answer(second, "登録しない").click();
+  await answer(second, "登録しない").click();
+  await expect(second.getByText("ほかの人が情報を更新しました")).toBeVisible();
+  await expect(second).toHaveURL(source);
+  await button(second, "再読み込み").click();
+  await expect(second).toHaveURL(target);
+});
+
 test("a duplicate is merged, and leads to the store that stays", async ({
   browser,
 }) => {

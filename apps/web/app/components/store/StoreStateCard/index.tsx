@@ -27,7 +27,11 @@ export function StoreStateCard({
         {tone === null ? (
           <p className="text-caption text-muted">{label}</p>
         ) : (
-          <p className="flex items-center gap-1.5 text-control [word-spacing:2.5px]">
+          <p
+            // Tells what became of the store after a change.
+            aria-live="polite"
+            className="flex items-center gap-1.5 text-control [word-spacing:2.5px]"
+          >
             <span className={`size-2 shrink-0 rounded-999 ${DOTS[tone]}`} />
             {label}
           </p>

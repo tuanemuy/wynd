@@ -10,6 +10,7 @@ import {
   type StoreFacts,
   StoreFactsForm,
 } from "@/components/store/StoreFactsForm";
+import { useKeptFocus } from "@/components/ui/useKeptFocus";
 import { WorkScreen } from "@/components/ui/WorkScreen";
 import {
   type OwnedStore,
@@ -208,6 +209,7 @@ function Registering({
   task: OwnerTask | null;
 } & Moves) {
   const { runCommand, busy, notices } = useCommands(onReopen);
+  useKeptFocus(`${task}`);
   if (task !== "register") {
     return (
       <VerificationScreen handle={handle}>
@@ -222,6 +224,12 @@ function Registering({
   return (
     <WorkScreen title="Add a place" back={BACK}>
       <StoreFactsForm
+        // Starts anew with what someone else changed.
+        key={[
+          registration.name,
+          registration.address,
+          registration.category,
+        ].join("\n")}
         known={registration}
         source={sourceOf(handle)}
         submitLabel="登録する"
@@ -276,6 +284,7 @@ function Management({
     }),
   );
   const opened = { storeId: store.id, version: store.version };
+  useKeptFocus([task, shown.state, store.version, shown.photoUrl].join());
   const openTask = (next: OwnerTask) => {
     setNotice(null);
     onTask(next);

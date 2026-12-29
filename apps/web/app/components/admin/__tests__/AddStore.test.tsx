@@ -56,6 +56,16 @@ it.each([
     "お店の公式SNSかサイトのURLを入力してください。",
   ],
   [
+    { kind: "InvalidUrl" },
+    "x.example",
+    "お店の公式SNSかサイトのURLを入力してください。",
+  ],
+  [
+    { kind: "InvalidUrl" },
+    "ftp://x.example/a",
+    "お店の公式SNSかサイトのURLを入力してください。",
+  ],
+  [
     { kind: "Conflict" },
     "https://x.example",
     "お店を追加できませんでした。もう一度お試しください。",
@@ -69,4 +79,17 @@ it.each([
   expect(screen.getByRole<HTMLInputElement>("textbox").value).toBe(typed);
   write(`${typed}a`);
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("sends once, however often it is pressed", async () => {
+  answer({ kind: "Conflict" });
+  await open();
+  write("https://x.example");
+  const form = screen.getByRole("textbox").closest("form");
+  if (!form) throw new Error("No form");
+  await act(async () => {
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+  });
+  expect(addStoreFn).toHaveBeenCalledTimes(1);
 });

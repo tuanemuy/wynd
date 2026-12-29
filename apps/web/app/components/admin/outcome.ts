@@ -43,6 +43,8 @@ export function noticeOf(
       return reload("お店を更新できませんでした");
     case "VersionConflict":
     case "Conflict":
+    // Merged into another store, which the screen turns to then.
+    case "NotFound":
       return CHANGED_ELSEWHERE;
     case "NotRejectable":
       return notRejectable(store);
@@ -70,4 +72,4 @@ export function noticeOf(
 
 /** The screen stays as it is until the person reloads it. */
 export const isStale = (kind: OutcomeKind): boolean =>
-  kind === "VersionConflict" || kind === "Conflict";
+  kind === "VersionConflict" || kind === "Conflict" || kind === "NotFound";
