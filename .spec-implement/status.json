@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T16:50:53+00:00",
+  "updatedAt": "2026-12-29T17:12:26+00:00",
   "items": {
     "F01": "done",
     "S01": "done",
@@ -11,16 +11,16 @@
     "S07": "done",
     "S08": "done",
     "S09": "done",
-    "S10": "done",
+    "S10": "in_progress",
     "S11": "done",
     "S12": "done",
     "S13": "done",
-    "S14": "done",
-    "S15": "done",
+    "S14": "in_progress",
+    "S15": "in_progress",
     "S16": "done",
     "S17": "done",
-    "S18": "done",
-    "S19": "done",
+    "S18": "in_progress",
+    "S19": "in_progress",
     "S20": "done",
     "S21": "done",
     "S22": "done",
@@ -35,7 +35,7 @@
     "V09": "done",
     "V10": "done"
   },
-  "done": 33,
+  "done": 28,
   "total": 33,
   "lastDoneAt": "2026-12-29T16:50:53+00:00",
   "terminal": null
