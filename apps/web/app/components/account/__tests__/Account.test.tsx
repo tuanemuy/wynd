@@ -4,6 +4,7 @@ import {
   configure,
   fireEvent,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
@@ -124,6 +125,66 @@ it.each([
   vi.mocked(requestLoginLinkFn).mockResolvedValue({ kind: "Sent" });
   await tap(SEND_AGAIN);
   expect(title()).toBe("Check your email");
+});
+
+it("takes the focus to the heading of the form that comes next", async () => {
+  vi.mocked(requestLoginLinkFn).mockResolvedValue({ kind: "Sent" });
+  vi.mocked(completeLoginFn).mockResolvedValue({ kind: "LinkUsed" });
+  const focused = () => document.activeElement?.textContent;
+  await open();
+  expect(document.activeElement).toBe(document.body);
+  await tap(PASTE);
+  expect(focused()).toBe("Check your email");
+  await tap(SEND_AGAIN);
+  expect(focused()).toBe("Sync your records");
+  write(MAIL, "aoi@example.jp");
+  await tap(SEND);
+  expect(focused()).toBe("Check your email");
+  write(LINK, `${ORIGIN}/login?token=used`);
+  await tap("ログイン");
+  expect(focused()).toBe("Invalid link");
+});
+
+it("leaves the focus alone when it opens where the link is pasted", async () => {
+  rememberLoginRequest("aoi@example.jp");
+  await open();
+  expect(document.activeElement).toBe(document.body);
+});
+
+/** An operation that ends when the test says so: an endless one would hold the next. */
+const held = <T,>(answer: T) => {
+  let release = () => {};
+  const promise = new Promise<T>((resolve) => {
+    release = () => resolve(answer);
+  });
+  return { promise, release };
+};
+const twice = (control: HTMLElement) =>
+  act(async () => {
+    control.click();
+    control.click();
+  });
+
+it("logs in once, however often it is pressed", async () => {
+  const { promise, release } = held({ kind: "LoggedIn" as const });
+  vi.mocked(completeLoginFn).mockReturnValue(promise as never);
+  await open();
+  await tap(PASTE);
+  write(LINK, `${ORIGIN}/login?token=abc`);
+  await twice(button("ログイン"));
+  await act(async () => release());
+  expect(completeLoginFn).toHaveBeenCalledTimes(1);
+});
+
+it("logs out once, however often it is pressed", async () => {
+  const { promise, release } = held({ kind: "LoggedOut" as const });
+  vi.mocked(logoutFn).mockReturnValue(promise as never);
+  await open(PROFILE);
+  await tap("ログアウト");
+  const dialog = within(screen.getByRole("alertdialog"));
+  await twice(dialog.getByRole("button", { name: "ログアウト" }));
+  await act(async () => release());
+  expect(logoutFn).toHaveBeenCalledTimes(1);
 });
 
 it("tells that the device is logged in already", async () => {

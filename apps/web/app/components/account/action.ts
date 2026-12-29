@@ -12,26 +12,9 @@ export const requestLoginLinkFn = createServerFn({ method: "POST" })
   .validator(validateInput(z.object({ email: z.string().max(MAX_INPUT) })))
   .handler(async ({ data }) => {
     const { container, module } = await loadServerDeps(
-      () => import("@repo/core/application/account/requestLoginLink"),
+      () => import("@/presentation/loginMail"),
     );
-    const { Email } = await import("@repo/core/domain/account/valueObject");
-    const { allowsLoginMail, currentViewer } = await import(
-      "@/presentation/viewer"
-    );
-    const viewer = await currentViewer(container);
-    const email = Email.parse(data.email);
-    // The limits count mails, not what is refused before one is sent.
-    if (
-      viewer.kind !== "member" &&
-      email.ok &&
-      !(await allowsLoginMail(container, email.value))
-    ) {
-      return { kind: "TooManyMails" as const };
-    }
-    return module.requestLoginLink({
-      container,
-      input: { viewer, email: data.email },
-    });
+    return module.mailLoginLink(container, data.email);
   });
 
 export const completeLoginFn = createServerFn({ method: "POST" })

@@ -157,7 +157,7 @@ export function Explore({
     <NoticeToast
       notice={notice}
       onDone={() => setNotice(null)}
-      place={view === "map" ? "inline" : "overCards"}
+      place={view === "map" ? "inline" : "overList"}
     />
   );
 

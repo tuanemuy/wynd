@@ -5,6 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   type ReactNode,
   startTransition,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -47,10 +48,15 @@ const FAILURES = {
   },
 } as const;
 
-type State =
-  | Readonly<{ kind: "asking"; failure: keyof typeof FAILURES | null }>
-  /** `sentTo` is `null` when the link comes from another device or time. */
-  | Readonly<{ kind: "pasting"; sentTo: string | null }>;
+type State = Readonly<{
+  /** Took the place of the other form, and of the control that had the focus. */
+  announced?: true;
+}> &
+  (
+    | Readonly<{ kind: "asking"; failure: keyof typeof FAILURES | null }>
+    /** `sentTo` is `null` when the link comes from another device or time. */
+    | Readonly<{ kind: "pasting"; sentTo: string | null }>
+  );
 
 /** Asks for a mail with a login link, and takes the link that it holds. */
 export function LoginForm({ linkFailed }: { linkFailed: boolean }) {
@@ -73,32 +79,37 @@ export function LoginForm({ linkFailed }: { linkFailed: boolean }) {
 
   return state.kind === "asking" ? (
     <RequestLink
+      announced={state.announced}
       failure={state.failure}
       email={email}
       onEmail={setEmail}
       onSent={(sentTo) => {
         rememberLoginRequest(sentTo);
-        show({ kind: "pasting", sentTo });
+        show({ kind: "pasting", sentTo, announced: true });
       }}
       onFailed={() => show({ kind: "asking", failure: "mail" })}
-      onPaste={() => setState({ kind: "pasting", sentTo: null })}
+      onPaste={() =>
+        setState({ kind: "pasting", sentTo: null, announced: true })
+      }
     />
   ) : (
     <PasteLink
+      announced={state.announced}
       sentTo={state.sentTo}
       onInvalid={() => {
         forgetLoginRequest();
-        show({ kind: "asking", failure: "link" });
+        show({ kind: "asking", failure: "link", announced: true });
       }}
       onAskAgain={() => {
         forgetLoginRequest();
-        setState({ kind: "asking", failure: null });
+        setState({ kind: "asking", failure: null, announced: true });
       }}
     />
   );
 }
 
 function RequestLink({
+  announced,
   failure,
   email,
   onEmail,
@@ -106,6 +117,7 @@ function RequestLink({
   onFailed,
   onPaste,
 }: {
+  announced: boolean | undefined;
   failure: keyof typeof FAILURES | null;
   email: string;
   onEmail: (email: string) => void;
@@ -161,6 +173,7 @@ function RequestLink({
           key={failure}
           icon={PersonIcon}
           title={FAILURES[failure].title}
+          announced={announced}
           isAlert
         >
           {FAILURES[failure].text}
@@ -177,7 +190,7 @@ function RequestLink({
               </span>
             ))}
           </div>
-          <LeadText title="Sync your records">
+          <LeadText title="Sync your records" announced={announced}>
             メールでログインすると、保存したお店やチェックイン履歴、メモを引き継げます。
           </LeadText>
         </section>
@@ -228,10 +241,12 @@ function RequestLink({
 }
 
 function PasteLink({
+  announced,
   sentTo,
   onInvalid,
   onAskAgain,
 }: {
+  announced: boolean | undefined;
   sentTo: string | null;
   onInvalid: () => void;
   onAskAgain: () => void;
@@ -270,7 +285,12 @@ function PasteLink({
 
   return (
     <>
-      <Lead icon={ContactIcon} title="Check your email" isTile>
+      <Lead
+        icon={ContactIcon}
+        title="Check your email"
+        announced={announced}
+        isTile
+      >
         {sentTo === null ? (
           "メールにあるログイン用のリンクをコピーして、下に貼り付けてください。"
         ) : (
@@ -365,12 +385,14 @@ function SubmitButton({
 function Lead({
   icon: LeadIcon,
   title,
+  announced,
   isTile = false,
   isAlert = false,
   children,
 }: {
   icon: Icon;
   title: string;
+  announced: boolean | undefined;
   /** The icon stands on a tile instead of a circle, over smaller text. */
   isTile?: boolean;
   isAlert?: boolean;
@@ -386,7 +408,7 @@ function Lead({
       >
         <LeadIcon />
       </span>
-      <LeadText title={title} isSmall={isTile}>
+      <LeadText title={title} announced={announced} isSmall={isTile}>
         {children}
       </LeadText>
     </section>
@@ -395,19 +417,29 @@ function Lead({
 
 function LeadText({
   title,
+  announced = false,
   isSmall = false,
   children,
 }: {
   /** In English, as the headings of the design. */
   title: string;
+  /** Takes the focus to the title. */
+  announced?: boolean | undefined;
   isSmall?: boolean;
   children: ReactNode;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (announced) heading.current?.focus();
+  }, [announced]);
+
   return (
     <>
       <h2
+        ref={heading}
         lang="en"
-        className="mt-3 font-latin text-section font-medium tracking-latin"
+        tabIndex={announced ? -1 : undefined}
+        className="mt-3 font-latin text-section font-medium tracking-latin outline-none"
       >
         {title}
       </h2>

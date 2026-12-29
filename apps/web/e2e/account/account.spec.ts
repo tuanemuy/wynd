@@ -197,6 +197,70 @@ test("after a logout, the device holds no records until the next login", async (
   await expect(names(page)).toHaveText(["見本の店 21"]);
 });
 
+/** Holds every answer back, so that what is shown before it can be seen. */
+const slowDown = (page: Page) =>
+  page.route(SERVER_FUNCTIONS, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+/** Notes the lists of stores shown from now on, even for a moment. */
+const noteStores = (page: Page) =>
+  page.evaluate(() => {
+    const seen = new Set<string>();
+    Object.assign(window, { seenStores: seen });
+    const look = () => {
+      const shown = [...document.querySelectorAll("li :is(h2, h3)")]
+        .map(({ textContent }) => textContent)
+        .filter((name) => name.includes("見本の店"));
+      if (shown.length > 0) seen.add(shown.join());
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+const notedStores = (page: Page) =>
+  page.evaluate(() => [
+    ...(window as unknown as { seenStores: Set<string> }).seenStores,
+  ]);
+
+test("no store of the user before is shown while the next one's load", async ({
+  page,
+  browser,
+}) => {
+  const other = await newDevice(browser);
+  const mine = newEmail();
+  await saveStore(other, SECOND);
+  await logIn(other, mine);
+  await other.context().close();
+
+  // The guest of this device logs in to the account, without a new document.
+  await saveStore(page, FIRST);
+  const link = await askForLink(page, mine);
+  await page.getByRole("link", { name: "保存", exact: true }).click();
+  await expect(names(page)).toHaveText(["見本の店 21"]);
+  await page.getByRole("link", { name: "アカウント" }).click();
+  await linkField(page).fill(link);
+  await slowDown(page);
+  await noteStores(page);
+  await button(page, "ログイン").click();
+  await expect(page).toHaveURL("/saves");
+  await expect(names(page)).toHaveText(["見本の店 21", "見本の店 22"]);
+  await expect
+    .poll(() => notedStores(page))
+    .toEqual(["見本の店 21,見本の店 22"]);
+
+  await page.getByRole("link", { name: "アカウント" }).click();
+  await button(page, "ログアウト").click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "ログアウト" })
+    .click();
+  await expect(title(page)).toHaveText("Sync your records");
+  await noteStores(page);
+  await page.getByRole("link", { name: "保存", exact: true }).click();
+  await expect(title(page)).toHaveText("No saved places yet");
+  expect(await notedStores(page)).toEqual([]);
+});
+
 test("a login in another tab waits for the record that is being sent", async ({
   page,
   context,

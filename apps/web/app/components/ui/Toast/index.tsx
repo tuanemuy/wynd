@@ -5,7 +5,9 @@ const ABOVE_NAV = "fixed inset-x-0 bottom-above-nav z-20 mx-auto max-w-[480px]";
 const PLACES = {
   aboveNav: `${ABOVE_NAV} px-5`,
   /** A little wider than the cards below it. */
-  overCards: `${ABOVE_NAV} px-[15px]`,
+  overCards: `${ABOVE_NAV} mb-2.5 px-[15px]`,
+  /** Lower, over a list that goes on behind it. */
+  overList: `${ABOVE_NAV} px-[15px]`,
   /** On a screen without the navigation. */
   bottom:
     "fixed inset-x-0 bottom-[max(42px,env(safe-area-inset-bottom))] z-20 mx-auto max-w-[480px] px-[15px]",

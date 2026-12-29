@@ -209,6 +209,7 @@ describe("completeLogin", () => {
       userId: userId(1),
       createdAt: at("10:05"),
     });
+    expect(await viewerOf(token)).toEqual(memberViewer(1, A_MAIL));
     expect((await linkOf(t))?.status).toEqual({
       kind: "used",
       usedAt: at("10:05"),

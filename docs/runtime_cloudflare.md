@@ -116,7 +116,14 @@ INSTAGRAM_USER_ID=… INSTAGRAM_ACCESS_TOKEN=… INSTAGRAM_TEST_ACCOUNT=<a profe
 
 Before the first deployment, set up the domain of `MAIL_FROM` for Email Sending in the Cloudflare dashboard. Its DNS has to be on Cloudflare. Without the Workers Paid plan, mails reach only the verified addresses of the account. `allowed_sender_addresses` of the binding names the same address as `MAIL_FROM`.
 
-A mail that fails is logged as `Sending a login link failed` with the error code of the service, and never with the address or the link. To send a real mail before a release, deploy staging and log in there.
+A mail that fails is logged as `Sending a login link failed` with the error code of the service, and never with the address or the link.
+
+`pnpm test:integration` checks the adapter against the binding of Miniflare, which sends nothing. With credentials, a test sends one real mail to `MAIL_TEST_TO`, through a [remote binding](https://developers.cloudflare.com/email-service/local-development/sending/):
+
+```bash
+CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… MAIL_TEST_FROM=<an address of the set-up domain> MAIL_TEST_TO=<your own address> \
+  pnpm vitest run --project unit packages/core/src/adapters/cloudflare/__tests__/mailer.live.test.ts
+```
 
 `/login` completes a login with a POST from the page, so a mail scanner that only fetches the link leaves it usable.
 

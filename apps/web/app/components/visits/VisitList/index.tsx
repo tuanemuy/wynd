@@ -124,7 +124,7 @@ export function VisitList({
       <NoticeToast
         notice={notice}
         onDone={() => setNotice(null)}
-        place="overCards"
+        place="overList"
       />
     </>
   );
