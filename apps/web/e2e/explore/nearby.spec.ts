@@ -74,11 +74,13 @@ test("going back from a store keeps the range, the categories and the view, and 
 
   await page.getByRole("link", { name: "立ち飲み たかせ" }).click();
   await expect(page).toHaveURL("/stores/seed-takase");
+  // The URL changes before the screen, which has a button 「現在地に戻る」.
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
   // The location must not be looked up again.
   await page.context().setGeolocation(NOWHERE);
   const reload = page.waitForRequest(SERVER_FUNCTIONS);
-  await page.getByRole("button", { name: "戻る" }).click();
+  await page.getByRole("button", { name: "戻る", exact: true }).click();
   await reload;
   await expect(page).toHaveURL(opened);
   await expect(pins(page)).toHaveCount(3);
