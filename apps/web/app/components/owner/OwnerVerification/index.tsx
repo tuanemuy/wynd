@@ -19,6 +19,7 @@ import {
   RowTile,
 } from "@/components/ui/OptionRow";
 import { WorkScreen } from "@/components/ui/WorkScreen";
+import type { WithPublicIcon } from "@/presentation/publicIcon";
 import type { Registration } from "../action";
 
 /** Leaves the app, for the page of the social service. */
@@ -140,7 +141,7 @@ export function RegisterCall({
   onOpen,
 }: {
   handle: string;
-  registration: Registration;
+  registration: WithPublicIcon<Registration>;
   onOpen: () => void;
 }) {
   return (
