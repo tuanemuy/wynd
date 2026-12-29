@@ -214,6 +214,21 @@ describe("the surveys", () => {
     expect(noticeText()).toBe("調査を始められませんでした再読み込み");
   });
 
+  it("show at once that one is stopped", async () => {
+    let answer = (_: unknown) => {};
+    vi.mocked(cancelSurveyFn).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }) as never,
+    );
+    await show(survey("a", "running"), survey("b", "running"));
+    const [first] = screen.getAllByRole("button", { name: STOP });
+    if (first) await tap(first);
+    expect(rows()[0]).toContain("停止済み");
+    expect(rows()[1]).toContain("調査中");
+    await act(async () => answer({ kind: "Cancelled" }));
+  });
+
   it("are stopped, and the title takes the focus of the button", async () => {
     vi.mocked(cancelSurveyFn).mockImplementation(async () => {
       loadAgain([survey("a", "cancelled")]);

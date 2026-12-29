@@ -130,6 +130,20 @@ describe("cleanUpImages", () => {
     expect(await runAfter(25, { images: storage })).toBe(1);
   });
 
+  it("gets past pages of images that stores show", async () => {
+    const { storage, left } = storageOf(1001);
+    const last = imageKey("K01000");
+    const repositories = {
+      ...container.repositories,
+      stores: {
+        ...container.repositories.stores,
+        isImageReferenced: async (key: ImageKey) => key !== last,
+      },
+    };
+    expect(await runAfter(25, { images: storage, repositories })).toBe(1);
+    expect(left.has(last)).toBe(false);
+  });
+
   it("asks for all images of a page in one query of an index", async () => {
     const { storage, left } = storageOf(1201);
     await addStore(
