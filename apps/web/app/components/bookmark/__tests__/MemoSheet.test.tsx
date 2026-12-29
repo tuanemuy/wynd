@@ -45,15 +45,22 @@ it("keeps the memo and closes", async () => {
 });
 
 it.each([
-  ["窓際で\n土曜に", "改行を削除して、1行で入力してください。"],
-  ["あ".repeat(101), "100文字以内で入力してください。"],
-])("says how to correct a memo that is refused, and keeps it", async (memo, message) => {
+  [
+    "窓際で\n土曜に",
+    "改行を削除して、1行で入力してください。",
+    "窓際で↵土曜に",
+  ],
+  ["あ".repeat(101), "100文字以内で入力してください。", "あ".repeat(101)],
+])("says how to correct a memo that is refused, and keeps it", async (memo, message, shown) => {
   vi.mocked(setMemoFn).mockResolvedValue({ kind: "InvalidMemo" });
   await open("前のメモ");
   write(memo);
   await tap("保存する");
   expect(screen.getByRole("alert").textContent).toBe(message);
-  expect(field().value).toBe(memo);
+  expect(vi.mocked(setMemoFn).mock.calls).toEqual([
+    [{ data: { storeId: "s", memo } }],
+  ]);
+  expect(field().value).toBe(shown);
   expect(field().getAttribute("aria-invalid")).toBe("true");
   expect(onClose).not.toHaveBeenCalled();
 });

@@ -14,7 +14,6 @@ const store: SharedStore = {
   category: "cafe",
   address: "京都府京都市中京区木屋町三条12",
   location: { lat: 35.0089, lng: 135.7663 },
-  iconUrl: null,
   photoUrl: null,
   closed: false,
 };
@@ -42,11 +41,11 @@ it("shows the map with the area for a store without a photo", () => {
   expect(document.querySelector("img")).toBeNull();
 });
 
-it("tells that a store without a photo is closed", () => {
+it("shows a closed store without a photo as the image does", () => {
   open({}, { closed: true });
   expect(
     screen.getByRole("region", { name: "共有プレビュー" }).textContent,
-  ).toContain("閉店 · カフェ・スイーツ");
+  ).not.toContain("閉店");
 });
 
 it("shows the photo of a store that has one", () => {

@@ -163,7 +163,6 @@ export function ManagedStore({
                 category,
                 address,
                 location,
-                iconUrl,
                 photoUrl,
                 closed: state === "closed",
               }}

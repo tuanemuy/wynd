@@ -99,7 +99,7 @@ export function VerifyCall({
 }: {
   handle: string;
   /** `null` for a store that was withdrawn. */
-  store: PreviewedStore | null;
+  store: WithPublicIcon<PreviewedStore> | null;
   busy: boolean;
   onVerify: () => void;
 }) {

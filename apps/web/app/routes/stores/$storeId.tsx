@@ -63,7 +63,6 @@ const loadStorePage = createServerFn({ method: "GET" })
       category: store.category,
       address: store.address,
       location: store.location,
-      iconUrl: store.iconUrl,
       photoUrl: store.photoUrl,
       closed: store.closed,
     };

@@ -40,7 +40,9 @@ export function StoreLinks({ store }: { store: PublicStoreView }) {
               label={label}
               detail={
                 handle === null ? null : (
-                  <span className="font-latin">@{handle}</span>
+                  <span className="font-latin text-control tracking-latin">
+                    @{handle}
+                  </span>
                 )
               }
               icon={<LinkIcon />}
@@ -100,7 +102,7 @@ function LinkRow({
           {label}
         </span>
         {detail === null ? null : (
-          <span className="block text-caption font-normal text-muted [overflow-wrap:anywhere]">
+          <span className="block text-caption text-muted [overflow-wrap:anywhere]">
             {detail}
           </span>
         )}

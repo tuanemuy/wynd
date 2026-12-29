@@ -16,6 +16,8 @@ export type MemoTarget = Readonly<{
 }>;
 
 const LINE_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/;
+/** Shows a line break in the one line of a memo, for the user to take out. */
+const LINE_BREAK_MARK = "↵";
 
 /** Writes the memo of a save. It stays open until the memo is kept. */
 export function MemoSheet({
@@ -85,7 +87,8 @@ function MemoForm({
   const [message, dispatch, isPending] = useActionState(submit, null);
 
   const submitText = (next: string) => {
-    if (!isPending) startTransition(() => dispatch(next));
+    if (!isPending)
+      startTransition(() => dispatch(next.replaceAll(LINE_BREAK_MARK, "\n")));
   };
 
   return (
@@ -104,7 +107,15 @@ function MemoForm({
         id={inputId}
         rows={1}
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={({ target }) => {
+          const marked = target.value.replaceAll("\n", LINE_BREAK_MARK);
+          if (marked !== target.value) {
+            const caret = target.selectionEnd;
+            target.value = marked;
+            target.setSelectionRange(caret, caret);
+          }
+          setText(marked);
+        }}
         onKeyDown={(event) => {
           if (event.key !== "Enter" || event.shiftKey) return;
           if (event.nativeEvent.isComposing) return;

@@ -8,13 +8,11 @@ import type { MapHandle } from "@/components/explore/mapHandle";
 import { rangeOver } from "@/components/explore/range";
 import { summaryOf } from "@/components/store/category";
 import { StoreIcon } from "@/components/store/StoreIcon";
-import type { WithPublicIcon } from "@/presentation/publicIcon";
 
 export type PreviewedStore = Pick<
-  WithPublicIcon<PublicStoreView>,
-  "name" | "category" | "address" | "location" | "iconUrl" | "photoUrl"
-> &
-  Readonly<{ closed?: boolean }>;
+  PublicStoreView,
+  "name" | "category" | "address" | "location" | "photoUrl"
+>;
 
 const LOOKS = {
   plain: {
@@ -31,9 +29,12 @@ const LOOKS = {
   },
 } as const;
 
-/** What people see of a store when someone sends them its page. */
+/**
+ * What people see of a store when someone sends them its page: the same as the
+ * image of `/og/{storeId}/{revision}`.
+ */
 export function SharePreview({
-  store: { name, category, address, location, iconUrl, photoUrl, closed },
+  store: { name, category, address, location, photoUrl },
   className = "rounded-20",
 }: {
   store: PreviewedStore;
@@ -61,7 +62,7 @@ export function SharePreview({
           <span className="absolute inset-0 flex items-center justify-center">
             <StoreIcon
               category={category}
-              iconUrl={iconUrl}
+              iconUrl={null}
               size="small"
               className="shadow-raised"
             />
@@ -83,7 +84,6 @@ export function SharePreview({
         <p
           className={`${look.summary} truncate text-control text-muted [word-spacing:2.5px]`}
         >
-          {closed ? "閉店 · " : ""}
           {summaryOf(category, placeNameOf(address))}
         </p>
       </div>

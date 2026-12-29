@@ -126,7 +126,7 @@ test("a memo is written, corrected, and taken away", async ({ page }) => {
   await expect(
     page.getByText("改行を削除して、1行で入力してください。"),
   ).toBeVisible();
-  await expect(field).toHaveValue("窓際で\n土曜に");
+  await expect(field).toHaveValue("窓際で↵土曜に");
   await field.fill("窓際で土曜に");
   await field.press("Enter");
   await expect(row).toContainText("窓際で土曜に");

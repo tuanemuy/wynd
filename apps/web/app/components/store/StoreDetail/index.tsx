@@ -24,8 +24,8 @@ export function StoreDetail({
   counts: SaveCounts;
 }) {
   return (
-    <div className="space-y-3">
-      <article className="overflow-hidden rounded-card group-data-[saved=true]/page:rounded-20 bg-surface shadow-card">
+    <div className="space-y-3 group-data-[saved=true]/page:space-y-2">
+      <article className="overflow-hidden rounded-card group-data-[saved=true]/page:rounded-20 bg-surface shadow-card group-data-[saved=true]/page:shadow-none">
         {store.photoUrl === null ? null : (
           <Photo store={store} photoUrl={store.photoUrl} />
         )}
@@ -42,7 +42,7 @@ export function StoreDetail({
               {store.name}
             </h1>
             {store.verified ? (
-              <p className="flex shrink-0 items-center gap-1 text-caption">
+              <p className="flex shrink-0 items-center gap-1 text-caption group-data-[saved=true]/page:mr-2">
                 <VerifiedIcon />
                 公式確認済み
               </p>
@@ -91,7 +91,7 @@ function Photo({
         category={store.category}
         iconUrl={store.iconUrl}
         size="small"
-        className="absolute bottom-3.5 left-4"
+        className="absolute bottom-3.5 left-4 group-data-[saved=true]/page:bottom-4"
       />
       {store.closed ? <ClosedLabel className="absolute top-4 right-4" /> : null}
     </div>
