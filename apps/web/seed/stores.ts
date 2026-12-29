@@ -1,6 +1,7 @@
 import { GeoPoint } from "@repo/core/domain/shared/geo";
 import { StoreId } from "@repo/core/domain/shared/id";
 import type {
+  DraftStore,
   Ownership,
   PublishedStore,
   Store,
@@ -37,6 +38,9 @@ export const TOWN: Center = { lat: 35.0089, lng: 135.7663 };
 export const TOWN_WITHOUT_PHOTOS: Center = { lat: 34.7024, lng: 135.4959 };
 /** More stores than the nearby screen shows. */
 export const CROWDED_TOWN: Center = { lat: 35.6595, lng: 139.7005 };
+
+/** The stores that wait for an admin, and some of every other state. */
+export const HARBOR: Center = { lat: 34.6901, lng: 135.1955 };
 
 const placeNear = (
   { lat, lng }: Center,
@@ -331,11 +335,155 @@ const crowdedTown = Array.from({ length: 310 }, (_, i) => {
   });
 });
 
+const draft = ({
+  id,
+  name,
+  category,
+  status,
+  links,
+}: Pick<DraftStore, "category" | "status" | "links"> &
+  Readonly<{ id: string; name: string | null }>): DraftStore => ({
+  kind: "draft",
+  id: StoreId.create(`seed-${id}`),
+  name: name === null ? null : unwrap(StoreName.parse(name)),
+  category,
+  placeRef: null,
+  links,
+  profile: null,
+  favored: false,
+  createdAt: CREATED_AT,
+  version: 0,
+  status,
+});
+
+const inHarbor = (meters: number, bearing: number, address: string) =>
+  placeNear(HARBOR, meters, bearing, `兵庫県神戸市中央区${address}`);
+
+/** What an admin has to do with, in every state. */
+const harbor: readonly Store[] = [
+  draft({
+    id: "iroha",
+    name: "菓子工房 いろは",
+    category: "cafe",
+    links: [instagram("iroha.example"), website("iroha.example")],
+    status: {
+      kind: "awaitingConfirmation",
+      place: inHarbor(100, 0, "御幸町通三条上る"),
+    },
+  }),
+  draft({
+    id: "kasumi",
+    name: "活版舎 かすみ",
+    category: "shopping",
+    links: [instagram("kasumi.example")],
+    status: { kind: "awaitingAddress" },
+  }),
+  draft({
+    id: "nameless",
+    name: null,
+    category: "other",
+    links: [instagram("nameless.example")],
+    status: { kind: "awaitingAddress" },
+  }),
+  {
+    ...published({
+      id: "amaoto",
+      name: "雨音レコード",
+      category: "shopping",
+      place: inHarbor(200, 60, "元町通"),
+      links: [website("amaoto.example")],
+    }),
+    status: { kind: "listed", review: "awaitingReview" },
+    ownership: null,
+  },
+  published({
+    id: "nagi",
+    name: "港の喫茶 なぎ",
+    category: "cafe",
+    place: inHarbor(300, 90, "海岸通三条下る"),
+    links: [website("nagi.example")],
+    icon: "seed-icon",
+  }),
+  // After `nagi`, whose links it would otherwise still find taken.
+  draft({
+    id: "nagi-copy",
+    name: "なぎ 珈琲店",
+    category: "cafe",
+    links: [instagram("nagi-copy.example")],
+    status: {
+      kind: "awaitingConfirmation",
+      place: inHarbor(301, 90, "海岸通三条下る"),
+    },
+  }),
+  published({
+    id: "minato",
+    name: "洋食 みなと",
+    category: "food",
+    place: inHarbor(400, 120, "栄町通"),
+    links: [website("minato.example")],
+    photo: "seed-mizune",
+  }),
+  published({
+    id: "shiori",
+    name: "本の宿 しおり",
+    category: "stay",
+    place: inHarbor(500, 150, "北野町"),
+    status: "withdrawn",
+  }),
+  published({
+    id: "sumire",
+    name: "花屋 すみれ",
+    category: "shopping",
+    place: inHarbor(600, 180, "三宮町"),
+    status: "closed",
+  }),
+  draft({
+    id: "maruta",
+    name: "古道具 まるた",
+    category: "shopping",
+    links: [instagram("maruta.example")],
+    status: { kind: "rejected", place: inHarbor(700, 210, "加納町") },
+  }),
+];
+
+/** The reports that are open, by the store they are about. */
+export const REPORTS = [
+  {
+    id: "seed-report-nagi",
+    storeId: "seed-nagi",
+    kind: "wrongInfo",
+    createdAt: new Date("2026-12-12T01:05:00.000Z"),
+  },
+  {
+    id: "seed-report-amaoto",
+    storeId: "seed-amaoto",
+    kind: "closed",
+    createdAt: new Date("2026-12-11T09:40:00.000Z"),
+  },
+  {
+    id: "seed-report-minato",
+    storeId: "seed-minato",
+    kind: "other",
+    createdAt: new Date("2026-12-10T03:00:00.000Z"),
+  },
+] as const;
+
+/**
+ * An admin. The cookie works as for `SAMPLE_USERS`, and so does a login with
+ * the email.
+ */
+export const SAMPLE_ADMIN = {
+  id: "seed-admin",
+  token: "sample-admin",
+  email: "admin@example.jp",
+} as const;
+
 /** A merged store comes after the one it points to. */
 export const STORES: readonly Store[] = [
   ...town,
   ...townWithoutPhotos,
   ...crowdedTown,
+  ...harbor,
 ];
 
 /** How many people saved a store, and how many of them were there. */

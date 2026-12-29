@@ -4,11 +4,16 @@ import {
   createContainer,
   type ServerEnv,
 } from "@repo/core/application/di/serverCloudflare";
+import { Email } from "@repo/core/domain/account/valueObject";
 import { Memo, VisitId } from "@repo/core/domain/bookmark/valueObject";
-import { UserId } from "@repo/core/domain/shared/id";
+import { Report } from "@repo/core/domain/report/entity";
+import { ReportId, StoreId, UserId } from "@repo/core/domain/shared/id";
 import {
   COUNTS,
   CROWDED_TOWN,
+  HARBOR,
+  REPORTS,
+  SAMPLE_ADMIN,
   SAMPLE_USERS,
   STORES,
   TOWN,
@@ -83,9 +88,44 @@ async function saveSampleUsers(env: ServerEnv): Promise<void> {
   }
 }
 
+async function saveAdmin(env: ServerEnv): Promise<void> {
+  const { repositories, tokenGenerator } = createContainer(env);
+  const { users, sessions, reports } = repositories;
+  const userId = UserId.create(SAMPLE_ADMIN.id);
+  if (!(await users.findById(userId))) {
+    const email = Email.parse(SAMPLE_ADMIN.email);
+    if (!email.ok) throw new Error("Invalid email of the sample admin");
+    const inserted = await users.insert({
+      kind: "member",
+      id: userId,
+      email: email.value,
+      role: "admin",
+      createdAt: SAVED_AT,
+    });
+    if (!inserted.ok) throw new Error("The sample admin exists already");
+  }
+  const tokenHash = tokenGenerator.hash(SAMPLE_ADMIN.token);
+  if (!(await sessions.find(tokenHash))) {
+    await sessions.insert({ tokenHash, userId, createdAt: SAVED_AT });
+  }
+  for (const { id, storeId, kind, createdAt } of REPORTS) {
+    const report = Report.submit(
+      ReportId.create(id),
+      StoreId.create(storeId),
+      kind,
+      createdAt,
+    );
+    const stored = await reports.findById(report.id);
+    if (!stored) await reports.insert(report);
+    else if (stored.status.kind !== "open") {
+      await reports.save(report, stored.version);
+    }
+  }
+}
+
 /**
  * `PUT /{key}` stores an image, `POST /data` runs the statements that load the
- * locations or the places, and `POST /` does everything else.
+ * locations, the places or the addresses, and `POST /` does everything else.
  */
 export default {
   async fetch(request: Request, env: ServerEnv): Promise<Response> {
@@ -103,11 +143,12 @@ export default {
     }
     await env.MAP.put(
       MAP_ARCHIVE_KEY,
-      createSampleMap([TOWN, TOWN_WITHOUT_PHOTOS, CROWDED_TOWN]),
+      createSampleMap([TOWN, TOWN_WITHOUT_PHOTOS, CROWDED_TOWN, HARBOR]),
     );
     await saveStores(env);
     await saveCounts(env);
     await saveSampleUsers(env);
+    await saveAdmin(env);
     return new Response(`Seeded ${STORES.length} stores`);
   },
 };
