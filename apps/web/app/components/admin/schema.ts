@@ -48,10 +48,14 @@ export type ReportClosing = z.infer<typeof reportClosingSchema>;
 
 export const addStoreSchema = z.object({ url: longText });
 
-/** Which areas can be surveyed is for the usecase to tell. */
-export const surveyAreaSchema = z.object({
+export const surveyCenterSchema = z.object({
   lat: z.number(),
   lng: z.number(),
+});
+export type SurveyCenter = z.output<typeof surveyCenterSchema>;
+
+/** Which areas can be surveyed is for the usecase to tell. */
+export const surveyAreaSchema = surveyCenterSchema.extend({
   radiusMeters: z.number(),
 });
 export type SurveyArea = z.output<typeof surveyAreaSchema>;

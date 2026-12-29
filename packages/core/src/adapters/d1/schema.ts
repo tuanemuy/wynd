@@ -12,6 +12,7 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import { latStrip } from "./distance";
 
 // An aggregate is one row, so that one statement reads all of it. Lists inside
 // it are JSON. A side table exists only for uniqueness or for a search.
@@ -213,7 +214,7 @@ export const places = sqliteTable(
   ],
 );
 
-/** The data of `PlaceDirectory.geocode`, replaced as a whole by `addressData.ts`. */
+/** The data of `geocode` and `addressNear` of `PlaceDirectory`, replaced as a whole by `addressData.ts`. */
 export const addresses = sqliteTable(
   "addresses",
   {
@@ -224,7 +225,10 @@ export const addresses = sqliteTable(
     lat: real("lat").notNull(),
     lng: real("lng").notNull(),
   },
-  (table) => [index("addresses_key").on(table.addressKey)],
+  (table) => [
+    index("addresses_key").on(table.addressKey),
+    index("addresses_near").on(latStrip(table), table.lng),
+  ],
 );
 
 /** `page_token` is set only while the survey is running. */

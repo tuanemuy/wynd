@@ -67,4 +67,8 @@ export interface PlaceDirectory {
     area: Circle,
     pageToken: string | null,
   ): Promise<Result<PlacePage, DirectoryUnavailable>>;
+  /** The nearest address within 1 km. `null` when there is none. */
+  addressNear(
+    point: GeoPoint,
+  ): Promise<Result<Address | null, DirectoryUnavailable>>;
 }

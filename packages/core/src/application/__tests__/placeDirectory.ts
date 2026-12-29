@@ -4,6 +4,7 @@ import type {
   PlaceDirectory,
   PlaceMatch,
 } from "@repo/core/domain/store/ports/placeDirectory";
+import { Address } from "@repo/core/domain/store/valueObject";
 import { err, ok } from "@repo/core/lib/result";
 
 /**
@@ -58,6 +59,20 @@ export function createFakePlaceDirectory(
         places: inArea.slice(start, end),
         nextPageToken: end < inArea.length ? String(end) : null,
       });
+    },
+    addressNear: async (point) => {
+      if (locations === "unavailable") {
+        return err({ kind: "DirectoryUnavailable" });
+      }
+      const [nearest] = Object.entries(addresses)
+        .map(([address, location]) => ({
+          address,
+          distance: GeoPoint.distance(point, location),
+        }))
+        .filter(({ distance }) => distance <= 1000)
+        .sort((a, b) => a.distance - b.distance);
+      const address = nearest && Address.parse(nearest.address);
+      return ok(address?.ok ? address.value : null);
     },
   };
 }

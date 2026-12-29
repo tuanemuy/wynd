@@ -15,7 +15,9 @@ import type { Survey, SurveyStatus } from "@repo/core/domain/survey/entity";
 import { describe, expect, it } from "vitest";
 import { A1 } from "../../__tests__/actors";
 import { container } from "../../__tests__/container";
+import { createFakePlaceDirectory } from "../../__tests__/placeDirectory";
 import { cancelSurvey } from "../cancelSurvey";
+import { findSurveyAddress } from "../findSurveyAddress";
 import { listSurveys } from "../listSurveys";
 import { startSurvey } from "../startSurvey";
 
@@ -146,8 +148,20 @@ describe("cancelSurvey", () => {
   });
 });
 
+const KIYAMACHI = "京都府京都市中京区木屋町三条1-2";
+const L1 = unwrap(GeoPoint.create({ lat: 35.0091, lng: 135.771 }));
+const L2 = unwrap(GeoPoint.create({ lat: 30, lng: 145 }));
+const known = createFakePlaceDirectory([], [], { [KIYAMACHI]: L1 });
+const unavailable = createFakePlaceDirectory("unavailable");
+
 describe("listSurveys", () => {
-  const list = () => listSurveys({ container, input: { admin: A1 } });
+  const list = (places = container.places) =>
+    listSurveys({ container: { ...container, places }, input: { admin: A1 } });
+  const around = (n: number, center: GeoPoint) =>
+    survey(n, {
+      area: unwrap(Circle.create({ center, radiusMeters: 500 })),
+      startedAt: new Date(`2026-11-0${n}T00:00:00Z`),
+    });
 
   it("TC-survey-listSurveys-01 lists the newest first with its state", async () => {
     const on = (n: number, kind: SurveyStatus["kind"]) =>
@@ -167,18 +181,21 @@ describe("listSurveys", () => {
       {
         id: surveyId(3),
         area,
+        address: null,
         startedAt: on(3, "running").startedAt,
         status: "running",
       },
       {
         id: surveyId(2),
         area,
+        address: null,
         startedAt: on(2, "running").startedAt,
         status: "cancelled",
       },
       {
         id: surveyId(1),
         area,
+        address: null,
         startedAt: on(1, "running").startedAt,
         status: "completed",
       },
@@ -188,5 +205,41 @@ describe("listSurveys", () => {
   it("lists 20 at most", async () => {
     for (let n = 1; n <= 21; n += 1) await surveys.insert(survey(n));
     expect(await list()).toHaveLength(20);
+  });
+
+  it("TC-survey-listSurveys-02 tells the address near each center", async () => {
+    await surveys.insert(around(1, L1));
+    await surveys.insert(around(2, L2));
+    expect(await list(known)).toMatchObject([
+      { id: surveyId(2), address: null },
+      { id: surveyId(1), address: KIYAMACHI },
+    ]);
+  });
+
+  it("TC-survey-listSurveys-03 lists without an address when none can be asked for", async () => {
+    await surveys.insert(around(1, L1));
+    expect(await list(unavailable)).toMatchObject([
+      { id: surveyId(1), address: null },
+    ]);
+  });
+});
+
+describe("findSurveyAddress", () => {
+  it.each([
+    ["TC-survey-findSurveyAddress-01 finds the address", known, L1, KIYAMACHI],
+    ["TC-survey-findSurveyAddress-02 finds none that is far", known, L2, null],
+    [
+      "TC-survey-findSurveyAddress-03 finds none when it cannot be asked for",
+      unavailable,
+      L1,
+      null,
+    ],
+  ])("%s", async (_, places, center, expected) => {
+    expect(
+      await findSurveyAddress({
+        container: { ...container, places },
+        input: { admin: A1, center },
+      }),
+    ).toBe(expected);
   });
 });

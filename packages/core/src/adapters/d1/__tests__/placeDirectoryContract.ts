@@ -358,6 +358,55 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       );
     });
 
+    const NEAR_KIYAMACHI = point(35.0091, 135.771);
+
+    it("TC-ports-placeDirectory-33 names the nearest address", async () => {
+      const directory = await setup.holdingAddresses({
+        [address("京都府京都市中京区石屋町1")]: point(35.0101, 135.771),
+        [address("京都府京都市中京区木屋町三条1-2")]: point(35.009, 135.771),
+        [address("京都府京都市中京区中島町1")]: point(35.0091, 135.77),
+      });
+      const nearest = unwrap(await directory.addressNear(NEAR_KIYAMACHI));
+      expect(nearest).toMatch(/^京都府京都市中京区木屋町三条/);
+    });
+
+    it("TC-ports-placeDirectory-34 names no address that is far", async () => {
+      const directory = await setup.holdingAddresses({
+        [JINNAN]: point(35.664, 139.699),
+      });
+      expect(await directory.addressNear(point(30, 145))).toEqual({
+        ok: true,
+        value: null,
+      });
+    });
+
+    it.each([
+      [998, JINNAN],
+      [1002, null],
+    ])("names an address %s m away as %s", async (meters, expected) => {
+      const directory = await setup.holdingAddresses({
+        [JINNAN]: point(35.664, 139.699),
+      });
+      const degrees = meters / 111_195;
+      for (const near of [
+        point(35.664 + degrees, 139.699),
+        point(35.664 - degrees, 139.699),
+        point(35.664, 139.699 + degrees / Math.cos((35.664 * Math.PI) / 180)),
+        point(35.664, 139.699 - degrees / Math.cos((35.664 * Math.PI) / 180)),
+      ]) {
+        expect(await directory.addressNear(near)).toEqual({
+          ok: true,
+          value: expected,
+        });
+      }
+    });
+
+    it("TC-ports-placeDirectory-35 names no address when it cannot be reached", async () => {
+      expect(await setup.unreachable().addressNear(NEAR_KIYAMACHI)).toEqual(
+        failure("DirectoryUnavailable"),
+      );
+    });
+
     it("TC-ports-placeDirectory-30 refuses a limit over 10", async () => {
       const directory = await setup.holding([SHIBUYA_WARD]);
       await expect(directory.searchLocations("渋谷", 11)).rejects.toThrow();

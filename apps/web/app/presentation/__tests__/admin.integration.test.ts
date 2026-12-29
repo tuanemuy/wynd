@@ -18,6 +18,7 @@ import {
   closeReport,
   loadListing,
   loadListings,
+  loadSurveyAddress,
   loadSurveys,
   manageStore,
   stopSurvey,
@@ -125,6 +126,7 @@ const everyEntry = (
         targetVersion: 1,
       }),
     () => loadSurveys(container),
+    () => loadSurveyAddress(container, AREA),
     () => beginSurvey(container, AREA),
     () => stopSurvey(container, surveyId),
   ];
@@ -201,6 +203,24 @@ describe("the work of admins", () => {
         },
       ],
     });
+  });
+
+  it("tells the address near a point, and none of what is no point", async () => {
+    await logInAs("admin");
+    await env.DB.prepare(
+      "INSERT INTO addresses (address, address_key, lat, lng) VALUES ('京都府京都市中京区木屋町三条1', 'a', 35, 135)",
+    ).run();
+    const kind = "SurveyAddress";
+    expect(await loadSurveyAddress(container, { lat: 35, lng: 135 })).toEqual({
+      kind,
+      address: "京都府京都市中京区木屋町三条1",
+    });
+    for (const lng of [136, 180.1]) {
+      expect(await loadSurveyAddress(container, { lat: 35, lng })).toEqual({
+        kind,
+        address: null,
+      });
+    }
   });
 
   it("runs each command on the store that is open", async () => {

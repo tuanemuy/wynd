@@ -9,6 +9,7 @@ import {
   reportClosingSchema,
   storeCommandSchema,
   surveyAreaSchema,
+  surveyCenterSchema,
   surveyParamsSchema,
 } from "./schema";
 
@@ -71,6 +72,16 @@ export const loadSurveysFn = createServerFn({ method: "GET" })
       () => import("@/presentation/admin"),
     );
     return module.loadSurveys(container);
+  });
+
+export const findSurveyAddressFn = createServerFn({ method: "GET" })
+  .middleware([errorResponseMiddleware])
+  .validator(validateInput(surveyCenterSchema))
+  .handler(async ({ data }) => {
+    const { container, module } = await loadServerDeps(
+      () => import("@/presentation/admin"),
+    );
+    return module.loadSurveyAddress(container, data);
   });
 
 export const startSurveyFn = createServerFn({ method: "POST" })

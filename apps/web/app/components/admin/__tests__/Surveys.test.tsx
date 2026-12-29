@@ -8,12 +8,13 @@ import {
 } from "@/components/bookmark/__tests__/renderInRouter";
 import type { Range } from "@/components/explore/range";
 import { WorkScreen } from "@/components/ui/WorkScreen";
-import { cancelSurveyFn, startSurveyFn } from "../action";
+import { cancelSurveyFn, findSurveyAddressFn, startSurveyFn } from "../action";
 import { Surveys } from "../Surveys";
 
 vi.mock("../action", () => ({
   startSurveyFn: vi.fn(),
   cancelSurveyFn: vi.fn(),
+  findSurveyAddressFn: vi.fn(),
 }));
 
 const map = vi.hoisted(() => ({
@@ -43,10 +44,12 @@ const survey = (
   id: string,
   status: SurveyView["status"],
   radiusMeters = 500,
+  address: string | null = null,
 ): SurveyView =>
   ({
     id,
     area: { center: TOWN, radiusMeters },
+    address,
     startedAt: new Date("2026-12-12T00:40:00Z"),
     status,
   }) as SurveyView;
@@ -55,6 +58,10 @@ let located = true;
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   localStorage.clear();
+  vi.mocked(findSurveyAddressFn).mockResolvedValue({
+    kind: "SurveyAddress",
+    address: null,
+  });
   located = true;
   Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal("navigator", {
@@ -172,7 +179,110 @@ describe("the area of a survey", () => {
   });
 });
 
+describe("the name of the area", () => {
+  const KIYAMACHI = "京都府京都市中京区木屋町三条1-2";
+  const answers = new Map<number, (address: string | null) => void>();
+  beforeEach(() => {
+    vi.useFakeTimers();
+    answers.clear();
+    vi.mocked(findSurveyAddressFn).mockImplementation(
+      ((input: { data: { lat: number } }) =>
+        new Promise((resolve) => {
+          answers.set(input.data.lat, (address) =>
+            resolve({ kind: "SurveyAddress", address }),
+          );
+        })) as never,
+    );
+  });
+  afterEach(() => vi.useRealTimers());
+  const wait = () => act(() => vi.advanceTimersByTimeAsync(300));
+  const answer = (lat: number, address: string | null) =>
+    act(async () => answers.get(lat)?.(address));
+  const moveTo = (lat: number) =>
+    act(async () => map.move({ center: { lat, lng: 135.8 } } as Range));
+
+  it("is the municipality of the address, and the point until it is known", async () => {
+    await show();
+    expect(screen.getByText("35.009, 135.766")).toBeTruthy();
+    await wait();
+    expect(findSurveyAddressFn).toHaveBeenCalledExactlyOnceWith({
+      data: TOWN,
+    });
+    await answer(TOWN.lat, KIYAMACHI);
+    expect(screen.getByText("京都市中京区")).toBeTruthy();
+    // The same center in another circle.
+    await tap(radio("1 km"));
+    await wait();
+    expect(screen.getByText("京都市中京区")).toBeTruthy();
+    expect(findSurveyAddressFn).toHaveBeenCalledOnce();
+  });
+
+  it("is asked for once the map rests", async () => {
+    await show();
+    for (const lat of [35.1, 35.2, 35.3]) {
+      await moveTo(lat);
+      await act(() => vi.advanceTimersByTimeAsync(299));
+    }
+    expect(findSurveyAddressFn).not.toHaveBeenCalled();
+    await wait();
+    expect([...answers.keys()]).toEqual([35.3]);
+  });
+
+  it("is not taken from an answer for an earlier center", async () => {
+    await show();
+    await moveTo(35.1);
+    await wait();
+    await moveTo(35.2);
+    await wait();
+    await answer(35.2, "東京都渋谷区神南1-1");
+    await answer(35.1, KIYAMACHI);
+    expect(screen.getByText("渋谷区")).toBeTruthy();
+    await moveTo(35.3);
+    expect(screen.getByText("35.300, 135.800")).toBeTruthy();
+  });
+
+  it("stays the point when nothing can be asked", async () => {
+    vi.mocked(findSurveyAddressFn).mockRejectedValue(new Error("down"));
+    await show();
+    await wait();
+    expect(screen.getByText("35.009, 135.766")).toBeTruthy();
+    await wait();
+    expect(findSurveyAddressFn).toHaveBeenCalledOnce();
+  });
+
+  it("names the survey that is being started", async () => {
+    let started = (_: unknown) => {};
+    vi.mocked(startSurveyFn).mockReturnValue(
+      new Promise((resolve) => {
+        started = resolve;
+      }) as never,
+    );
+    await show();
+    await wait();
+    await answer(TOWN.lat, KIYAMACHI);
+    await tap(button(START));
+    expect(rows()[0]).toMatch(/^木屋町三条 · 500 m/);
+    await act(async () => started({ kind: "Started" }));
+  });
+});
+
 describe("the surveys", () => {
+  it("are named by their town, or as much as is known", async () => {
+    vi.mocked(cancelSurveyFn).mockResolvedValue({ kind: "Cancelled" });
+    await show(
+      survey("a", "running", 500, "京都府京都市中京区木屋町三条1-2"),
+      survey("b", "completed", 500, "新潟県村上市1-1"),
+      survey("c", "completed", 500, "1-2-3"),
+    );
+    expect(rows().map((text) => text?.split(" · ")[0])).toEqual([
+      "木屋町三条",
+      "村上市",
+      "35.009, 135.766",
+    ]);
+    await tap(button("木屋町三条 · 500 mの調査を停止"));
+    expect(noticeText()).toBe("木屋町三条の調査を停止しました閉じる");
+  });
+
   it("are shown with their area, start and state", async () => {
     await show(
       survey("a", "running"),
@@ -241,7 +351,7 @@ describe("the surveys", () => {
       data: { surveyId: "a" },
     });
     expect(rows()[0]).toContain("停止済み");
-    expect(noticeText()).toBe("調査を停止しました閉じる");
+    expect(noticeText()).toBe("35.009, 135.766の調査を停止しました閉じる");
     expect(document.activeElement?.textContent).toBe("Auto scan");
   });
 

@@ -1,5 +1,6 @@
 import type { StoreSummary } from "@repo/core/application/store/adminStoreView";
-import { areaOf } from "@repo/core/area";
+import type { SurveyView } from "@repo/core/application/survey/listSurveys";
+import { areaOf, municipalityOf } from "@repo/core/area";
 import type { ReportKind } from "@repo/core/domain/report/entity";
 import { accountOf } from "@/components/saves/display";
 import { CATEGORY_DISPLAY } from "@/components/store/category";
@@ -77,12 +78,25 @@ export const reportSummary = (kind: ReportKind, date: Date): string =>
 export const countOf = (count: number, hasMore = false): string =>
   `${count}件${hasMore ? "以上" : ""}`;
 
-/** "35.009, 135.766", to about 100 m. Nothing tells the name of a point. */
-export const displayPoint = ({
+/** "35.009, 135.766", to about 100 m. */
+const displayPoint = ({
   lat,
   lng,
 }: Readonly<{ lat: number; lng: number }>): string =>
   `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
+
+/** "京都市中京区", or the point while no address tells it. */
+export const municipalityAt = (
+  center: Readonly<{ lat: number; lng: number }>,
+  address: string | null,
+): string => (address && municipalityOf(address)) || displayPoint(center);
+
+/** "木屋町三条", or as much as the address near the center tells. */
+export const townOf = ({
+  area,
+  address,
+}: Pick<SurveyView, "area" | "address">): string =>
+  (address && areaOf(address)) || municipalityAt(area.center, address);
 
 /** "500 m" or "1 km" */
 export const displayRadius = (meters: number): string =>

@@ -57,6 +57,13 @@
       "when": 1798547212386,
       "tag": "0007_add_survey_and_cleanup_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798548890337,
+      "tag": "0008_index_addresses_by_place",
+      "breakpoints": true
     }
   ]
 }

@@ -18,14 +18,17 @@ import { reopenStore } from "@repo/core/application/store/reopenStore";
 import { revokeStoreOwnership } from "@repo/core/application/store/revokeStoreOwnership";
 import { searchStoresForAdmin } from "@repo/core/application/store/searchStoresForAdmin";
 import { cancelSurvey } from "@repo/core/application/survey/cancelSurvey";
+import { findSurveyAddress } from "@repo/core/application/survey/findSurveyAddress";
 import { listSurveys } from "@repo/core/application/survey/listSurveys";
 import { startSurvey } from "@repo/core/application/survey/startSurvey";
+import { GeoPoint } from "@repo/core/domain/shared/geo";
 import { ReportId, StoreId, SurveyId } from "@repo/core/domain/shared/id";
 import { StoreLink } from "@repo/core/domain/store/valueObject";
 import type {
   ReportClosing,
   StoreCommand,
   SurveyArea,
+  SurveyCenter,
 } from "@/components/admin/schema";
 import { withAdmin } from "./viewer";
 
@@ -173,6 +176,19 @@ export function loadSurveys(container: Container) {
     kind: "Surveys" as const,
     surveys: await listSurveys({ container, input: { admin } }),
   }));
+}
+
+export function loadSurveyAddress(container: Container, point: SurveyCenter) {
+  return withAdmin(container, async (admin) => {
+    const center = GeoPoint.create(point);
+    const address = center.ok
+      ? await findSurveyAddress({
+          container,
+          input: { admin, center: center.value },
+        })
+      : null;
+    return { kind: "SurveyAddress" as const, address };
+  });
 }
 
 export function beginSurvey(container: Container, area: SurveyArea) {

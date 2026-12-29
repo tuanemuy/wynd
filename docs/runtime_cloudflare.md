@@ -198,7 +198,7 @@ node apps/web/scripts/places.ts data.jsonl > /tmp/places.sql
 pnpm db:execute:staging --file=/tmp/places.sql
 ```
 
-The addresses are what an address that is typed for a store is located by. They are a CSV with the header `address,lat,lng`, where `address` starts with the prefecture and goes down to a block or finer, made from the [Address Base Registry](https://www.digital.go.jp/policies/base_registry_address). An address with a finer end gets the location of the block that it is in. Without this data no address can be located, so neither an admin nor a save can register a store by its address. Loading them replaces all earlier ones:
+The addresses are what an address that is typed for a store is located by. They also name the area of a survey (`/admin/surveys`), which is shown as a point where no address is within 1 km. They are a CSV with the header `address,lat,lng`, where `address` starts with the prefecture and goes down to a block or finer, made from the [Address Base Registry](https://www.digital.go.jp/policies/base_registry_address). An address with a finer end gets the location of the block that it is in. Without this data no address can be located, so neither an admin nor a save can register a store by its address. Loading them replaces all earlier ones:
 
 ```bash
 node apps/web/scripts/addresses.ts data.csv > /tmp/addresses.sql

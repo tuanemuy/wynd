@@ -47,13 +47,11 @@ test("an admin has an area searched, and finds its stores", async ({
   await page.goto("/admin");
   await page.getByRole("link", { name: "自動調査" }).click();
   await expect(page).toHaveURL("/admin/surveys");
-  await expect(
-    page.getByText("32.745, 129.874", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("長崎市", { exact: true })).toBeVisible();
   await page.getByText("250 m", { exact: true }).click();
   await start(page).click();
   const newest = page.getByRole("listitem").first();
-  await expect(newest).toContainText("32.745, 129.874 · 250 m");
+  await expect(newest).toContainText("出島町 · 250 m");
   await expect(newest).toContainText("調査中");
   await expect(
     newest.getByRole("button", { name: "停止", exact: false }),
@@ -88,7 +86,9 @@ test("a survey is stopped once, and a stale screen says so", async ({
   await stop.focus();
   await page.keyboard.press("Enter");
   await expect(newest).toContainText("停止済み");
-  await expect(notice(page, "調査を停止しました")).toBeVisible();
+  await expect(
+    notice(page, "31.500, 131.000の調査を停止しました"),
+  ).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 
   const shown = other.getByRole("listitem").first();
@@ -108,19 +108,19 @@ test("the area follows the map, and an earlier one is shown again", async ({
   const box = await map.boundingBox();
   if (!box) throw new Error("There is no map");
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  const center = page.getByText("32.745, 129.874", { exact: true });
+  const center = page.getByText("長崎市", { exact: true });
   await expect(center).toBeVisible();
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x - 80, y, { steps: 6 });
   await page.mouse.up();
+  // The point is shown until its name is known.
   await expect(center).toHaveCount(0);
+  await expect(center).toBeVisible();
 
   // The seeded one, 1 km around another town.
-  await button(page, "35.009, 135.766 · 1 kmを地図で見る").last().click();
-  await expect(
-    page.getByText("35.009, 135.766", { exact: true }),
-  ).toBeVisible();
+  await button(page, "木屋町通三条下る · 1 kmを地図で見る").last().click();
+  await expect(page.getByText("京都市中京区", { exact: true })).toBeVisible();
   await expect(page.getByRole("radio", { name: "1 km" })).toBeChecked();
 });
 

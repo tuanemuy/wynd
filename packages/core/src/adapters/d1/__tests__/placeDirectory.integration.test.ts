@@ -1,4 +1,5 @@
 import { env } from "cloudflare:test";
+import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import { createFakePlaceDirectory } from "@repo/core/application/__tests__/placeDirectory";
 import { Circle, EARTH_RADIUS_METERS } from "@repo/core/domain/shared/geo";
 import type { LocationCandidate } from "@repo/core/domain/store/ports/placeDirectory";
@@ -447,6 +448,105 @@ describe("searchArea of createD1PlaceDirectory", () => {
 
   it("logs why it is unavailable", async () => {
     await failing("down").searchArea(area, null);
+    expect(logger.error).toHaveBeenLastCalledWith(expect.any(String), {
+      cause: expect.objectContaining({ message: "down" }),
+    });
+  });
+});
+
+describe("addressNear of createD1PlaceDirectory", () => {
+  /** Keeps what is asked of the database, and how often it is asked. */
+  const recorded = () => {
+    const statements: string[] = [];
+    let batches = 0;
+    const d1 = {
+      prepare: (sql: string) => {
+        statements.push(sql);
+        return env.DB.prepare(sql);
+      },
+      batch: (all: D1PreparedStatement[]) => {
+        batches += 1;
+        return env.DB.batch(all);
+      },
+    } as unknown as typeof env.DB;
+    return {
+      near: createD1PlaceDirectory(d1, logger),
+      statements,
+      batches: () => batches,
+    };
+  };
+
+  it("takes the first of two addresses at one point", async () => {
+    await loadAddresses([
+      "東京都台東区谷中1-2,35.72,139.766",
+      "東京都台東区谷中1-3,35.72,139.766",
+    ]);
+    expect(await directory.addressNear(point(35.72, 139.766))).toEqual({
+      ok: true,
+      value: "東京都台東区谷中1-2",
+    });
+  });
+
+  it("asks for all the points of one moment at once", async () => {
+    await loadAddresses([
+      "東京都台東区谷中1-2,35.72,139.766",
+      "東京都渋谷区神南1-1,35.664,139.699",
+    ]);
+    const { near, batches } = recorded();
+    const answers = await Promise.all(
+      [
+        point(35.72, 139.766),
+        point(35.668, 139.699),
+        point(30, 145),
+        point(35.72, 139.766),
+      ].map((each) => near.addressNear(each)),
+    );
+    expect(answers).toEqual(
+      [
+        "東京都台東区谷中1-2",
+        "東京都渋谷区神南1-1",
+        null,
+        "東京都台東区谷中1-2",
+      ].map((value) => ({ ok: true, value })),
+    );
+    expect(batches()).toBe(2);
+  });
+
+  it("reads only what is near, by an index", async () => {
+    // A block every 11 m along the same parallel, and a crowd to the north.
+    await loadAddresses(
+      Array.from(
+        { length: 4000 },
+        (_, i) =>
+          `東京都台東区谷中${i + 1},${i < 2000 ? 35.72 : 35.9},${139 + (i % 2000) / 8000}`,
+      ),
+    );
+    const { near, statements } = recorded();
+    expect(await near.addressNear(point(35.72, 139.1))).toEqual({
+      ok: true,
+      value: "東京都台東区谷中801",
+    });
+    expect(statements).toHaveLength(1);
+    const { results } = await env.DB.prepare(
+      `EXPLAIN QUERY PLAN ${statements[0]}`,
+    )
+      .bind(
+        ...Array(statements[0]?.split("?").length ?? 1)
+          .fill(0)
+          .slice(1),
+      )
+      .all();
+    expect(
+      (results as { detail: string }[]).map(({ detail }) => detail),
+    ).toContainEqual(
+      expect.stringMatching(
+        /addresses_near \(<expr>=\? AND lng>\? AND lng<\?\)/,
+      ),
+    );
+  });
+
+  it("logs why it is unavailable", async () => {
+    await failing("down").addressNear(point(35, 139));
     expect(logger.error).toHaveBeenLastCalledWith(expect.any(String), {
       cause: expect.objectContaining({ message: "down" }),
     });

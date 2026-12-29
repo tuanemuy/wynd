@@ -31,7 +31,8 @@ import {
 } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
-import { distanceFrom } from "./distance";
+import { distanceFrom, latStrip, STRIPS_PER_DEGREE } from "./distance";
+import { joined } from "./joined";
 import { categoryOf } from "./placeCategory";
 import {
   addressKey,
@@ -51,6 +52,16 @@ const NEAR_METERS = 1000;
 /** A name of more places than this says nothing about one of them. */
 const MAX_MATCHES = 200;
 const PAGE_SIZE = 20;
+/**
+ * How far an address may be. Where addresses are dense, the first circle has
+ * one, and the many of the second one are not read.
+ */
+const ADDRESS_METERS = [100, 1000];
+
+const degreesOf = (meters: number) =>
+  (meters / EARTH_RADIUS_METERS) * (180 / Math.PI);
+/** For a range a bit wider than a circle, whose edge the arithmetic may miss. */
+const MARGIN = 1e-6;
 
 type Position = Readonly<{ lat: number; id: string }>;
 const tokenOf = ({ lat, id }: Position) => `${lat}_${id}`;
@@ -172,17 +183,16 @@ export function createD1PlaceDirectory(
     { center, radiusMeters }: Circle,
     after: Position | null,
   ) => {
-    const reach = (radiusMeters / EARTH_RADIUS_METERS) * (180 / Math.PI);
+    const reach = degreesOf(radiusMeters) + MARGIN;
     return db
       .select()
       .from(places)
       .where(
         and(
-          // A bit wider than the circle, whose edge the arithmetic may miss.
           between(
             places.lat,
-            Math.max(center.lat - reach - 1e-6, after?.lat ?? -90),
-            center.lat + reach + 1e-6,
+            Math.max(center.lat - reach, after?.lat ?? -90),
+            center.lat + reach,
           ),
           lte(distanceFrom(places, center), radiusMeters),
           after
@@ -193,6 +203,49 @@ export function createD1PlaceDirectory(
       .orderBy(asc(places.lat), asc(places.id))
       .limit(PAGE_SIZE + 1);
   };
+
+  const nearestAddress = (point: GeoPoint, meters: number) => {
+    const reach = degreesOf(meters) + MARGIN;
+    const { lat, lng } = point;
+    const parallel = Math.cos((Math.PI / 180) * (Math.abs(lat) + reach));
+    const width = parallel > 0 ? Math.min(reach / parallel, 360) : 360;
+    const first = Math.trunc((lat - reach) * STRIPS_PER_DEGREE);
+    const last = Math.trunc((lat + reach) * STRIPS_PER_DEGREE);
+    const strips = Array.from(
+      { length: last - first + 1 },
+      (_, i) => first + i,
+    );
+    const distance = distanceFrom(addresses, point);
+    return db
+      .select({ address: addresses.address })
+      .from(addresses)
+      .where(
+        and(
+          inArray(latStrip(addresses), strips),
+          between(addresses.lng, lng - width, lng + width),
+          lte(distance, meters),
+        ),
+      )
+      .orderBy(asc(distance), asc(addresses.id))
+      .limit(1);
+  };
+
+  const addressNear = joined<GeoPoint, Address | null>(async (points) => {
+    const found = new Map<GeoPoint, Address>();
+    for (const meters of ADDRESS_METERS) {
+      const left = [...new Set(points)].filter((point) => !found.has(point));
+      const [first, ...others] = left.map((point) =>
+        nearestAddress(point, meters),
+      );
+      if (!first) break;
+      const answers = await db.batch([first, ...others]);
+      for (const [i, point] of left.entries()) {
+        const row = answers[i]?.[0];
+        if (row) found.set(point, valid(Address.parse(row.address)));
+      }
+    }
+    return (point) => found.get(point) ?? null;
+  });
 
   return {
     geocode: async (address) => {
@@ -239,6 +292,14 @@ export function createD1PlaceDirectory(
         });
       } catch (cause) {
         logger.error("Failed to search an area", { cause });
+        return err({ kind: "DirectoryUnavailable" });
+      }
+    },
+    addressNear: async (point) => {
+      try {
+        return ok(await addressNear(point));
+      } catch (cause) {
+        logger.error("Failed to find the address of a point", { cause });
         return err({ kind: "DirectoryUnavailable" });
       }
     },

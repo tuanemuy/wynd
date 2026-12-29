@@ -9,11 +9,12 @@ import { useRecords } from "@/components/bookmark/useRecords";
 import { type Range, rangeAround } from "@/components/explore/range";
 import { useFirstRange } from "@/components/explore/useFirstRange";
 import { buttonClass } from "@/components/ui/Button";
-import { SectionHeading } from "@/components/ui/SectionHeading";
+import { SectionCount, SectionHeading } from "@/components/ui/SectionHeading";
 import { useKeptFocus } from "@/components/ui/useKeptFocus";
 import { cancelSurveyFn, startSurveyFn } from "../action";
-import { displayPoint, displayRadius, reportedAt } from "../display";
+import { displayRadius, municipalityAt, reportedAt, townOf } from "../display";
 import { SurveyMap } from "../SurveyMap";
+import { useSurveyAddress } from "./useSurveyAddress";
 
 const RADII = [250, 500, 1000];
 const DEFAULT_RADIUS = 500;
@@ -34,7 +35,10 @@ const reload = (message: string): Notice => ({ message, action: "reload" });
 const NOT_STARTED = reload("調査を始められませんでした");
 const NOT_STOPPED = reload("調査を停止できませんでした");
 const ENDED_BEFORE = reload("この調査はすでに終了しました");
-const STOPPED: Notice = { message: "調査を停止しました", action: "close" };
+const stopped = (survey: SurveyView): Notice => ({
+  message: `${townOf(survey)}の調査を停止しました`,
+  action: "close",
+});
 
 /** Shown while the survey is being started. */
 const STARTING = SurveyId.create("starting");
@@ -65,6 +69,7 @@ export function Surveys({ surveys }: { surveys: readonly SurveyView[] }) {
   const top = useRef<HTMLDivElement>(null);
   const errorId = useId();
   const center = (moved ?? range)?.center ?? null;
+  const address = useSurveyAddress(center);
   const starting = pending.includes(STARTING);
   useFirstRange(center === null, ({ center: found }) =>
     setRange(rangeAround(found, radius)),
@@ -96,6 +101,7 @@ export function Surveys({ surveys }: { surveys: readonly SurveyView[] }) {
           survey: {
             id: STARTING,
             area,
+            address: address as SurveyView["address"],
             startedAt: new Date(),
             status: "running",
           },
@@ -110,15 +116,15 @@ export function Surveys({ surveys }: { surveys: readonly SurveyView[] }) {
       },
     });
   };
-  const stop = ({ id }: SurveyView) =>
+  const stop = (survey: SurveyView) =>
     change({
-      target: id,
-      optimistic: () => show({ kind: "stop", id }),
-      send: () => cancelSurveyFn({ data: { surveyId: id } }),
+      target: survey.id,
+      optimistic: () => show({ kind: "stop", id: survey.id }),
+      send: () => cancelSurveyFn({ data: { surveyId: survey.id } }),
       outcome: (result) => {
         switch (result?.kind) {
           case "Cancelled":
-            return STOPPED;
+            return stopped(survey);
           case "NotRunning":
           case "NotFound":
             return ENDED_BEFORE;
@@ -134,9 +140,9 @@ export function Surveys({ surveys }: { surveys: readonly SurveyView[] }) {
     <div className="space-y-3">
       <div ref={top} className="space-y-3">
         <SectionHeading title="Scan area">
-          <span className="text-meta font-normal">
-            {center ? displayPoint(center) : null}
-          </span>
+          <SectionCount>
+            {center ? municipalityAt(center, address) : ""}
+          </SectionCount>
         </SectionHeading>
         <SurveyMap range={range} radiusMeters={radius} onMove={setMoved} />
         <fieldset
@@ -183,7 +189,7 @@ export function Surveys({ surveys }: { surveys: readonly SurveyView[] }) {
         この範囲で調査を始める
       </button>
       <SectionHeading title="Scan history">
-        <span className="text-meta font-normal">新しい順</span>
+        <SectionCount>新しい順</SectionCount>
       </SectionHeading>
       {shown.length === 0 ? (
         <div className="rounded-20 bg-surface p-4">
@@ -222,7 +228,7 @@ export function Surveys({ surveys }: { surveys: readonly SurveyView[] }) {
 }
 
 function Row({
-  survey: { id, area, startedAt, status },
+  survey,
   onShow,
   onStop,
 }: {
@@ -230,8 +236,9 @@ function Row({
   onShow: () => void;
   onStop: () => void;
 }) {
+  const { id, area, startedAt, status } = survey;
   const { label, dot, text } = STATUS_DISPLAY[status];
-  const name = `${displayPoint(area.center)} · ${displayRadius(area.radiusMeters)}`;
+  const name = `${townOf(survey)} · ${displayRadius(area.radiusMeters)}`;
   const isStoppable = status === "running" && id !== STARTING;
   return (
     <li className="flex min-h-[41px] items-center gap-1.5">

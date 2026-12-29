@@ -1,0 +1,1 @@
+CREATE INDEX `addresses_near` ON `addresses` (CAST("lat" * 200 AS INTEGER),`lng`);
