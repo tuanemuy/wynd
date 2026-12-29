@@ -63,10 +63,13 @@ function LargeCard({
           <VisitCount {...props} />
         </div>
         <div
-          className={`mt-1.5 flex items-center ${memo === null ? "min-h-3" : "min-h-[21px]"}`}
+          className={`mt-1.5 flex items-center ${memo === null ? "min-h-[13px]" : "min-h-[21px]"}`}
         >
           <Memo memo={memo} className="text-body" />
-          <Actions {...props} className="-my-3 -mr-2" />
+          <Actions
+            {...props}
+            className={`-mr-2 ${memo === null ? "-my-[15.5px]" : "-my-3"}`}
+          />
         </div>
       </div>
     </article>

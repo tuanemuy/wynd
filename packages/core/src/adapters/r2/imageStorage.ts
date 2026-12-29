@@ -1,5 +1,6 @@
 import type { R2Bucket } from "@cloudflare/workers-types";
 import { SystemError, SystemErrorCode } from "@repo/core/application/errors";
+import type { Logger } from "@repo/core/application/ports/logger";
 import type { ImageStorage } from "@repo/core/domain/store/ports/imageStorage";
 import {
   IMAGE_MAX_BYTES,
@@ -42,6 +43,7 @@ async function reportingFailure<T>(
 
 export function createR2ImageStorage(
   bucket: R2Bucket,
+  logger: Logger,
   fetcher: typeof fetch = (...args) => fetch(...args),
 ): ImageStorage {
   const store = async (bytes: Uint8Array, contentType: ImageFormat) => {
@@ -59,9 +61,14 @@ export function createR2ImageStorage(
       const body = await readAtMost(response, IMAGE_MAX_BYTES);
       if (body === "unreadable") return err({ kind: "ImageUnavailable" });
       const format = body === "tooLarge" ? null : ImageFormat.detect(body);
-      return body === "tooLarge" || !format
-        ? err({ kind: "InvalidImage" })
-        : store(body, format);
+      if (body === "tooLarge" || !format) return err({ kind: "InvalidImage" });
+      try {
+        return await store(body, format);
+      } catch (cause) {
+        // The callers go on without the picture of an account.
+        logger.error("An image from a URL was not stored", { cause });
+        return err({ kind: "ImageUnavailable" });
+      }
     },
     put: async (bytes, contentType) => {
       const format = ImageFormat.detect(bytes);

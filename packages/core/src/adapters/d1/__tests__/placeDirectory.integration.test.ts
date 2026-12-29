@@ -183,6 +183,27 @@ describe("lookup of createD1PlaceDirectory", () => {
     ).toBe("osaka");
   });
 
+  it.each([
+    "東京都渋谷区",
+    "渋谷区神南",
+    "渋谷区神南１丁目",
+    "神南1-1-1",
+    "東京都 渋谷区 神南 一丁目１番地１",
+  ])("takes the address %j for the one of the name", async (address) => {
+    await loadPlaces([place("a"), branch]);
+    expect(await found({ name: "カフェルナ", address })).toBe("a");
+  });
+
+  it("does not choose between two places of an incomplete address", async () => {
+    await loadPlaces([
+      place("a"),
+      place("b", { address: "東京都渋谷区神南1-1-12" }),
+    ]);
+    const name = "カフェルナ";
+    expect(await found({ name, address: "渋谷区神南1-1" })).toBeUndefined();
+    expect(await found({ name, address: "渋谷区神南1-1-1" })).toBe("a");
+  });
+
   it("tells branches apart by where the user looks", async () => {
     await loadPlaces([place("a"), branch]);
     expect(await found({ name: "カフェルナ", near: OSAKA })).toBe("osaka");

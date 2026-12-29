@@ -294,6 +294,7 @@ describe("saveStoreByUrl", () => {
     expect(await counts()).toEqual({ saved: 2, visited: 0 });
     // The icon stays, and no store refers to it.
     expect(await real.images.read(icon)).toEqual(bytes);
+    expect(await repositories.stores.isImageReferenced(icon)).toBe(false);
   });
 
   it("TC-bookmark-saveStoreByUrl-08 leaves an earlier save as it is", async () => {
@@ -433,6 +434,22 @@ describe("saveStoreByUrl", () => {
       await run("https://hinata.example/", { in: used, name: "喫茶ひなた" }),
     ).toEqual({ kind: "NotSavable" });
     expect(await stored()).toEqual(store);
+  });
+
+  it("TC-bookmark-saveStoreByUrl-18 tells the profiles of Facebook apart", async () => {
+    await seed([]);
+    const page = "https://www.facebook.com/profile.php?id=";
+    await run(`${page}100011`, { user: U2, in: world({ newId: S1 }) });
+    expect(await stored()).toMatchObject({ kind: "draft" });
+    expect(await run(`${page}100022&ref=share`)).toEqual({
+      kind: "Saved",
+      storeId: storeId(9),
+      created: true,
+      isPublic: false,
+    });
+    expect(
+      (await holderOf("website:facebook.com/profile.php?id=100022"))?.id,
+    ).toBe(storeId(9));
   });
 
   it("adds what was found to a store that got the link meanwhile", async () => {

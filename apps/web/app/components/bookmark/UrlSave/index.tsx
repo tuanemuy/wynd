@@ -67,11 +67,16 @@ export function UrlSave({
   const router = useRouter();
   const showNotice = useNoticeBoard();
 
-  const openStore = async (storeId: string, hasPage: boolean) => {
+  const openStore = async (
+    storeId: string,
+    hasPage: boolean,
+    /** Its place in the saves, where a new one is the first. */
+    hash?: string,
+  ) => {
     await onClose();
     if (hasPage) {
       await navigate({ to: "/stores/$storeId", params: { storeId } });
-    } else await navigate({ to: "/saves" });
+    } else await navigate({ to: "/saves", ...(hash ? { hash } : {}) });
   };
   const openNearby = async () => {
     await onClose();
@@ -100,7 +105,7 @@ export function UrlSave({
       case "AlreadySaved": {
         const { storeId, isPublic: hasPage, store } = result;
         if (store) return show({ kind: "saved", storeId, store });
-        return openStore(storeId, hasPage);
+        return openStore(storeId, hasPage, storeId);
       }
       case "NotSavable":
         return show({ kind: "refused", link: result.link });
@@ -131,7 +136,12 @@ export function UrlSave({
       const { store, storeId } = state;
       const hasPage = isPublic(store);
       return (
-        <Sheet open={open} title="すでに保存済みです" onClose={onClose}>
+        <Sheet
+          open={open}
+          title="すでに保存済みです"
+          announced
+          onClose={onClose}
+        >
           <Outcome
             store={store}
             label="保存済み"
@@ -139,14 +149,19 @@ export function UrlSave({
             link={store.link}
             text="保存した日やメモはそのままです。"
             action={hasPage ? "お店のページを開く" : "保存を見る"}
-            onAction={() => openStore(storeId, hasPage)}
+            onAction={() => openStore(storeId, hasPage, storeId)}
           />
         </Sheet>
       );
     }
     case "refused":
       return (
-        <Sheet open={open} title="保存できません" onClose={openNearby}>
+        <Sheet
+          open={open}
+          title="保存できません"
+          announced
+          onClose={openNearby}
+        >
           <Outcome
             store={null}
             label="掲載終了"
@@ -216,7 +231,7 @@ export function UrlSave({
           type="submit"
           disabled={values.url.trim() === ""}
           aria-busy={saving}
-          className={`${buttonClass("primary")} mt-6 gap-3 disabled:pointer-events-none disabled:bg-line disabled:text-muted`}
+          className={`${buttonClass("primary")} mt-6 gap-2 disabled:pointer-events-none disabled:bg-line disabled:text-muted`}
         >
           {saving ? (
             <>

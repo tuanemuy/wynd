@@ -164,6 +164,8 @@ it("shows a store that is saved already, and leads to its page", async () => {
   expect(
     screen.getByRole("dialog", { name: "すでに保存済みです" }).textContent,
   ).toContain("保存済み喫茶 水音@kissa.mizune");
+  // What had the focus is gone.
+  expect(document.activeElement?.textContent).toBe("すでに保存済みです");
   expect(router.state.location.pathname).toBe("/");
   await tap("お店のページを開く");
   expect(router.state.location.pathname).toBe("/stores/s");

@@ -13,11 +13,16 @@ import {
 } from "@repo/core/domain/store/valueObject";
 import { err, ok } from "@repo/core/lib/result";
 import { toSearchText } from "@repo/core/lib/searchText";
-import { and, asc, eq, gt, or, sql } from "drizzle-orm";
+import { asc, eq, gt, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 import { categoryOf } from "./placeCategory";
-import { addressKey, mentionsAddress, nameKey } from "./placeText";
+import {
+  addressKey,
+  isPartOfAddress,
+  mentionsAddress,
+  nameKey,
+} from "./placeText";
 import { limitWithin } from "./repositories/limit";
 import { valid } from "./repositories/rehydrate";
 import { locations, places } from "./schema";
@@ -93,14 +98,17 @@ export function createD1PlaceDirectory(
     const rows = await db
       .select()
       .from(places)
-      .where(
-        and(
-          name ? eq(places.nameKey, name) : undefined,
-          address ? eq(places.addressKey, address) : undefined,
-        ),
-      )
+      .where(name ? eq(places.nameKey, name) : eq(places.addressKey, address))
       .limit(MAX_MATCHES + 1);
-    return rows.length > MAX_MATCHES ? [] : rows.map(toMatch);
+    if (rows.length > MAX_MATCHES) return [];
+    if (!name || !address) return rows.map(toMatch);
+    // The name has to be the same, so the address may be incomplete.
+    const same = rows.filter((row) => row.addressKey === address);
+    const fitting =
+      same.length > 0
+        ? same
+        : rows.filter((row) => isPartOfAddress(address, row.addressKey));
+    return fitting.map(toMatch);
   };
 
   return {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressKey, mentionsAddress } from "../placeText";
+import { addressKey, isPartOfAddress, mentionsAddress } from "../placeText";
 
 describe("addressKey", () => {
   it.each([
@@ -28,5 +28,24 @@ describe("mentionsAddress", () => {
     ["", false],
   ])("%j: %s", (text, mentioned) => {
     expect(mentionsAddress(text, address)).toBe(mentioned);
+  });
+});
+
+describe("isPartOfAddress", () => {
+  const full = "渋谷区神南11-1-3";
+  it.each([
+    [full, true],
+    ["渋谷区", true],
+    ["渋谷区神南", true],
+    ["渋谷区神南11", true],
+    ["渋谷区神南11-1", true],
+    ["神南11-1-3", true],
+    ["渋谷区神南1", false],
+    ["渋谷区神南11-1-3-4", false],
+    ["1-1-3", false],
+    ["1-3", false],
+    ["渋谷区宇田川町", false],
+  ])("%j: %s", (typed, part) => {
+    expect(isPartOfAddress(typed, full)).toBe(part);
   });
 });

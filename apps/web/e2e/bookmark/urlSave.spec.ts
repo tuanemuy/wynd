@@ -78,6 +78,23 @@ test("a store of which nothing is known waits in the saves", async ({
   await expect(page.getByRole("article")).toContainText("登録待ち");
 });
 
+test("a store saved long ago is shown among the saves", async ({ page }) => {
+  const url = newUrl("old");
+  await page.goto("/saves");
+  await saveByUrl(page, url);
+  await expect(page.getByRole("article")).toHaveCount(1);
+  for (let count = 2; count <= 8; count++) {
+    await saveByUrl(page, newUrl(`later${count}`));
+    await expect(page.getByRole("article")).toHaveCount(count);
+  }
+  const old = page.getByRole("article").last();
+  await expect(old).not.toBeInViewport();
+
+  await saveByUrl(page, url);
+  await press(page, "保存を見る");
+  await expect(old).toBeInViewport({ ratio: 1 });
+});
+
 test("a failed save keeps the input, and can be sent again", async ({
   page,
 }) => {

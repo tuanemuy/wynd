@@ -199,6 +199,18 @@ export function createStoreRepository(scope: Scope): StoreRepository {
       return rows.map(toPublishedStore);
     },
 
+    isImageReferenced: async (key) => {
+      const row = await scope.read((db) =>
+        db
+          .select({ id: stores.id })
+          .from(stores)
+          .where(or(eq(stores.iconKey, key), eq(stores.photoKey, key)))
+          .limit(1)
+          .get(),
+      );
+      return row !== undefined;
+    },
+
     // Links and owners are unique among all stores, so they share one turn.
     save: (store, expectedVersion) =>
       scope.inTurn("stores", async () => {

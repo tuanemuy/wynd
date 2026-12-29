@@ -179,7 +179,8 @@ test("a store chosen without a connection fails on its page, and opens once it i
     await page.getByRole("button", { name: "戻る" }).click();
     await expect(page.getByRole("alert")).toContainText("Couldn’t load places");
     await page.context().setOffline(false);
-    await page.getByRole("button", { name: "再読み込み" }).click();
+    // A pointer over the list that comes back would load a store ahead.
+    await page.getByRole("button", { name: "再読み込み" }).press("Enter");
     await expect(page.getByRole("article")).toHaveCount(5);
     await page.waitForLoadState("networkidle");
     await page.context().setOffline(true);

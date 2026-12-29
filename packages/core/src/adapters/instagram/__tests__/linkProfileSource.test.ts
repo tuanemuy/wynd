@@ -146,6 +146,16 @@ describe("createInstagramLinkProfileSource", () => {
     });
   });
 
+  it("gives up on a server that does not answer", async () => {
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(AbortSignal.abort());
+    const source = await sourceOf(() => {});
+    expect(await source.fetch(CAFE)).toEqual(UNAVAILABLE);
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000);
+    timeout.mockRestore();
+  });
+
   it("does not follow a redirect with the token", async () => {
     const elsewhere = vi.fn();
     const source = await sourceOf((request, response) => {

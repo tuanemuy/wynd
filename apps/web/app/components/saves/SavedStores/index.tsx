@@ -154,7 +154,7 @@ export function SavedStores({
         <>
           <ul aria-label="保存したお店" className="space-y-3">
             {saves.map((save) => (
-              <li key={save.storeId}>
+              <li key={save.storeId} id={save.storeId} className="scroll-mt-3">
                 <SavedStoreCard
                   {...actionsOf(save)}
                   large={save === firstWithPhoto}

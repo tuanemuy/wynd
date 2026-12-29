@@ -154,9 +154,24 @@ describe("StoreLink.parse", () => {
     ["https://instagram.com", "https://instagram.com", "instagram.com"],
     ["https://tiktok.com/shop", "https://tiktok.com/shop", "tiktok.com/shop"],
     [
-      "https://facebook.com/profile.php?id=1",
-      "https://facebook.com/profile.php",
-      "facebook.com/profile.php",
+      "https://www.facebook.com/profile.php?ref=a&id=100011#b",
+      "https://www.facebook.com/profile.php?id=100011",
+      "facebook.com/profile.php?id=100011",
+    ],
+    [
+      "https://m.youtube.com/Watch/?v=aB_-9&t=1",
+      "https://m.youtube.com/Watch?v=aB_-9",
+      "youtube.com/watch?v=ab_-9",
+    ],
+    [
+      `https://youtube.com/watch?v=${longest}`,
+      `https://youtube.com/watch?v=${longest}`,
+      `youtube.com/watch?v=${longest}`,
+    ],
+    [
+      "https://facebook.com/profile.php/a?id=1",
+      "https://facebook.com/profile.php/a",
+      "facebook.com/profile.php/a",
     ],
     [
       "https://google.com/about",
@@ -191,6 +206,11 @@ describe("StoreLink.parse", () => {
     "https://maps.app.goo.gl/abc",
     "https://www.google.com/maps/place/a",
     "https://goo.gl/maps/abc",
+    "https://facebook.com/profile.php",
+    "https://facebook.com/profile.php?id=",
+    "https://facebook.com/profile.php?id=1%262",
+    "https://facebook.com/profile.php?v=1",
+    `https://youtube.com/watch?v=${longest}a`,
   ])("refuses %j", (raw) => {
     expect(StoreLink.parse(raw)).toEqual({
       ok: false,

@@ -131,6 +131,12 @@ const SOCIAL_SITES: readonly SocialSite[] = [
 
 const HANDLE = /^[a-z0-9._-]{1,50}$/;
 
+/** Pages of one path, which a parameter of the query tells apart. */
+const QUERY_PAGES: Readonly<Record<string, string>> = {
+  "facebook.com/profile.php": "id",
+  "youtube.com/watch": "v",
+};
+
 function readUrl(raw: string): URL | null {
   const text = raw.trim();
   // `URL` also takes "https:host" and drops line breaks.
@@ -158,6 +164,14 @@ function socialLink(host: string, path: string): StoreLink | null {
   };
 }
 
+/** The part of the query to keep. `null` when it does not name the page. */
+function pageQuery(site: string, query: URLSearchParams): string | null {
+  const parameter = QUERY_PAGES[site.toLowerCase()];
+  if (parameter === undefined) return "";
+  const value = query.get(parameter) ?? "";
+  return HANDLE.test(value.toLowerCase()) ? `?${parameter}=${value}` : null;
+}
+
 export const StoreLink = {
   parse: (raw: string): Result<StoreLink, InvalidUrl> => {
     const url = readUrl(raw);
@@ -168,15 +182,18 @@ export const StoreLink = {
     if (!isAccepted(host, url.pathname)) return err({ kind: "InvalidUrl" });
     const path = url.pathname.replace(/\/+$/, "");
     const port = url.port && `:${url.port}`;
-    return ok(
-      socialLink(host, url.pathname) ?? {
-        kind: "website",
-        // Some sites answer only with the "www.", so the URL keeps it.
-        url: `${url.protocol}//${url.host}${path}`,
-        handle: null,
-        key: `website:${host}${port}${path.toLowerCase()}` as LinkKey,
-      },
-    );
+    const social = socialLink(host, url.pathname);
+    if (social) return ok(social);
+    const site = `${host}${port}${path}`;
+    const query = pageQuery(site, url.searchParams);
+    if (query === null) return err({ kind: "InvalidUrl" });
+    return ok({
+      kind: "website",
+      // Some sites answer only with the "www.", so the URL keeps it.
+      url: `${url.protocol}//${url.host}${path}${query}`,
+      handle: null,
+      key: `website:${site}${query}`.toLowerCase() as LinkKey,
+    });
   },
 };
 

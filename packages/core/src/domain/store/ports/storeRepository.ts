@@ -6,7 +6,7 @@ import type { GeoBounds, GeoPoint } from "@repo/core/domain/shared/geo";
 import type { StoreId } from "@repo/core/domain/shared/id";
 import type { Result } from "@repo/core/lib/result";
 import type { LiveStore, PublishedStore, Store } from "../entity";
-import type { Category, LinkKey, PlaceRef } from "../valueObject";
+import type { Category, ImageKey, LinkKey, PlaceRef } from "../valueObject";
 
 export type SaveStoreError =
   | VersionConflict
@@ -48,6 +48,8 @@ export interface StoreRepository {
     query: string,
     limit: number,
   ): Promise<readonly PublishedStore[]>;
+  /** Whether a store shows the image as its icon or its photo. */
+  isImageReferenced(key: ImageKey): Promise<boolean>;
   /**
    * Adds the store when `expectedVersion` is `null`, and otherwise replaces the
    * stored one if it still has that version. Returns the store as saved, with

@@ -27,7 +27,8 @@ const fetcher = vi.fn(async (url: string | URL | Request) => {
 const serve = (url: string, body: BodyInit | null, init?: ResponseInit) =>
   pages.set(url, () => new Response(body, init));
 
-const images = createR2ImageStorage(env.IMAGES, fetcher);
+const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const images = createR2ImageStorage(env.IMAGES, logger, fetcher);
 
 const INVALID = { ok: false, error: { kind: "InvalidImage" } };
 const UNAVAILABLE = { ok: false, error: { kind: "ImageUnavailable" } };
@@ -243,12 +244,16 @@ describe("createR2ImageStorage", () => {
     const fail = async () => {
       throw new Error("down");
     };
-    const failing = createR2ImageStorage({
-      get: fail,
-      put: fail,
-      list: fail,
-      delete: fail,
-    } as unknown as typeof env.IMAGES);
+    const failing = createR2ImageStorage(
+      {
+        get: fail,
+        put: fail,
+        list: fail,
+        delete: fail,
+      } as unknown as typeof env.IMAGES,
+      logger,
+      fetcher,
+    );
     for (const call of [
       failing.read(key("a")),
       failing.put(B1, "image/png"),
@@ -257,7 +262,29 @@ describe("createR2ImageStorage", () => {
     ]) {
       await expect(call).rejects.toSatisfy(isSystemError);
     }
+    // An intake goes on without the picture, and leaves a trace of it.
+    serve("https://cdn.example/a.png", B1);
+    expect(await failing.putFromUrl("https://cdn.example/a.png")).toEqual(
+      UNAVAILABLE,
+    );
+    expect(logger.error).toHaveBeenCalledOnce();
   });
+
+  it("gives up on a server that does not answer", async () => {
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(AbortSignal.abort());
+    const silent: typeof fetch = (_, init) =>
+      new Promise((_, reject) => {
+        if (init?.signal?.aborted) reject(init.signal.reason);
+      });
+    const waiting = createR2ImageStorage(env.IMAGES, logger, silent);
+    expect(await waiting.putFromUrl("https://cdn.example/a.png")).toEqual(
+      UNAVAILABLE,
+    );
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000);
+    timeout.mockRestore();
+  }, 5000);
 
   it("refuses a limit over 500", async () => {
     await expect(images.listKeys(new Date(), null, 501)).rejects.toThrow();

@@ -1,21 +1,21 @@
 "use client";
 
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { CloseIcon } from "@/components/ui/icons";
 import { useModal } from "@/components/ui/useModal";
 
 const LOOKS = {
-  plain: { corners: "rounded-t-sheet", padding: "px-5 pt-5", heading: "" },
+  plain: { corners: "rounded-t-sheet", padding: "px-5 pt-5", titleRow: "" },
   round: {
     corners: "rounded-t-sheet-large",
     padding: "px-5 pt-4",
-    heading: "",
+    titleRow: "",
   },
   /** Fields, a little wider than the title. */
   form: {
     corners: "rounded-t-sheet",
     padding: "px-[15px] pt-3.5",
-    heading: "-mr-px pl-[5px]",
+    titleRow: "-mr-px pl-[5px]",
   },
 } as const;
 
@@ -29,6 +29,7 @@ export function Sheet({
   onClose,
   look = "plain",
   locked = false,
+  announced = false,
   children,
 }: {
   open: boolean;
@@ -37,11 +38,17 @@ export function Sheet({
   look?: keyof typeof LOOKS;
   /** Can't be closed, while something is being sent. */
   locked?: boolean;
+  /** Takes the focus to the title, when an open sheet turns to a result. */
+  announced?: boolean;
   children: ReactNode;
 }) {
   const modal = useModal(open, onClose, { locked });
   const titleId = useId();
-  const { corners, padding, heading } = LOOKS[look];
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (open && announced) heading.current?.focus();
+  }, [open, announced]);
+  const { corners, padding, titleRow } = LOOKS[look];
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the browser closes a dialog on Escape
@@ -56,8 +63,13 @@ export function Sheet({
     >
       {open ? (
         <div className={`pb-sheet-bottom ${padding}`}>
-          <div className={`flex h-11 items-center justify-between ${heading}`}>
-            <h2 id={titleId} className="text-headline">
+          <div className={`flex h-11 items-center justify-between ${titleRow}`}>
+            <h2
+              ref={heading}
+              id={titleId}
+              tabIndex={announced ? -1 : undefined}
+              className="text-headline outline-none"
+            >
               {title}
             </h2>
             {locked ? null : (

@@ -40,6 +40,22 @@ export function addressKey(address: string): string {
   return BLOCK.exec(text)?.[0] ?? text;
 }
 
+/**
+ * Whether a typed address leaves out a part of the other one: the end, such as
+ * the block, or the municipality before the town. A block that is there has to
+ * be whole. Both are keys.
+ */
+export function isPartOfAddress(typed: string, full: string): boolean {
+  const start = full.indexOf(typed);
+  const before = full.slice(0, start);
+  const after = full.slice(start + typed.length);
+  return (
+    start >= 0 &&
+    !(/\d-?$/.test(before) && /^\d/.test(typed)) &&
+    !(/\d$/.test(typed) && /^\d/.test(after))
+  );
+}
+
 /** Whether a text, such as the bio of an account, contains the address. */
 export function mentionsAddress(text: string, address: string): boolean {
   const key = addressKey(address);

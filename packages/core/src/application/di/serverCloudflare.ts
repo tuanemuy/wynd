@@ -126,7 +126,7 @@ export function createContainer(env: ServerEnv): Container {
     loginLimiter: createRateLimiter(env.LOGIN_LIMITER),
     loginEmailLimiter: createRateLimiter(env.LOGIN_EMAIL_LIMITER),
     ...mailOf(env),
-    images: createR2ImageStorage(env.IMAGES),
+    images: createR2ImageStorage(env.IMAGES, ConsoleLogger),
     profiles: linkProfileSourceOf(env),
     places: createD1PlaceDirectory(env.DB, ConsoleLogger),
     mapArchive: createR2MapArchive(env.MAP),
