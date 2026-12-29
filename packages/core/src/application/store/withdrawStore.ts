@@ -5,7 +5,11 @@ import {
   Store,
 } from "@repo/core/domain/store/entity";
 import type { ServiceArgs } from "../types";
-import { changeStore, type OpenedStore, type StaleStore } from "./changeStore";
+import {
+  changeStoreOf,
+  type OpenedStore,
+  type StaleStore,
+} from "./changeStore";
 
 export type WithdrawStoreResult =
   | Readonly<{ kind: "Withdrawn" }>
@@ -20,8 +24,11 @@ export async function withdrawStore({
 }: ServiceArgs<
   OpenedStore & Readonly<{ owner: OwnerActor }>
 >): Promise<WithdrawStoreResult> {
-  const changed = await changeStore(repositories.stores, opened, (store) =>
-    Store.withdraw(store, owner),
+  const changed = await changeStoreOf(
+    { kind: "owner", owner },
+    repositories.stores,
+    opened,
+    (store) => Store.withdraw(store, owner),
   );
   return changed.ok ? { kind: "Withdrawn" } : changed.error;
 }

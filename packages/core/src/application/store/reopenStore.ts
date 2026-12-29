@@ -5,7 +5,11 @@ import {
   Store,
 } from "@repo/core/domain/store/entity";
 import type { ServiceArgs } from "../types";
-import { changeStore, type OpenedStore, type StaleStore } from "./changeStore";
+import {
+  changeStoreOf,
+  type OpenedStore,
+  type StaleStore,
+} from "./changeStore";
 
 export type ReopenStoreResult =
   | Readonly<{ kind: "Reopened" }>
@@ -19,8 +23,11 @@ export async function reopenStore({
 }: ServiceArgs<
   OpenedStore & Readonly<{ manager: StoreManager }>
 >): Promise<ReopenStoreResult> {
-  const changed = await changeStore(repositories.stores, opened, (store) =>
-    Store.reopen(store, manager),
+  const changed = await changeStoreOf(
+    manager,
+    repositories.stores,
+    opened,
+    (store) => Store.reopen(store, manager),
   );
   return changed.ok ? { kind: "Reopened" } : changed.error;
 }

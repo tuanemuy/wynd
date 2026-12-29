@@ -5,9 +5,9 @@ import type { StoreTx } from "@repo/core/domain/store/transaction";
 import { type ConflictResult, runUnitOfWork } from "../runUnitOfWork";
 import type { ServiceArgs } from "../types";
 import {
-  changeStore,
+  changeStoreOf,
   type OpenedStore,
-  reopenedStore,
+  reopenedStoreOf,
   type StaleStore,
 } from "./changeStore";
 import {
@@ -30,9 +30,8 @@ export async function editStoreFacts({
   OpenedStore & StoreFactsInput & Readonly<{ manager: StoreManager }>
 >): Promise<EditStoreFactsResult> {
   const opened = { storeId, version };
-  const store = await reopenedStore(repositories.stores, opened);
+  const store = await reopenedStoreOf(manager, repositories.stores, opened);
   if (!store.ok) return store.error;
-  if (!Store.canManage(store.value, manager)) return { kind: "Forbidden" };
   const typed = { name, address, category };
   const facts = await resolveFacts(places, store.value, typed);
   if (!facts.ok) return facts.error;
@@ -40,8 +39,11 @@ export async function editStoreFacts({
   return runUnitOfWork<StoreTx, EditStoreFactsResult>(
     unitsOfWork.store,
     async (tx) => {
-      const edited = await changeStore(tx.stores, opened, (current) =>
-        Store.editFacts(current, facts.value, manager),
+      const edited = await changeStoreOf(
+        manager,
+        tx.stores,
+        opened,
+        (current) => Store.editFacts(current, facts.value, manager),
       );
       if (!edited.ok) return edited.error;
       await RegistrationReview.apply(tx, edited.value);

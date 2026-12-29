@@ -21,6 +21,9 @@ import { describe, expect, it } from "vitest";
 import { X, Y } from "../../__tests__/actors";
 import { container } from "../../__tests__/container";
 import type { OpenedStore } from "../changeStore";
+import { closeStore } from "../closeStore";
+import { editStoreFacts } from "../editStoreFacts";
+import { reopenStore } from "../reopenStore";
 import { restoreStore } from "../restoreStore";
 import { setStorePhoto } from "../setStorePhoto";
 import { unverifyStore } from "../unverifyStore";
@@ -49,6 +52,7 @@ const owned = (
     { links: [instagram(X.handle)] },
     { status, ownership: { ...ofX(), ...ownership } },
   );
+const BY_X = { kind: "owner", owner: X } as const;
 const BY_Y = { identity: Y.identity };
 const input = (version: number, id = S) => ({
   owner: X,
@@ -282,6 +286,30 @@ describe.each([
     (opened: OpenedStore) =>
       unverifyStore({ container, input: { ...opened, owner: X } }),
   ],
+  [
+    "closeStore",
+    (opened: OpenedStore) =>
+      closeStore({ container, input: { ...opened, manager: BY_X } }),
+  ],
+  [
+    "reopenStore",
+    (opened: OpenedStore) =>
+      reopenStore({ container, input: { ...opened, manager: BY_X } }),
+  ],
+  [
+    "editStoreFacts",
+    (opened: OpenedStore) =>
+      editStoreFacts({
+        container,
+        input: {
+          ...opened,
+          manager: BY_X,
+          name: "別の店",
+          address: "どこにもない場所",
+          category: "cafe",
+        },
+      }),
+  ],
 ] as const)("%s of a store that is not as the owner saw it", (_, change) => {
   it("tells that it changed", async () => {
     const store = await addAt(owned(), 3);
@@ -291,6 +319,17 @@ describe.each([
       });
     }
     await expectUnchanged(store);
+  });
+
+  it("tells that the owner lost it, whatever else changed", async () => {
+    const store = await addAt(owned(SETTLED, BY_Y), 3);
+    const s2 = await addStore(publishedStore(2));
+    for (const version of [2, 3]) {
+      expect(await change({ storeId: S, version })).toEqual(FORBIDDEN);
+    }
+    expect(await change({ storeId: S2, version: 5 })).toEqual(FORBIDDEN);
+    await expectUnchanged(store);
+    await expectUnchanged(s2);
   });
 
   it("finds no store that is gone or merged, and changes no draft", async () => {

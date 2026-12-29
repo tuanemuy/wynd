@@ -1,7 +1,11 @@
 import type { OwnerActor } from "@repo/core/domain/shared/actor";
 import { type Forbidden, Store } from "@repo/core/domain/store/entity";
 import type { ServiceArgs } from "../types";
-import { changeStore, type OpenedStore, type StaleStore } from "./changeStore";
+import {
+  changeStoreOf,
+  type OpenedStore,
+  type StaleStore,
+} from "./changeStore";
 
 export type UnverifyStoreResult =
   | Readonly<{ kind: "Released" }>
@@ -15,8 +19,11 @@ export async function unverifyStore({
 }: ServiceArgs<
   OpenedStore & Readonly<{ owner: OwnerActor }>
 >): Promise<UnverifyStoreResult> {
-  const changed = await changeStore(repositories.stores, opened, (store) =>
-    Store.release(store, owner),
+  const changed = await changeStoreOf(
+    { kind: "owner", owner },
+    repositories.stores,
+    opened,
+    (store) => Store.release(store, owner),
   );
   return changed.ok ? { kind: "Released" } : changed.error;
 }

@@ -3,7 +3,11 @@ import { type Forbidden, Store } from "@repo/core/domain/store/entity";
 import type { InvalidImage } from "@repo/core/domain/store/ports/imageStorage";
 import { ok } from "@repo/core/lib/result";
 import type { ServiceArgs } from "../types";
-import { changeStore, type OpenedStore, type StaleStore } from "./changeStore";
+import {
+  changeStoreOf,
+  type OpenedStore,
+  type StaleStore,
+} from "./changeStore";
 
 export type SetStorePhotoResult =
   | Readonly<{ kind: "Updated" }>
@@ -29,8 +33,11 @@ export async function setStorePhoto({
     ? await images.put(photo.bytes, photo.contentType)
     : ok(null);
   if (!put.ok) return put.error;
-  const changed = await changeStore(repositories.stores, opened, (store) =>
-    Store.setPhoto(store, owner, put.value),
+  const changed = await changeStoreOf(
+    { kind: "owner", owner },
+    repositories.stores,
+    opened,
+    (store) => Store.setPhoto(store, owner, put.value),
   );
   return changed.ok ? { kind: "Updated" } : changed.error;
 }
