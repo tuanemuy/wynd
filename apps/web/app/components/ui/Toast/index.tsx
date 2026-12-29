@@ -14,6 +14,9 @@ const PLACES = {
   /** The same, where the screen ends higher. */
   higher:
     "fixed inset-x-0 bottom-[max(56px,env(safe-area-inset-bottom))] z-20 mx-auto max-w-[480px] px-[15px]",
+  /** Closer to the buttons of a short screen. */
+  highest:
+    "fixed inset-x-0 bottom-[max(129px,env(safe-area-inset-bottom))] z-20 mx-auto max-w-[480px] px-[15px]",
   /** Above the sheet of a form that is 514px high, or at the top. */
   overForm:
     "fixed inset-x-0 bottom-[min(590px,calc(100dvh-63px))] z-20 mx-auto max-w-[480px] px-[15px]",

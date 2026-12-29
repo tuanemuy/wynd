@@ -62,6 +62,12 @@ function OwnerRoute() {
           failed={failed}
           task={task}
           appUrl={config.appUrl}
+          onTold={() =>
+            navigate({
+              search: ({ failed: _, ...rest }) => rest,
+              replace: true,
+            })
+          }
           onTask={(next) => navigate({ search: { task: next } })}
           onLeave={() =>
             canGoBack

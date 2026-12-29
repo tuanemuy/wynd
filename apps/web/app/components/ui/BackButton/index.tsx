@@ -17,10 +17,13 @@ const circle = (
 export function BackButton({
   to,
   label,
+  replace = false,
 }: {
-  to: "/" | "/saves" | "/admin" | "/account";
+  to: "/" | "/saves" | "/admin" | "/account" | "/owner";
   /** Names the link to `to`. */
   label: string;
+  /** Leaves no way back to a step of the same work. */
+  replace?: boolean;
 }) {
   const router = useRouter();
   const canGoBack = useCanGoBack();
@@ -34,7 +37,7 @@ export function BackButton({
       {circle}
     </button>
   ) : (
-    <Link to={to} aria-label={label} className={buttonClass}>
+    <Link to={to} replace={replace} aria-label={label} className={buttonClass}>
       {circle}
     </Link>
   );

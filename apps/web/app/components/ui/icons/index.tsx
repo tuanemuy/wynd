@@ -199,10 +199,10 @@ export const UnsavedMarkIcon = drawSaveMark("none");
 
 /** The check-in of a saved store. */
 export const CheckInMarkIcon = drawIcon(
-  { box: 18.396, stroke: 1.6 },
+  { box: 21.096, stroke: 1.6 },
   <>
-    <circle cx="9.198" cy="9.198" r="8.523" strokeWidth={1.35} />
-    <path d="M2.298 9.598L6.537 13.798L16.098 4.598" />
+    <circle cx="10.548" cy="10.548" r="9.873" strokeWidth={1.35} />
+    <path d="M3.648 10.948L7.887 15.148L17.448 5.948" />
   </>,
 );
 

@@ -209,6 +209,43 @@ test("an owner corrects the facts", async ({ page }) => {
   await expect(heading(page, "直した店")).toBeVisible();
 });
 
+test("a step opened by its address leads back to the store, and then to the account", async ({
+  page,
+}) => {
+  await ownStore(page, newHandle(), "戻る先の店");
+  for (const task of ["edit", "photo"]) {
+    const tab = await page.context().newPage();
+    await tab.goto(`/owner?task=${task}`);
+    await link(tab, "お店へ").click();
+    await expect(heading(tab, "戻る先の店")).toBeFocused();
+    await expect(tab).toHaveURL(/\/owner$/);
+    await link(tab, "アカウントへ").click();
+    await expect(tab).toHaveURL(/\/account$/);
+    await tab.close();
+  }
+});
+
+test("a conflict of the sign-in is told once", async ({ page }) => {
+  const name = "競合の店";
+  await ownStore(page, newHandle(), name);
+  await openStates(page);
+  await answer(page, "本人確認を解除").click();
+  await confirm(page, "解除する");
+  await expect(button(page, "本人確認する")).toBeVisible();
+
+  const told = page.getByText("本人確認できませんでした");
+  await page.goto("/owner?failed=conflict");
+  await expect(told).toBeVisible();
+  await expect(page).toHaveURL(/\/owner$/);
+  await button(page, "本人確認する").click();
+  await expect(heading(page, name)).toBeFocused();
+  await openStates(page);
+  await answer(page, "本人確認を解除").click();
+  await confirm(page, "解除する");
+  await expect(button(page, "本人確認する")).toBeVisible();
+  await expect(told).toHaveCount(0);
+});
+
 /** A picture as large as that of a phone. */
 const picture = async (page: Page, color: string): Promise<Buffer> =>
   Buffer.from(

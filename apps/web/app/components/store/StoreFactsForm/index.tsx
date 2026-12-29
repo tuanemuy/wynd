@@ -5,6 +5,7 @@ import {
   STORE_NAME_MAX_LENGTH,
 } from "@repo/core/domain/store/valueObject";
 import { useId, useRef, useState } from "react";
+import { LocationDot } from "@/components/explore/LocationDot";
 import { MapPreview } from "@/components/explore/MapPreview";
 import { type Location, rangeOver } from "@/components/explore/range";
 import { PinLabel, PinShape } from "@/components/explore/StorePins";
@@ -138,7 +139,7 @@ export function StoreFactsForm({
       }}
     >
       {source === undefined ? (
-        <p className="text-meta font-normal text-muted">
+        <p className="text-meta font-normal">
           公式SNSと照らし合わせて確認してください。
         </p>
       ) : (
@@ -178,13 +179,17 @@ export function StoreFactsForm({
         <div className="mt-[19.7px]">
           <MapPreview range={rangeOver([known.location])}>
             {/* The place of what is being typed is not known yet. */}
-            {address.trim() === known.address && name.trim() !== "" ? (
+            {address.trim() !== known.address ? null : name.trim() === "" ? (
+              <span className="absolute inset-0 flex items-center justify-center">
+                <LocationDot />
+              </span>
+            ) : (
               <span className="absolute bottom-1/2 left-1/2 flex h-11 -translate-x-1/2 justify-center text-pin whitespace-nowrap">
                 <PinShape selected>
                   <PinLabel number={1} name={name.trim()} />
                 </PinShape>
               </span>
-            ) : null}
+            )}
           </MapPreview>
         </div>
       )}

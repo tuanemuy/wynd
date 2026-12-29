@@ -92,7 +92,7 @@ export function VisitList({
               >
                 {month}
               </h2>
-              <p className="text-meta font-normal text-muted">
+              <p className="text-meta font-normal">
                 {ofMonth.length}回チェックイン
               </p>
             </div>

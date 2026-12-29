@@ -23,5 +23,5 @@ export function SectionHeading({
 }
 
 export function SectionCount({ children }: { children: string }) {
-  return <span className="text-meta font-normal text-muted">{children}</span>;
+  return <span className="text-meta font-normal">{children}</span>;
 }

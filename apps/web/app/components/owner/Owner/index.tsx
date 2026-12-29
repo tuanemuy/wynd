@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useState } from "react";
+import { useEffect, useEffectEvent, useOptimistic, useState } from "react";
 import { useNoticeBoard } from "@/components/bookmark/NoticeBoard";
 import { NoticeToast } from "@/components/bookmark/NoticeToast";
 import type { Notice } from "@/components/bookmark/notice";
@@ -21,7 +21,7 @@ import {
 import { ManagedStore, type StateChange } from "../ManagedStore";
 import { type ManagedStoreView, toManaged } from "../managed";
 import {
-  BACK,
+  BACK_TO_START,
   Refusal,
   RegisterCall,
   SignInCall,
@@ -59,6 +59,7 @@ export function Owner({
   failed,
   task,
   appUrl,
+  onTold,
   ...moves
 }: {
   page: OwnerPage;
@@ -66,7 +67,18 @@ export function Owner({
   /** The step of the work that is open. `null` for the store itself. */
   task: OwnerTask | null;
   appUrl: string;
+  /** `failed` was a conflict, which is told once. */
+  onTold: () => void;
 } & Moves) {
+  const [conflicted, setConflicted] = useState(
+    failed === "conflict" && page.kind === "Claimable",
+  );
+  const forget = useEffectEvent(onTold);
+  useEffect(() => {
+    if (failed === "conflict") forget();
+  }, [failed]);
+  useKeptFocus(page.kind);
+
   if (failed !== null && failed !== "conflict") {
     return (
       <VerificationScreen
@@ -93,7 +105,12 @@ export function Owner({
       );
     case "Claimable":
       return (
-        <Verification page={page} conflicted={failed !== null} {...moves} />
+        <Verification
+          page={page}
+          conflicted={conflicted}
+          onTold={() => setConflicted(false)}
+          {...moves}
+        />
       );
     case "Unregistered":
       return <Registering page={page} task={task} {...moves} />;
@@ -114,9 +131,14 @@ export function Owner({
 const TARGET = "store";
 
 /** Sends the commands of an owner, one at a time. */
-function useCommands(onReopen: () => void) {
+function useCommands(
+  onReopen: () => void,
+  /** What the screen shows, besides the notices. */
+  shown = "",
+) {
   const { change, notice, setNotice, pending } = useRecords();
   const showElsewhere = useNoticeBoard();
+  useKeptFocus([shown, notice === null].join());
   const run = <K extends OutcomeKind>({
     onOutcome = () => {},
     ...sending
@@ -164,14 +186,15 @@ function useCommands(onReopen: () => void) {
 function Verification({
   page: { handle, store },
   conflicted,
+  onTold,
   onReopen,
 }: {
   page: Extract<OwnerPage, { kind: "Claimable" }>;
   /** The verification right after the sign-in met another change. */
   conflicted: boolean;
+  onTold: () => void;
 } & Moves) {
   const { runCommand, busy, notices } = useCommands(onReopen);
-  const [told, setTold] = useState(false);
   return (
     <VerificationScreen handle={handle}>
       <VerifyCall
@@ -179,16 +202,12 @@ function Verification({
         store={store}
         busy={busy}
         onVerify={() => {
-          setTold(true);
+          onTold();
           runCommand({ action: "verify" });
         }}
       />
-      {conflicted && !told ? (
-        <NoticeToast
-          notice={NOT_VERIFIED}
-          onDone={() => setTold(true)}
-          place="higher"
-        />
+      {conflicted ? (
+        <NoticeToast notice={NOT_VERIFIED} onDone={onTold} place="higher" />
       ) : (
         notices
       )}
@@ -208,8 +227,7 @@ function Registering({
   page: Extract<OwnerPage, { kind: "Unregistered" }>;
   task: OwnerTask | null;
 } & Moves) {
-  const { runCommand, busy, notices } = useCommands(onReopen);
-  useKeptFocus(`${task}`);
+  const { runCommand, busy, notices } = useCommands(onReopen, `${task}`);
   if (task !== "register") {
     return (
       <VerificationScreen handle={handle}>
@@ -222,7 +240,7 @@ function Registering({
     );
   }
   return (
-    <WorkScreen title="Add a place" back={BACK}>
+    <WorkScreen title="Add a place" back={BACK_TO_START}>
       <StoreFactsForm
         // Starts anew with what someone else changed.
         key={[
@@ -271,7 +289,6 @@ function Management({
   task: OwnerTask | null;
   appUrl: string;
 } & Moves) {
-  const { run, runCommand, busy, setNotice, notices } = useCommands(onReopen);
   const [shown, show] = useOptimistic(
     store,
     (
@@ -283,8 +300,11 @@ function Management({
       ...patch,
     }),
   );
+  const { run, runCommand, busy, setNotice, notices } = useCommands(
+    onReopen,
+    [task, shown.state, store.version, shown.photoUrl].join(),
+  );
   const opened = { storeId: store.id, version: store.version };
-  useKeptFocus([task, shown.state, store.version, shown.photoUrl].join());
   const openTask = (next: OwnerTask) => {
     setNotice(null);
     onTask(next);
@@ -305,7 +325,11 @@ function Management({
         },
       );
     return (
-      <WorkScreen title="Edit details" storeName={store.name} back={BACK}>
+      <WorkScreen
+        title="Edit details"
+        storeName={store.name}
+        back={BACK_TO_START}
+      >
         <StoreFactsForm
           // Starts anew with what someone else changed.
           key={store.version}
@@ -334,7 +358,11 @@ function Management({
       });
     };
     return (
-      <WorkScreen title="Preview photo" storeName={store.name} back={BACK}>
+      <WorkScreen
+        title="Preview photo"
+        storeName={store.name}
+        back={BACK_TO_START}
+      >
         <PreviewPhoto
           store={shown}
           busy={busy}

@@ -9,6 +9,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
 import { PMTiles, Protocol, ResolvedValueCache } from "pmtiles";
 import { useEffect, useEffectEvent, useRef } from "react";
+import { LocationDot } from "../LocationDot";
 import { MapMarker } from "../MapMarker";
 import { MapContext, type MapHandle } from "../mapHandle";
 import { formatRange, type Location, type Range, rangeShown } from "../range";
@@ -268,7 +269,7 @@ function CurrentLocation() {
       aria-label="現在地"
       className="pointer-events-none flex size-[38px] items-center justify-center rounded-999 bg-location-area/41"
     >
-      <span className="size-4 rounded-999 border-[3px] border-surface bg-location" />
+      <LocationDot />
     </div>
   );
 }

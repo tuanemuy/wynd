@@ -18,12 +18,19 @@ import {
   optionRowClass,
   RowTile,
 } from "@/components/ui/OptionRow";
+import { useKeptFocus } from "@/components/ui/useKeptFocus";
 import { WorkScreen } from "@/components/ui/WorkScreen";
 import type { Registration } from "../action";
 
 /** Leaves the app, for the page of the social service. */
 export const SIGN_IN_PATH = "/owner/signin";
 export const BACK = { to: "/account", label: "アカウントへ" } as const;
+/** From a step of the work. */
+export const BACK_TO_START = {
+  to: "/owner",
+  label: "お店へ",
+  replace: true,
+} as const;
 
 /** The screens before an owner has a store to manage. */
 export function VerificationScreen({
@@ -219,6 +226,7 @@ const TELL_NOTICES: Readonly<Record<string, string>> = {
 export function TellAdmin({ storeId }: { storeId: string }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [sending, startSending] = useTransition();
+  useKeptFocus(`${notice === null}`);
   const tell = () => {
     if (sending) return;
     setNotice(null);
@@ -249,7 +257,7 @@ export function TellAdmin({ storeId }: { storeId: string }) {
       <NoticeToast
         notice={notice}
         onDone={() => setNotice(null)}
-        place="overCards"
+        place="highest"
       />
     </>
   );

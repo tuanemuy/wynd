@@ -7,7 +7,12 @@ import {
   renderInRouter,
 } from "@/components/bookmark/__tests__/renderInRouter";
 import { submitReportFn } from "@/components/store/action";
-import { type OwnedStore, runOwnerCommandFn, uploadPhotoFn } from "../action";
+import {
+  type OwnedStore,
+  type OwnerPage,
+  runOwnerCommandFn,
+  uploadPhotoFn,
+} from "../action";
 import { Owner } from "../Owner";
 import { shrinkPhoto } from "../shrinkPhoto";
 
@@ -21,6 +26,9 @@ vi.mock("@/components/explore/MapLayer", () => ({ MapLayer: () => null }));
 
 const onLeave = vi.fn();
 const onReopen = vi.fn();
+const onTold = vi.fn();
+/** What the server has by the time the screen loads again. */
+let loadAgain = (_: OwnerPage) => {};
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -71,13 +79,16 @@ const claimable = {
 } as const;
 
 type Given = Partial<ComponentProps<typeof Owner>>;
-function Work({ task: first = null, page = owned(), ...given }: Given) {
+function Work({ task: first = null, page: loaded, ...given }: Given) {
   const [task, setTask] = useState(first);
+  const [page, setPage] = useState<OwnerPage>(loaded ?? owned());
+  loadAgain = setPage;
   return (
     <Owner
       failed={null}
       appUrl="https://wynd.example"
       onReopen={onReopen}
+      onTold={onTold}
       {...given}
       page={page}
       task={task}
@@ -329,6 +340,154 @@ it("saves the facts as of the version that is open", async () => {
   await tap("保存する");
   expect(sent()).toEqual([{ ...opened, action: "edit", facts: FACTS }]);
   expect(onLeave).toHaveBeenCalledTimes(1);
+});
+
+describe("the focus", () => {
+  const title = () => document.activeElement?.textContent;
+  const press = async (...names: (string | RegExp)[]) => {
+    for (const name of names) {
+      await act(async () => {
+        button(name).focus();
+        button(name).click();
+      });
+    }
+  };
+  const OPEN = /^基本情報を編集/;
+
+  it("goes to the title of each step, and back", async () => {
+    await show();
+    await press(OPEN);
+    expect(title()).toBe("Edit details");
+    await press("キャンセル");
+    expect(title()).toBe(FACTS.name);
+    await press(PHOTO);
+    expect(title()).toBe("Preview photo");
+  });
+
+  it("goes to the title when the photo is taken away", async () => {
+    answer("Updated");
+    await show({ page: owned({ photoUrl: "/images/p" }), task: "photo" });
+    await press("写真を外す");
+    expect(title()).toBe("Preview photo");
+  });
+
+  it.each([
+    [
+      "the registration",
+      unregistered,
+      ["登録内容を確認", "登録する"],
+      "Registered",
+      owned(),
+      FACTS.name,
+    ],
+    [
+      "the verification",
+      claimable,
+      ["本人確認する"],
+      "Verified",
+      owned(),
+      FACTS.name,
+    ],
+    [
+      "the release",
+      owned(),
+      [MENU, "本人確認を解除", "解除する"],
+      "Released",
+      claimable,
+      "Owner verification",
+    ],
+    [
+      "coming back",
+      owned({ state: "withdrawn" }),
+      ["掲載を戻す"],
+      "Restored",
+      owned({ version: 4 }),
+      FACTS.name,
+    ],
+  ] as const)("goes to the title after %s", async (_, page, names, kind, next, expected) => {
+    answer(kind);
+    const router = await show({ page });
+    vi.spyOn(router, "invalidate").mockImplementation(async () =>
+      loadAgain(next),
+    );
+    await press(...names);
+    expect(title()).toBe(expected);
+  });
+
+  it.each([
+    ["VersionConflict", "再読み込み"],
+    ["Forbidden", "開き直す"],
+  ])("goes to the title when a notice is answered: %s", async (kind, label) => {
+    answer(kind);
+    await show({ page: owned({ state: "withdrawn" }) });
+    await press("掲載を戻す", label);
+    expect(title()).toBe(FACTS.name);
+  });
+
+  it("goes to the title when what was told to an admin is closed", async () => {
+    vi.mocked(submitReportFn).mockResolvedValue({ kind: "Accepted" } as never);
+    await show({
+      page: {
+        kind: "NotClaimable",
+        handle: "kissa.mizune",
+        storeId: "s" as StoreId,
+      },
+    });
+    await press("管理者に知らせる");
+    expect(document.activeElement).toBe(button("管理者に知らせる"));
+    await press("閉じる");
+    expect(title()).toBe("Owner verification");
+  });
+});
+
+describe("a conflict right after the sign-in", () => {
+  it("is not told after a release that went well", async () => {
+    answer("Verified");
+    const router = await show({ page: claimable, failed: "conflict" });
+    expect(onTold).toHaveBeenCalledTimes(1);
+    const load = vi.spyOn(router, "invalidate");
+    load.mockImplementation(async () => loadAgain(owned()));
+    await tap("本人確認する");
+    answer("Released");
+    load.mockImplementation(async () => loadAgain(claimable));
+    await tap(MENU, "本人確認を解除", "解除する");
+    expect(screen.getByText("本人確認前")).toBeDefined();
+    expect(noticeText()).toBe("");
+  });
+
+  it("is not told where the store was verified after all", async () => {
+    answer("Released");
+    const router = await show({ failed: "conflict" });
+    vi.spyOn(router, "invalidate").mockImplementation(async () =>
+      loadAgain(claimable),
+    );
+    await tap(MENU, "本人確認を解除", "解除する");
+    expect(noticeText()).toBe("");
+  });
+});
+
+it("registers what an admin corrected in the meantime", async () => {
+  answer("Conflict");
+  const router = await show({ page: unregistered, task: "register" });
+  vi.spyOn(router, "invalidate").mockImplementation(async () =>
+    loadAgain({
+      ...unregistered,
+      registration: { ...registration, name: "水音 改" },
+    }),
+  );
+  await tap("登録する", "再読み込み", "登録する");
+  expect(sent().at(-1)).toEqual({
+    action: "register",
+    facts: { ...FACTS, name: "水音 改" },
+  });
+});
+
+it.each([
+  "edit",
+  "photo",
+] as const)("leads back to the store from outside: %s", async (task) => {
+  await show({ task });
+  expect(link("お店へ")).toBe("/owner");
 });
 
 describe("the photo", () => {
