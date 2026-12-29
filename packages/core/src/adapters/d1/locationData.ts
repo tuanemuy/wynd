@@ -1,12 +1,22 @@
+import {
+  linesAfter,
+  quoted,
+  replaceStatements,
+} from "@repo/core/adapters/d1/loadStatements";
 import { toSearchText } from "@repo/core/lib/searchText";
 
 const HEADER = "kind,label,reading,lat,lng";
-// A statement of D1 holds up to 100 kB.
-const ROWS_PER_STATEMENT = 200;
+const COLUMNS = [
+  "id",
+  "kind",
+  "label",
+  "search_label",
+  "search_reading",
+  "lat",
+  "lng",
+];
 
-const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`;
-
-function toValues(line: string, id: number): string {
+function toValues(line: string, number: number): string {
   const [kind, label, reading = "", lat, lng, ...rest] = line.split(",");
   const [latitude, longitude] = [
     Number(lat || Number.NaN),
@@ -18,26 +28,22 @@ function toValues(line: string, id: number): string {
     !(Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) ||
     rest.length > 0
   ) {
-    throw new Error(`Line ${id + 1} is not a location: ${line}`);
+    throw new Error(`Line ${number} is not a location: ${line}`);
   }
   const texts = [kind, label, toSearchText(label), toSearchText(reading)];
-  return `(${[id, ...texts.map(quoted), latitude, longitude].join(", ")})`;
+  return `(${[number - 1, ...texts.map(quoted), latitude, longitude].join(", ")})`;
 }
 
 /**
- * The SQL that replaces all locations with those of a CSV without quotes,
- * `kind,label,reading,lat,lng`. Among equal matches the first line comes first.
+ * The SQL that replaces all locations with those of the lines of a CSV without
+ * quotes, `kind,label,reading,lat,lng`. Among equal matches the first line comes first.
  */
-export function locationStatements(csv: string): string[] {
-  const [header, ...lines] = csv.trim().split(/\r?\n/);
-  if (header !== HEADER) throw new Error(`The first line must be ${HEADER}`);
-  const values = lines.map((line, i) => toValues(line, i + 1));
-  const statements = ["DELETE FROM locations"];
-  for (let i = 0; i < values.length; i += ROWS_PER_STATEMENT) {
-    const rows = values.slice(i, i + ROWS_PER_STATEMENT).join(",\n");
-    statements.push(
-      `INSERT INTO locations (id, kind, label, search_label, search_reading, lat, lng) VALUES\n${rows}`,
-    );
+export function* locationStatements(csv: Iterable<string>): Generator<string> {
+  yield* replaceStatements("locations", COLUMNS, locationRows(csv));
+}
+
+function* locationRows(csv: Iterable<string>): Generator<string> {
+  for (const [number, line] of linesAfter(HEADER, csv)) {
+    yield toValues(line, number);
   }
-  return statements;
 }

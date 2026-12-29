@@ -1,9 +1,8 @@
+import { createD1Repositories } from "@repo/core/adapters/d1/persistence";
 import { createSampleMap } from "@repo/core/adapters/map/sampleMap";
 import { MAP_ARCHIVE_KEY } from "@repo/core/adapters/r2/mapArchive";
-import {
-  createContainer,
-  type ServerEnv,
-} from "@repo/core/application/di/serverCloudflare";
+import { RandomTokenGenerator } from "@repo/core/adapters/system/tokenGenerator";
+import type { ServerEnv } from "@repo/core/application/di/serverEnv";
 import { Email } from "@repo/core/domain/account/valueObject";
 import { Memo, VisitId } from "@repo/core/domain/bookmark/valueObject";
 import { Report } from "@repo/core/domain/report/entity";
@@ -28,10 +27,12 @@ import {
   TOWN_WITHOUT_PHOTOS,
 } from "./stores";
 
+type SeedEnv = Pick<ServerEnv, "DB" | "IMAGES" | "MAP">;
+
 const SAVED_AT = new Date("2026-01-02T00:00:00.000Z");
 
-async function saveStores(env: ServerEnv): Promise<void> {
-  const { stores } = createContainer(env).repositories;
+async function saveStores(env: SeedEnv): Promise<void> {
+  const { stores } = createD1Repositories(env.DB);
   for (const store of STORES) {
     const stored = await stores.findById(store.id);
     const saved = await stores.save(store, stored?.version ?? null);
@@ -41,8 +42,8 @@ async function saveStores(env: ServerEnv): Promise<void> {
   }
 }
 
-async function saveCounts(env: ServerEnv): Promise<void> {
-  const { users, saves } = createContainer(env).repositories;
+async function saveCounts(env: SeedEnv): Promise<void> {
+  const { users, saves } = createD1Repositories(env.DB);
   const people = Math.max(...COUNTS.map(({ saved }) => saved));
   for (let i = 1; i <= people; i++) {
     const userId = UserId.create(`seed-user-${i}`);
@@ -66,15 +67,14 @@ async function saveCounts(env: ServerEnv): Promise<void> {
   }
 }
 
-async function saveSampleUsers(env: ServerEnv): Promise<void> {
-  const { repositories, tokenGenerator } = createContainer(env);
-  const { users, sessions, saves } = repositories;
+async function saveSampleUsers(env: SeedEnv): Promise<void> {
+  const { users, sessions, saves } = createD1Repositories(env.DB);
   for (const { id, token, saves: samples } of SAMPLE_USERS) {
     const userId = UserId.create(id);
     if (!(await users.findById(userId))) {
       await users.insert({ kind: "guest", id: userId, createdAt: SAVED_AT });
     }
-    const tokenHash = tokenGenerator.hash(token);
+    const tokenHash = RandomTokenGenerator.hash(token);
     if (!(await sessions.find(tokenHash))) {
       await sessions.insert({ tokenHash, userId, createdAt: SAVED_AT });
     }
@@ -96,9 +96,8 @@ async function saveSampleUsers(env: ServerEnv): Promise<void> {
   }
 }
 
-async function saveAdmin(env: ServerEnv): Promise<void> {
-  const { repositories, tokenGenerator } = createContainer(env);
-  const { users, sessions, reports } = repositories;
+async function saveAdmin(env: SeedEnv): Promise<void> {
+  const { users, sessions, reports } = createD1Repositories(env.DB);
   const userId = UserId.create(SAMPLE_ADMIN.id);
   if (!(await users.findById(userId))) {
     const email = Email.parse(SAMPLE_ADMIN.email);
@@ -112,7 +111,7 @@ async function saveAdmin(env: ServerEnv): Promise<void> {
     });
     if (!inserted.ok) throw new Error("The sample admin exists already");
   }
-  const tokenHash = tokenGenerator.hash(SAMPLE_ADMIN.token);
+  const tokenHash = RandomTokenGenerator.hash(SAMPLE_ADMIN.token);
   if (!(await sessions.find(tokenHash))) {
     await sessions.insert({ tokenHash, userId, createdAt: SAVED_AT });
   }
@@ -131,8 +130,8 @@ async function saveAdmin(env: ServerEnv): Promise<void> {
   }
 }
 
-async function saveSurveys(env: ServerEnv): Promise<void> {
-  const { surveys } = createContainer(env).repositories;
+async function saveSurveys(env: SeedEnv): Promise<void> {
+  const { surveys } = createD1Repositories(env.DB);
   for (const { id, center, radiusMeters, startedAt, status } of SURVEYS) {
     const point = GeoPoint.create(center);
     if (!point.ok) throw new Error(`Invalid center of ${id}`);
@@ -153,7 +152,7 @@ async function saveSurveys(env: ServerEnv): Promise<void> {
  * locations, the places or the addresses, and `POST /` does everything else.
  */
 export default {
-  async fetch(request: Request, env: ServerEnv): Promise<Response> {
+  async fetch(request: Request, env: SeedEnv): Promise<Response> {
     const key = new URL(request.url).pathname.slice(1);
     if (request.method === "PUT") {
       await env.IMAGES.put(key, await request.arrayBuffer());

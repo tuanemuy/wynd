@@ -26,22 +26,24 @@ type PlaceData = Readonly<{
 }>;
 const loadPlaces = (places: readonly PlaceData[]) =>
   env.DB.batch(
-    placeStatements(
-      places.map((place) => JSON.stringify(place)).join("\n"),
-    ).map((statement) => env.DB.prepare(statement)),
+    Array.from(
+      placeStatements(places.map((place) => JSON.stringify(place))),
+      (statement) => env.DB.prepare(statement),
+    ),
   );
 
 const load = (lines: readonly string[]) =>
   env.DB.batch(
-    locationStatements(["kind,label,reading,lat,lng", ...lines].join("\n")).map(
+    Array.from(
+      locationStatements(["kind,label,reading,lat,lng", ...lines]),
       (statement) => env.DB.prepare(statement),
     ),
   );
 
 const loadAddresses = (lines: readonly string[]) =>
   env.DB.batch(
-    addressStatements(["address,lat,lng", ...lines].join("\n")).map(
-      (statement) => env.DB.prepare(statement),
+    Array.from(addressStatements(["address,lat,lng", ...lines]), (statement) =>
+      env.DB.prepare(statement),
     ),
   );
 

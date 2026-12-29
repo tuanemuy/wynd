@@ -29,12 +29,6 @@ const buckets = Object.fromEntries(
     { type: "r2_bucket", bucket_name },
   ]),
 );
-const vars = Object.fromEntries(
-  Object.entries(config.vars).map(([name, value]) => [
-    name,
-    { type: "plain_text", value },
-  ]),
-);
 
 const worker = await unstable_startWorker({
   config: path.join(directory, "wrangler.toml"),
@@ -43,7 +37,6 @@ const worker = await unstable_startWorker({
   bindings: {
     DB: { type: "d1", database_id: database.database_id },
     ...buckets,
-    ...vars,
   },
   build: { bundle: true },
   dev: {
@@ -83,7 +76,7 @@ try {
     const data = await readFile(path.join(directory, file), "utf8");
     await send("data", {
       method: "POST",
-      body: JSON.stringify(toStatements(data)),
+      body: JSON.stringify([...toStatements(data.trim().split("\n"))]),
     });
   }
   console.log(await send("", { method: "POST" }));

@@ -1,6 +1,9 @@
 import type { Category } from "@repo/core/domain/store/valueObject";
 
-/** The kinds of places of Overture Maps that fit a category of ours. */
+/**
+ * The kinds of places of Overture Maps (`taxonomy`) that fit a category of
+ * ours, each with the kinds below it.
+ */
 const TYPES: Readonly<Record<Exclude<Category, "other">, readonly string[]>> = {
   food: [
     "restaurant",
@@ -14,6 +17,8 @@ const TYPES: Readonly<Record<Exclude<Category, "other">, readonly string[]>> = {
     "steakhouse",
     "delicatessen",
     "sandwich_shop",
+    "food_and_drink",
+    "casual_eatery",
   ],
   cafe: [
     "cafe",
@@ -30,6 +35,10 @@ const TYPES: Readonly<Record<Exclude<Category, "other">, readonly string[]>> = {
     "candy_store",
     "donuts",
     "japanese_confectionery_shop",
+    "non_alcoholic_beverage_venue",
+    "bubble_tea_shop",
+    "bagel_shop",
+    "internet_cafe",
   ],
   bar: [
     "bar",
@@ -46,6 +55,7 @@ const TYPES: Readonly<Record<Exclude<Category, "other">, readonly string[]>> = {
     "gastropub",
     "brewery",
     "winery",
+    "alcoholic_beverage_venue",
   ],
   shopping: [
     "shopping",
@@ -71,6 +81,9 @@ const TYPES: Readonly<Record<Exclude<Category, "other">, readonly string[]>> = {
     "boutique",
     "concept_shop",
     "grocery_store",
+    "specialty_store",
+    "food_and_beverage_store",
+    "fashion_and_apparel_store",
   ],
   beauty: [
     "beauty_salon",
@@ -83,6 +96,9 @@ const TYPES: Readonly<Record<Exclude<Category, "other">, readonly string[]>> = {
     "eyelash_service",
     "eyebrow_service",
     "skin_care",
+    "personal_or_beauty_service",
+    "spa",
+    "massage_therapy",
   ],
   experience: [
     "museum",
@@ -100,6 +116,11 @@ const TYPES: Readonly<Record<Exclude<Category, "other">, readonly string[]>> = {
     "amusement_park",
     "public_bath_houses",
     "sauna",
+    "arts_and_entertainment",
+    "movie_theater",
+    "performing_arts_venue",
+    "escape_room",
+    "public_bath_house",
   ],
   stay: [
     "hotel",
@@ -111,6 +132,7 @@ const TYPES: Readonly<Record<Exclude<Category, "other">, readonly string[]>> = {
     "resort",
     "holiday_rental_home",
     "campground",
+    "lodging",
   ],
 };
 
@@ -120,12 +142,23 @@ const CATEGORIES_BY_TYPE = new Map(
   ),
 );
 
-/** `null` when the kind fits no category. */
-export function categoryOf(type: string | null): Category | null {
-  if (type === null) return null;
-  const known = CATEGORIES_BY_TYPE.get(type);
+function categoryOfKind(kind: string): Category | null {
+  const known = CATEGORIES_BY_TYPE.get(kind);
   if (known) return known;
-  if (type.endsWith("_restaurant")) return "food";
-  if (type.endsWith("_museum")) return "experience";
+  if (kind.endsWith("_restaurant")) return "food";
+  if (kind.endsWith("_museum")) return "experience";
+  return null;
+}
+
+/**
+ * Takes a kind with the ones above it, as in "food_and_drink/restaurant". The
+ * most exact one that fits a category decides. `null` when none does.
+ */
+export function categoryOf(type: string | null): Category | null {
+  const kinds = type?.split("/").reverse() ?? [];
+  for (const kind of kinds) {
+    const category = categoryOfKind(kind);
+    if (category) return category;
+  }
   return null;
 }

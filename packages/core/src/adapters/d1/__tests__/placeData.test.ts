@@ -11,10 +11,12 @@ const line = {
   links: [],
 };
 
+const load = (...lines: string[]) => [...placeStatements(lines)];
+
 describe("placeStatements", () => {
   it("skips empty lines", () => {
-    expect(placeStatements("\n")).toEqual(["DELETE FROM places"]);
-    expect(placeStatements(`${JSON.stringify(line)}\n\n`)).toHaveLength(2);
+    expect(load("")).toEqual(["DELETE FROM places"]);
+    expect(load(JSON.stringify(line), "", "")).toHaveLength(2);
   });
 
   it.each([
@@ -28,15 +30,18 @@ describe("placeStatements", () => {
     ["a latitude off the earth", JSON.stringify({ ...line, lat: 91 })],
     ["an unknown field", JSON.stringify({ ...line, phone: "1" })],
   ])("names the line that holds %s", (_, broken) => {
-    expect(() => placeStatements(`${JSON.stringify(line)}\n${broken}`)).toThrow(
-      "Line 2",
-    );
+    expect(() => load(JSON.stringify(line), broken)).toThrow("Line 2");
   });
 
   it("keeps every statement under the limit of D1", () => {
-    const lines = Array.from({ length: 2000 }, () => JSON.stringify(line));
-    for (const statement of placeStatements(lines.join("\n"))) {
+    const lines = Array.from({ length: 2000 }, (_, i) =>
+      JSON.stringify({ ...line, id: `${i}`, links: ["あ".repeat(i % 300)] }),
+    );
+    const statements = load(...lines);
+    for (const statement of statements) {
       expect(new TextEncoder().encode(statement).length).toBeLessThan(100_000);
     }
+    const rows = statements.join("\n").match(/^\('\d+'/gm);
+    expect(rows).toEqual(lines.map((_, i) => `('${i}'`));
   });
 });

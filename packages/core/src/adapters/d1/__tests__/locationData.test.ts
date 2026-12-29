@@ -5,13 +5,14 @@ const HEADER = "kind,label,reading,lat,lng";
 
 describe("locationStatements", () => {
   it("only empties the table for data without a location", () => {
-    expect(locationStatements(`${HEADER}\n`)).toEqual([
+    expect([...locationStatements([HEADER, ""])]).toEqual([
       "DELETE FROM locations",
     ]);
   });
 
   it("refuses another header", () => {
-    expect(() => locationStatements("label,lat,lng")).toThrow(HEADER);
+    expect(() => [...locationStatements(["label,lat,lng"])]).toThrow(HEADER);
+    expect(() => [...locationStatements([])]).toThrow(HEADER);
   });
 
   it.each([
@@ -23,8 +24,8 @@ describe("locationStatements", () => {
     "area,谷中,やなか,35,181",
     "area,谷中,やなか,35,139,1",
   ])("refuses the line %s", (line) => {
-    expect(() =>
-      locationStatements([HEADER, "area,根津,,35,139", line].join("\n")),
-    ).toThrow("Line 3");
+    expect(() => [
+      ...locationStatements([HEADER, "area,根津,,35,139", line]),
+    ]).toThrow("Line 3");
   });
 });

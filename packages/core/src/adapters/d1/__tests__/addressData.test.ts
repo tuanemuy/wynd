@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { addressStatements } from "../addressData";
 
-const load = (...lines: string[]) =>
-  addressStatements(["address,lat,lng", ...lines].join("\n"));
+const load = (...lines: string[]) => [
+  ...addressStatements(["address,lat,lng", ...lines]),
+];
 const line = "東京都台東区谷中1-2,35.72,139.766";
 
 describe("addressStatements", () => {
@@ -18,12 +19,20 @@ describe("addressStatements", () => {
   });
 
   it("needs its header", () => {
-    expect(() => addressStatements(line)).toThrow("address,lat,lng");
+    expect(() => [...addressStatements([line])]).toThrow("address,lat,lng");
   });
 
-  it("replaces all addresses, in statements of up to 200", () => {
-    const statements = load(...Array.from({ length: 401 }, () => line));
-    expect(statements[0]).toBe("DELETE FROM addresses");
-    expect(statements).toHaveLength(4);
+  it("numbers the rows that replace all addresses", () => {
+    const [remove, insert] = load(
+      line,
+      "",
+      "東京都台東区谷中1-3,35.72,139.766",
+    );
+    expect(remove).toBe("DELETE FROM addresses");
+    expect(insert).toBe(
+      `INSERT INTO addresses (id, address, address_key, lat, lng) VALUES
+(1, '東京都台東区谷中1-2', '台東区谷中1-2', 35.72, 139.766),
+(3, '東京都台東区谷中1-3', '台東区谷中1-3', 35.72, 139.766)`,
+    );
   });
 });
