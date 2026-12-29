@@ -426,7 +426,7 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
 - `PlaceMatch = { placeRef: PlaceRef; name: StoreName; place: Place; categoryHint: Category | null; links: string[] }`。`links` は場所に登録されたサイトやSNSのURL。`categoryHint` は、場所の種類に当たるカテゴリーがなければ `null`（`"other"` にしない）
 - `LocationCandidate = { label: string; kind: "area" | "station"; location: GeoPoint }`
 - `lookup`: 手がかりに合う場所を、確かなものが 1 つあるときだけ返す。確かでなければ `null`。`name` と `address` がどちらも `null` なら `null`
-- `geocode`: 住所の位置。漢数字と算用数字、「丁目」と「-」、都道府県の有無だけが違う住所は、同じ住所とみなす。見つからなければ `null`
+- `geocode`: 住所の位置。漢数字と算用数字、「丁目」と「-」、都道府県の有無だけが違う住所は、同じ住所とみなす。番地の後の建物・階・部屋は使わない。見つからなければ `null`
 - `searchLocations`: 地名と駅を `limit` 件まで（1〜10）。並びは検索サービスの順で、契約は並びを定めない
 - `searchArea`: `area` の中の場所を、1 回に最大 20 件。続きがあれば `nextPageToken`。トークンは発行から 5 分以上使える。使えなくなったトークンを渡すと `DirectoryUnavailable`
 - `addressNear`: `point` から大圏距離で 1km 以内の、最も近い住所。なければ `null`

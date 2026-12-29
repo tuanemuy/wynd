@@ -2,7 +2,7 @@
 
 目標: 利用者が周辺の店を探し、保存し、送れて、店の人と管理者が店を管理できる wynd を、`spec/` の全範囲で動かし、統合検証まで終える。範囲は [brief.md](brief.md)、判断は [design.md](design.md)。
 
-現在地: 反例 2 件を修正した。最後の確認中。障害なし。 done 28 / 33。review 5。更新 2026-12-29T17:31:39+00:00
+現在地: 最後の確認で見つかった住所の反例（mid 1）を修正中。障害なし。 done 28 / 33。review 0。更新 2026-12-29T17:47:02+00:00
 
 ## 運用
 
@@ -43,16 +43,16 @@ P11 は統合後の全範囲の読み。本番の設定（wrangler・Pulumi・�
 | S07 | P4 | 「行った」を記録し、訪問履歴を見て消す | save.md | recordVisit、deleteVisit、listMyVisits | done |
 | S08 | P4 | メモを付ける | save.md | setMemo | done |
 | S09 | P4 | 保存した店を地図と一覧で見る | save.md | listMySaves | done |
-| S10 | P5 | 地図にない店をURLで保存する（共有メニューを含む） | save.md | saveStoreByUrl、linkProfileSource、placeDirectory、imageStorage、storeRepository の行 | review |
+| S10 | P5 | 地図にない店をURLで保存する（共有メニューを含む） | save.md | saveStoreByUrl、linkProfileSource、placeDirectory、imageStorage、storeRepository の行 | in_progress |
 | S11 | P6 | アカウントにつなぐ・別の端末でログインする | account.md | requestLoginLink、completeLogin、loginLinkRepository、mailer、userAttachments の行 | done |
 | S12 | P6 | アカウントを見る・ログアウトする | account.md | logout、resolveViewer | done |
 | S13 | P7 | 店の誤りを報告し、管理者が処理する | store.md、admin.md | report の全行、reportRepository、TC-ports-unitOfWork の Report の行 | done |
-| S14 | P7 | 確認待ち・住所待ち・レビュー待ちの店を処理する | admin.md | listReviewQueue、getStoreForAdmin、registerStore、rejectStore、markStoreReviewed | review |
-| S15 | P7 | 店を探す・直す・閉店と再開・リンクと本人確認を外す | admin.md | searchStoresForAdmin、editStoreFacts、closeStore、reopenStore、removeStoreLink、revokeStoreOwnership | review |
+| S14 | P7 | 確認待ち・住所待ち・レビュー待ちの店を処理する | admin.md | listReviewQueue、getStoreForAdmin、registerStore、rejectStore、markStoreReviewed | in_progress |
+| S15 | P7 | 店を探す・直す・閉店と再開・リンクと本人確認を外す | admin.md | searchStoresForAdmin、editStoreFacts、closeStore、reopenStore、removeStoreLink、revokeStoreOwnership | in_progress |
 | S16 | P7 | 重複した店をまとめる | admin.md | mergeStores、storeAttachments | done |
 | S17 | P7 | URLから店を加える | admin.md | addStoreByUrl | done |
-| S18 | P8 | Instagramで本人確認する・同時に登録する | owner.md | beginOwnerSignIn、signInOwner、resolveOwner、findOwnerStore、verifyOwnerStore、claimStore、ownerIdentityProvider、ownerSessionRepository | review |
-| S19 | P8 | 店の情報・写真・掲載を管理し、本人確認を解除する | owner.md | editStoreFacts、setStorePhoto、withdrawStore、restoreStore、unverifyStore | review |
+| S18 | P8 | Instagramで本人確認する・同時に登録する | owner.md | beginOwnerSignIn、signInOwner、resolveOwner、findOwnerStore、verifyOwnerStore、claimStore、ownerIdentityProvider、ownerSessionRepository | in_progress |
+| S19 | P8 | 店の情報・写真・掲載を管理し、本人確認を解除する | owner.md | editStoreFacts、setStorePhoto、withdrawStore、restoreStore、unverifyStore | in_progress |
 | S20 | P9 | 店のページを人に送り、プレビュー画像が出る | store.md | renderStorePreview、previewRenderer | done |
 | S21 | P10 | 地域を指定して自動調査し、止める | admin.md | startSurvey、cancelSurvey、listSurveys、findSurveyAddress、runSurveySteps、surveyRepository、placeDirectory の searchArea の行、TC-ports-unitOfWork の Survey の行 | done |
 | S22 | P10 | 使わない画像・期限切れのトークンを消す | usecases | cleanUpImages、cleanUpAccountTokens | done |
