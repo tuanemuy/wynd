@@ -2,7 +2,7 @@
 
 目標: 利用者が周辺の店を探し、保存し、送れて、店の人と管理者が店を管理できる wynd を、`spec/` の全範囲で動かし、統合検証まで終える。範囲は [brief.md](brief.md)、判断は [design.md](design.md)。
 
-現在地: P5・P7・P9 の修正を再読中、P10 の反例を修正中。P11 の設定と手順書は完了。障害なし。次: 統合の読み。 done 22 / 33。review 8。更新 2026-12-29T15:49:52+00:00
+現在地: P7・P9・P10 の修正を再読中。障害なし。次: 統合の読み。 done 24 / 33。review 9。更新 2026-12-29T16:16:46+00:00
 
 ## 運用
 
@@ -43,7 +43,7 @@ P11 は統合後の全範囲の読み。本番の設定（wrangler・Pulumi・�
 | S07 | P4 | 「行った」を記録し、訪問履歴を見て消す | save.md | recordVisit、deleteVisit、listMyVisits | done |
 | S08 | P4 | メモを付ける | save.md | setMemo | done |
 | S09 | P4 | 保存した店を地図と一覧で見る | save.md | listMySaves | done |
-| S10 | P5 | 地図にない店をURLで保存する（共有メニューを含む） | save.md | saveStoreByUrl、linkProfileSource、placeDirectory、imageStorage、storeRepository の行 | review |
+| S10 | P5 | 地図にない店をURLで保存する（共有メニューを含む） | save.md | saveStoreByUrl、linkProfileSource、placeDirectory、imageStorage、storeRepository の行 | done |
 | S11 | P6 | アカウントにつなぐ・別の端末でログインする | account.md | requestLoginLink、completeLogin、loginLinkRepository、mailer、userAttachments の行 | done |
 | S12 | P6 | アカウントを見る・ログアウトする | account.md | logout、resolveViewer | done |
 | S13 | P7 | 店の誤りを報告し、管理者が処理する | store.md、admin.md | report の全行、reportRepository、TC-ports-unitOfWork の Report の行 | done |
@@ -54,18 +54,18 @@ P11 は統合後の全範囲の読み。本番の設定（wrangler・Pulumi・�
 | S18 | P8 | Instagramで本人確認する・同時に登録する | owner.md | beginOwnerSignIn、signInOwner、resolveOwner、findOwnerStore、verifyOwnerStore、claimStore、ownerIdentityProvider、ownerSessionRepository | done |
 | S19 | P8 | 店の情報・写真・掲載を管理し、本人確認を解除する | owner.md | editStoreFacts、setStorePhoto、withdrawStore、restoreStore、unverifyStore | done |
 | S20 | P9 | 店のページを人に送り、プレビュー画像が出る | store.md | renderStorePreview、previewRenderer | review |
-| S21 | P10 | 地域を指定して自動調査し、止める | admin.md | startSurvey、cancelSurvey、listSurveys、runSurveySteps、surveyRepository、placeDirectory の searchArea の行、TC-ports-unitOfWork の Survey の行 | in_progress |
-| S22 | P10 | 使わない画像・期限切れのトークンを消す | usecases | cleanUpImages、cleanUpAccountTokens | in_progress |
+| S21 | P10 | 地域を指定して自動調査し、止める | admin.md | startSurvey、cancelSurvey、listSurveys、runSurveySteps、surveyRepository、placeDirectory の searchArea の行、TC-ports-unitOfWork の Survey の行 | review |
+| S22 | P10 | 使わない画像・期限切れのトークンを消す | usecases | cleanUpImages、cleanUpAccountTokens | review |
 | V01 | P3 | 周辺 の見た目 | design/index.md#周辺、design/index.md#写真のない店 | screen-appearance.md | done |
 | V02 | P9 | 店のページ の見た目 | design/index.md#店のページ、design/index.md#写真のない店 | 同上 | review |
 | V03 | P4 | 保存 の見た目 | design/index.md#保存、design/index.md#写真のない店 | 同上 | done |
 | V04 | P4 | 訪問履歴 の見た目 | design/index.md#訪問履歴、design/index.md#写真のない店 | 同上 | done |
-| V05 | P5 | URLで保存 の見た目 | design/index.md#URLで保存 | 同上 | review |
+| V05 | P5 | URLで保存 の見た目 | design/index.md#URLで保存 | 同上 | done |
 | V06 | P6 | アカウント の見た目 | design/index.md#アカウント | 同上 | done |
 | V07 | P7 | 確認の一覧 の見た目 | design/index.md#確認の一覧 | 同上 | review |
 | V08 | P7 | 店の確認 の見た目 | design/index.md#店の確認 | 同上 | review |
 | V09 | P8 | 店の管理 の見た目 | design/index.md#店の管理、design/index.md#写真のない店 | 同上 | done |
-| V10 | P10 | 自動調査 の見た目 | design/index.md#自動調査 | 同上 | in_progress |
+| V10 | P10 | 自動調査 の見た目 | design/index.md#自動調査 | 同上 | review |
 
 ## 実接続の手順
 
