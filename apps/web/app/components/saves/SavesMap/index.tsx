@@ -1,6 +1,5 @@
 "use client";
 
-import type { MySave } from "@repo/core/application/bookmark/listMySaves";
 import { type ReactNode, useRef, useState } from "react";
 import { useCurrentLocation } from "@/components/explore/currentLocation";
 import { LocateButton } from "@/components/explore/LocateButton";
@@ -13,20 +12,28 @@ import {
   rangeOver,
 } from "@/components/explore/range";
 import { type PinnedStore, StorePins } from "@/components/explore/StorePins";
-import { savedSummaryOf, titleOf } from "../display";
+import {
+  type NumberedSave,
+  type ShownSaves,
+  savedSummaryOf,
+  titleOf,
+} from "../display";
 
 const PIN_MARGIN = { top: 64, side: 80, bottom: 16 };
 
 /** The saves with a known place, and the one that is selected. */
 export function SavesMap({
   saves,
+  locations,
   onFail,
+  empty,
   children,
-}: {
-  saves: readonly MySave[];
+}: ShownSaves & {
   onFail: () => void;
+  /** Says that there are no saves. */
+  empty: ReactNode;
   /** Draws the selected save. */
-  children: (save: MySave) => ReactNode;
+  children: (save: NumberedSave) => ReactNode;
 }) {
   const here = useCurrentLocation();
   const [handle, setHandle] = useState<MapHandle | null>(null);
@@ -35,7 +42,7 @@ export function SavesMap({
   const [fitRequest, setFitRequest] = useState(0);
   const box = useRef<HTMLDivElement>(null);
 
-  const pins = saves.flatMap(({ storeId, store }, index): PinnedStore[] =>
+  const pins = saves.flatMap(({ storeId, store, number }): PinnedStore[] =>
     store.location === null
       ? []
       : [
@@ -43,16 +50,17 @@ export function SavesMap({
             id: storeId,
             name: titleOf(store),
             location: store.location,
-            number: index + 1,
+            number,
             caption: savedSummaryOf(store),
           },
         ],
   );
-  const locations = pins.map(({ location }) => location);
   // A later change of the saves leaves the map where the person looks.
-  const [opened] = useState(() =>
-    isFilled(locations) ? rangeOver(locations) : null,
-  );
+  const [opened] = useState(() => {
+    const pinned = pins.map(({ location }) => location);
+    const shown = isFilled(pinned) ? pinned : locations;
+    return isFilled(shown) ? rangeOver(shown) : null;
+  });
   const shownId = pins.some(({ id }) => id === selectedId)
     ? selectedId
     : (pins[0]?.id ?? null);
@@ -97,6 +105,8 @@ export function SavesMap({
       </MapContext>
       {selected ? (
         children(selected)
+      ) : saves.length === 0 ? (
+        empty
       ) : (
         <p
           role="status"

@@ -16,11 +16,9 @@ export function NoSaves({
 }): ReactNode {
   if (filtered) {
     return (
-      <div className="pt-7">
-        <NoStores filtered onClearFilter={onClearFilter}>
-          別のカテゴリーを選んでください。
-        </NoStores>
-      </div>
+      <NoStores filtered onClearFilter={onClearFilter}>
+        別のカテゴリーを選んでください。
+      </NoStores>
     );
   }
   return (

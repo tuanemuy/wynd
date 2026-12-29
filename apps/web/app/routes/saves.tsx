@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import type { ComponentProps } from "react";
 import { z } from "zod";
 import { parseCategories } from "@/components/explore/search";
+import type { ShownSaves } from "@/components/saves/display";
 import { Saves } from "@/components/saves/Saves";
 import { validateSavesSearch } from "@/components/saves/search";
 import { Screen } from "@/components/ui/Screen";
@@ -26,11 +27,28 @@ const loadMySaves = createServerFn({ method: "GET" })
       () => import("@repo/core/application/bookmark/listMySaves"),
     );
     const { withUser } = await import("@/presentation/viewer");
-    return withUser(
+    return withUser<ShownSaves>(
       container,
-      (userId) =>
-        module.listMySaves({ container, input: { userId, categories } }),
-      [],
+      async (userId) => {
+        const list = (chosen: typeof categories) =>
+          module.listMySaves({
+            container,
+            input: { userId, categories: chosen },
+          });
+        const all = await list(null);
+        const numbers = new Map(
+          all.map(({ storeId }, index) => [storeId, index + 1]),
+        );
+        const chosen = categories === null ? all : await list(categories);
+        return {
+          saves: chosen.map((save) => ({
+            ...save,
+            number: numbers.get(save.storeId) ?? all.length + 1,
+          })),
+          locations: all.flatMap(({ store }) => store.location ?? []),
+        };
+      },
+      { saves: [], locations: [] },
     );
   });
 
@@ -70,7 +88,7 @@ function SavesScreen({ result }: Pick<ComponentProps<typeof Saves>, "result">) {
         search={Route.useSearch()}
         result={result}
         countSaves={async (categories) =>
-          (await loadMySaves({ data: { categories } })).length
+          (await loadMySaves({ data: { categories } })).saves.length
         }
         onRetry={reload}
         onChange={(change) =>

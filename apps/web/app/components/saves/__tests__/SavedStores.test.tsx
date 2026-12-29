@@ -1,9 +1,9 @@
-import type { MySave } from "@repo/core/application/bookmark/listMySaves";
 import { act, cleanup, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderInRouter } from "@/components/bookmark/__tests__/renderInRouter";
 import { recordVisitFn, unsaveStoreFn } from "@/components/bookmark/action";
+import type { NumberedSave } from "../display";
 import { SavedStores } from "../SavedStores";
 import { mySave } from "./saves";
 
@@ -22,10 +22,11 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-const show = (saves: readonly MySave[], filtered = false) =>
+const show = (saves: readonly NumberedSave[], filtered = false) =>
   renderInRouter(
     <SavedStores
       saves={saves}
+      locations={[]}
       view="list"
       filtered={filtered}
       heading={createRef()}

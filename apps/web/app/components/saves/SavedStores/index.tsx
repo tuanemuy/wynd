@@ -20,7 +20,7 @@ import {
 } from "@/components/bookmark/UnsaveDialog";
 import { useRecords } from "@/components/bookmark/useRecords";
 import type { View } from "@/components/ui/ViewSwitch";
-import { titleOf } from "../display";
+import { type NumberedSave, type ShownSaves, titleOf } from "../display";
 import { NoSaves } from "../NoSaves";
 import { SavedStoreCard } from "../SavedStoreCard";
 import { SavesMap } from "../SavesMap";
@@ -28,9 +28,9 @@ import { SavesMap } from "../SavesMap";
 type Change = Readonly<{ kind: "visit" | "unsave"; storeId: string }>;
 
 const changed = (
-  saves: readonly MySave[],
+  saves: readonly NumberedSave[],
   { kind, storeId }: Change,
-): readonly MySave[] =>
+): readonly NumberedSave[] =>
   kind === "unsave"
     ? saves.filter((save) => save.storeId !== storeId)
     : saves.map((save) =>
@@ -42,13 +42,13 @@ const changed = (
 /** The saves of the user, on a map or as a list, and what changes them. */
 export function SavedStores({
   saves: stored,
+  locations,
   view,
   filtered,
   heading,
   onClearFilter,
   onMapFail,
-}: {
-  saves: readonly MySave[];
+}: ShownSaves & {
   view: View;
   filtered: boolean;
   /** Takes the focus when what had it is gone. */
@@ -127,13 +127,25 @@ export function SavedStores({
     ? undefined
     : saves.find(({ store }) => isLargeCandidate(store));
 
+  const empty = <NoSaves filtered={filtered} onClearFilter={onClearFilter} />;
+
   return (
     <>
-      {saves.length === 0 ? (
-        <NoSaves filtered={filtered} onClearFilter={onClearFilter} />
+      {saves.length === 0 && !(filtered && view === "map") ? (
+        <div className={filtered ? "pt-7" : ""}>{empty}</div>
       ) : view === "map" ? (
-        <SavesMap saves={saves} onFail={onMapFail}>
-          {(save) => <SavedStoreCard {...actionsOf(save)} large />}
+        <SavesMap
+          saves={saves}
+          locations={locations}
+          onFail={onMapFail}
+          empty={empty}
+        >
+          {(save) => (
+            <SavedStoreCard
+              {...actionsOf(save)}
+              large={save === firstWithPhoto}
+            />
+          )}
         </SavesMap>
       ) : (
         <>

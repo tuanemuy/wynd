@@ -38,6 +38,10 @@ test("the saves are shown newest first, on a map and by category, and the URL ke
   await page.getByRole("button", { name: "カテゴリー" }).click();
   await page.getByRole("checkbox", { name: "買い物" }).check();
   await page.getByRole("button", { name: "1件を表示" }).click();
+  // A filter leaves the numbers of the pins as they are.
+  await expect(
+    map(page).getByRole("button", { name: "六角レコード" }),
+  ).toHaveText("05六角レコード");
   await page.getByRole("button", { name: "一覧で見る" }).click();
   await expect(names(page)).toHaveText(["六角レコード"]);
   await expect(page).toHaveURL("/saves?categories=shopping");
@@ -79,6 +83,7 @@ const SCREENS: readonly [string, SampleUser | null, string][] = [
     "sample-ended",
     "公開が終わった",
   ],
+  ["/saves?view=map&categories=stay", "sample-regular", "No matching places"],
   ["/saves", null, "No saved places yet"],
   ["/visits", "sample-regular", "November"],
   ["/visits", null, "No check-ins yet"],

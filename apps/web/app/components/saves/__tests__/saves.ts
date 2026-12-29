@@ -1,14 +1,15 @@
-import type { MySave } from "@repo/core/application/bookmark/listMySaves";
+import type { NumberedSave } from "../display";
 
 /** A saved store that is listed. Pass only what the test is about. */
 export const mySave = (
   storeId: string,
-  store: Partial<MySave["store"]> = {},
-  save: Partial<Omit<MySave, "store">> = {},
-): MySave => ({
-  storeId: storeId as MySave["storeId"],
+  store: Partial<NumberedSave["store"]> = {},
+  save: Partial<Omit<NumberedSave, "store">> = {},
+): NumberedSave => ({
+  storeId: storeId as NumberedSave["storeId"],
   savedAt: new Date("2026-12-12T00:00:00.000Z"),
   visitCount: 0,
+  number: 1,
   memo: null,
   ...save,
   store: {

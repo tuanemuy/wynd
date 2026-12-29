@@ -4,6 +4,15 @@ import { CATEGORY_DISPLAY, summaryOf } from "@/components/store/category";
 
 type SavedStore = MySave["store"];
 
+/** The saves of the chosen categories, and what the others tell. */
+export type ShownSaves = Readonly<{
+  /** `number` is the place among all saves, which a filter does not change. */
+  saves: readonly NumberedSave[];
+  /** Where the stores of all saves are, as far as it is known. */
+  locations: readonly Readonly<{ lat: number; lng: number }>[];
+}>;
+export type NumberedSave = MySave & Readonly<{ number: number }>;
+
 /** The status, where it is not the usual one. */
 export const STATUS_LABELS: Readonly<
   Record<Exclude<SavedStore["status"], "listed">, string>

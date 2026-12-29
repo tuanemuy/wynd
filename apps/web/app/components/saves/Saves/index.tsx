@@ -1,6 +1,5 @@
 "use client";
 
-import type { MySave } from "@repo/core/application/bookmark/listMySaves";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useRef, useState } from "react";
 import { CategoryChips } from "@/components/explore/CategoryChips";
@@ -17,6 +16,7 @@ import {
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { LoadingCards } from "@/components/ui/LoadingCard";
 import type { View } from "@/components/ui/ViewSwitch";
+import type { ShownSaves } from "../display";
 import { SavedStores } from "../SavedStores";
 import type { SavesSearch } from "../search";
 
@@ -30,7 +30,7 @@ export function Saves({
 }: {
   search: SavesSearch;
   /** `null` when the saves did not load. */
-  result: Promise<readonly MySave[]> | null;
+  result: Promise<ShownSaves> | null;
   countSaves: (categories: string | undefined) => Promise<number>;
   onRetry: () => void;
   onChange: (
@@ -124,9 +124,9 @@ export function Saves({
           promise={result}
           fallback={<LoadingCards />}
         >
-          {(saves) => (
+          {(shown) => (
             <SavedStores
-              saves={saves}
+              {...shown}
               view={view}
               filtered={filtered}
               heading={heading}
