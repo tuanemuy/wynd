@@ -83,8 +83,9 @@
 
       `{name}` は英数字・`.`・`_`・`-` の 1〜50 文字。その後ろのパス・クエリ・フラグメントは捨てる。`url` は `https://{表の最初のホスト}/{パスの形}` の正規形にする
     - それ以外は `website` にする。`url` はクエリとフラグメントを除き、末尾の `/` を除いたもの
+    - `facebook.com/profile.php` は `id`、`youtube.com/watch` は `v` のクエリが指すものを決めるので、その 1 つだけを `url` と `key` に残す（例: `website:facebook.com/profile.php?id=100011`）。値が英数字・`.`・`_`・`-` の 1〜50 文字でなければ `InvalidUrl`
   - `StoreLink.forOwner(owner: OwnerActor): StoreLink` — 店の人のSNSアカウントを指すリンク。`provider` に対応する `kind` の正規形のURLを `parse` したもの
-- `key`: SNSは `{kind}:{handle}`、`website` は `website:{ホスト}{パス}`
+- `key`: SNSは `{kind}:{handle}`、`website` は `website:{ホスト}{パス}`（クエリを残した `url` では、そのクエリも含む）
 - 等価性: `key` が同じ
 
 ### SourceFacts
