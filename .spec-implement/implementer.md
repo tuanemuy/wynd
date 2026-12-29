@@ -7,8 +7,8 @@
 - `spec/` と、`.spec-implement/` の brief・design・plan・status は変えない。Figma のファイルは変えない
 - スキル spec・spec-revise・spec-prototype・goal-implement を呼ばない。ユーザーに連絡しない。`playwright install` を実行しない。テストを飛ばさない・緩めない
 - 失敗したテストだけを再実行する。変更が無いのに同じ検証を繰り返さない。CPU は 4 コア
-- 画面: 正本は spec/design/index.md のフレーム。取得済みの等倍 PNG `figma/png/{nodeId}.png`（`:` は `-`）を必ず目で見て、`figma/values/`・`rules.md`・`components.md`・`map.md` と spec/design/tokens.md の値で作る。文言は PNG の文字に従う（層の名前は古いので使わない）。端末の時刻や枠は作らない。`use_figma`・`get_design_context` は許可待ちなので使わない。推定の値はトークンか 1 か所の定数に集め、後で差し替えられるようにする
-- アイコンの SVG は取れていない。PNG に合わせて自前の SVG をアイコン 1 か所のモジュールに描く
+- 画面: 正本は spec/design/index.md のフレーム。取得済みの等倍 PNG `figma/png/{nodeId}.png`（`:` は `-`）を必ず目で見て、`figma/values/`・`rules.md`・`components.md`・`map.md` と spec/design/tokens.md の値で作る。文言は PNG の文字に従う（層の名前は古いので使わない）。端末の時刻や枠は作らない。正確な値は `figma/exact/`（別のエージェントが取得中。揃ったら実測より優先する）。足りなければ `skill://figma/figma-use/SKILL.md` を読んでから `use_figma` の読むだけのスクリプトで取り、`figma/` に保存する（1 分に 5 回、1 フェーズ 20 回まで）
+- アイコンは `figma/exact/icons/` の SVG を、アイコン 1 か所のモジュールに入れて使う。まだ無ければ PNG に合わせて描き、揃ったら差し替える
 - 画面は 390×851 で PNG と並べて比べ、375・768・1280 で横スクロール・見切れ・重なり・届かない操作が無いことを確かめる。ホバー・フォーカス・アクティブ・無効・エラーは tokens.md「補う規則」に従う
 - 共通の部品（ナビゲーション、見出し、シート、ダイアログ、通知、カード、ボタン、入力欄）は 1 つにまとめ、既存のものを再利用する
 - 操作は楽観的更新にし、二重送信・失敗・再読み込みを扱う
