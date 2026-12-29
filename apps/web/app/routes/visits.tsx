@@ -51,7 +51,7 @@ function VisitsPage() {
       <Deferred
         promise={history}
         fallback={
-          <div className="mt-5">
+          <div className="mt-[19px]">
             <LoadingCards />
           </div>
         }
@@ -68,7 +68,7 @@ function VisitsFailure() {
   const reload = useReconcile();
   return (
     <VisitsFrame>
-      <div className="mt-[134px]">
+      <div className="mt-[133px]">
         <LoadFailure
           title="Couldn’t load check-ins"
           text="通信環境を確認して、もう一度お試しください。"
@@ -88,7 +88,7 @@ function VisitsFrame({
 }) {
   return (
     <Screen current="saves">
-      <div className="-ml-1.5 flex items-center gap-2">
+      <div className="-ml-[5.3px] flex h-[43px] items-center gap-[9.8px]">
         <BackButton to="/saves" label="保存へ" />
         <h1
           ref={heading}

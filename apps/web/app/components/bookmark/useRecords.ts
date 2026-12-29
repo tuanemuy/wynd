@@ -1,7 +1,14 @@
 "use client";
 
-import { startTransition, useOptimistic, useRef, useState } from "react";
+import {
+  startTransition,
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+} from "react";
 import { useReconcile } from "@/presentation/reconcile";
+import { useNoticeBoard } from "./NoticeBoard";
 import type { Notice } from "./notice";
 import { sendRecord } from "./sendRecord";
 
@@ -18,6 +25,17 @@ export function useRecords() {
     (targets, target) => [...targets, target],
   );
   const [notice, setNotice] = useState<Notice | null>(null);
+  const showElsewhere = useNoticeBoard();
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  /** The screen can be gone by now, with the store it was about. */
+  const showNotice = (next: Notice | null) =>
+    mounted.current ? setNotice(next) : showElsewhere(next);
 
   const change = <T extends Readonly<{ kind: string }>>({
     target,
@@ -47,7 +65,7 @@ export function useRecords() {
       if (result !== null) await reconcile();
       changing.current.delete(target);
       startTransition(() => {
-        setNotice(outcome(result));
+        showNotice(outcome(result));
         onSettled();
       });
     });
@@ -56,7 +74,7 @@ export function useRecords() {
   return {
     change,
     notice,
-    setNotice,
+    setNotice: showNotice,
     /** The targets that are being changed. */
     pending,
   };

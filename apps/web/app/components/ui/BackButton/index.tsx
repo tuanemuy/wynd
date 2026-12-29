@@ -1,8 +1,17 @@
 "use client";
 
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
-import { circleButtonClass } from "@/components/ui/CircleButton";
 import { BackIcon } from "@/components/ui/icons";
+
+/** The circle is a little smaller than what takes the tap. */
+const buttonClass =
+  "group -m-[1.15px] flex size-11 shrink-0 items-center justify-center rounded-999 active:opacity-70";
+
+const circle = (
+  <span className="flex size-[41.7px] items-center justify-center rounded-999 bg-surface group-hover:bg-pale">
+    <BackIcon />
+  </span>
+);
 
 /** Goes to where the user came from, or to `to` from outside. */
 export function BackButton({
@@ -20,13 +29,13 @@ export function BackButton({
       type="button"
       aria-label="戻る"
       onClick={() => router.history.back()}
-      className={circleButtonClass}
+      className={buttonClass}
     >
-      <BackIcon />
+      {circle}
     </button>
   ) : (
-    <Link to={to} aria-label={label} className={circleButtonClass}>
-      <BackIcon />
+    <Link to={to} aria-label={label} className={buttonClass}>
+      {circle}
     </Link>
   );
 }

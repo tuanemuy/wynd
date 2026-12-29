@@ -1,6 +1,9 @@
 import { act, cleanup, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { renderInRouter } from "@/components/bookmark/__tests__/renderInRouter";
+import {
+  noticeText,
+  renderInRouter,
+} from "@/components/bookmark/__tests__/renderInRouter";
 import { saveStoreFn } from "@/components/bookmark/action";
 import { Explore } from "../Explore";
 import type { NearbyStores } from "../nearbySaves";
@@ -59,7 +62,7 @@ it.each([
   expect(vi.mocked(saveStoreFn).mock.calls).toEqual([
     [{ data: { storeId: "水音" } }],
   ]);
-  expect(screen.getByRole("status").textContent).toBe(message);
+  expect(noticeText()).toBe(message);
 });
 
 it("takes the mark back when the save does not arrive", async () => {
@@ -72,22 +75,18 @@ it("takes the mark back when the save does not arrive", async () => {
   await show();
   await tap("水音を保存する");
   await tap("水音は保存済み");
-  expect(screen.getByRole("status").textContent).toBe("");
+  expect(noticeText()).toBe("");
   expect(saveStoreFn).toHaveBeenCalledTimes(1);
   await act(async () => fail(new Error("down")));
   expect(screen.getByRole("button", { name: "水音を保存する" })).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toBe(
-    "保存に失敗しました閉じる",
-  );
+  expect(noticeText()).toBe("保存に失敗しました閉じる");
   await tap("閉じる");
-  expect(screen.getByRole("status").textContent).toBe("");
+  expect(noticeText()).toBe("");
 });
 
 it("says that a store is saved already, without another save", async () => {
   await show();
   await tap("活字は保存済み");
   expect(saveStoreFn).not.toHaveBeenCalled();
-  expect(screen.getByRole("status").textContent).toBe(
-    "すでに保存済みです保存を見る",
-  );
+  expect(noticeText()).toBe("すでに保存済みです保存を見る");
 });

@@ -2,7 +2,10 @@ import type { MyVisit } from "@repo/core/application/bookmark/listMyVisits";
 import { act, cleanup, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { renderInRouter } from "@/components/bookmark/__tests__/renderInRouter";
+import {
+  noticeText,
+  renderInRouter,
+} from "@/components/bookmark/__tests__/renderInRouter";
 import { deleteVisitFn } from "@/components/bookmark/action";
 import { VisitList } from "../VisitList";
 
@@ -88,7 +91,7 @@ it.each([
   expect(vi.mocked(deleteVisitFn).mock.calls).toEqual([
     [{ data: { storeId: "s", visitId: "a" } }],
   ]);
-  expect(screen.getByRole("status").textContent).toBe(message);
+  expect(noticeText()).toBe(message);
 });
 
 it("shows the visit again when it could not be deleted", async () => {

@@ -177,7 +177,7 @@ const Area = ({ address }: Pick<NearbyStore, "address">) => (
 );
 
 const Distance = ({ meters }: { meters: number }) => (
-  <span className="shrink-0 text-[12px]/[18.396px] text-muted">
+  <span className="shrink-0 text-distance text-muted">
     {displayDistance(meters)}
   </span>
 );

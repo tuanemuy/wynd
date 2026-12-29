@@ -83,17 +83,17 @@ export function SavedStores({
       },
     });
 
-  const visit = (storeId: string) =>
+  const visit = (save: NumberedSave) =>
     change({
-      target: storeId,
-      optimistic: () => showChange({ kind: "visit", storeId }),
-      send: () => recordVisitFn({ data: { storeId } }),
+      target: save.storeId,
+      optimistic: () => showChange({ kind: "visit", storeId: save.storeId }),
+      send: () => recordVisitFn({ data: { storeId: save.storeId } }),
       outcome: (result): Notice => {
         switch (result?.kind) {
           case "Visited":
             return result.newlySaved
               ? SAVED_WITH_VISIT
-              : visited(result.visitCount);
+              : visited(result.visitCount ?? save.visitCount + 1);
           // Only a store that is no longer saved is refused.
           case "NotSavable":
           case "NotFound":
@@ -102,19 +102,19 @@ export function SavedStores({
             return {
               message: "チェックインできませんでした",
               action: "retry",
-              retry: () => visit(storeId),
+              retry: () => visit(save),
             };
         }
       },
     });
 
-  const actionsOf = (save: MySave) => {
+  const actionsOf = (save: NumberedSave) => {
     const { storeId, memo, visitCount } = save;
     const name = titleOf(save.store);
     return {
       save,
       busy: pending.includes(storeId),
-      onVisit: () => visit(storeId),
+      onVisit: () => visit(save),
       onMemo: () => setWriting({ storeId, name, memo }),
       onUnsave: () => {
         if (needsConfirmation(save)) {
@@ -163,7 +163,7 @@ export function SavedStores({
             ))}
           </ul>
           {saves.some(({ store }) => hasEnded(store)) ? (
-            <p className="mt-3 text-meta font-normal text-muted">
+            <p className="mt-3 text-control text-muted">
               公開が終わったお店も、記録は手元に残ります。
             </p>
           ) : null}

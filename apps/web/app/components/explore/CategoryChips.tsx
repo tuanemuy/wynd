@@ -27,7 +27,7 @@ export function CategoryChips({
               onClick={() => onRemove(category)}
               className="group pointer-events-auto flex h-11 items-center rounded-999 active:opacity-70"
             >
-              <span className="flex h-[37px] items-center gap-1.5 rounded-999 bg-dock px-[15px] text-control text-surface group-hover:bg-selected">
+              <span className="flex h-[37px] items-center gap-[7px] rounded-999 bg-dock px-3.5 text-control text-surface group-hover:bg-selected">
                 {label}
                 <span aria-hidden="true">×</span>
               </span>

@@ -66,7 +66,7 @@ export function VisitList({
   return (
     <>
       {visits.length === 0 ? (
-        <div className="mt-5">
+        <div className="mt-[19px]">
           <NoRecords
             title="No check-ins yet"
             action={
@@ -83,7 +83,7 @@ export function VisitList({
           <section
             key={month}
             aria-label={month}
-            className={index === 0 ? "mt-5" : "mt-3"}
+            className={index === 0 ? "mt-[19px]" : "mt-3"}
           >
             <div className="flex items-center justify-between">
               <h2
@@ -92,7 +92,7 @@ export function VisitList({
               >
                 {month}
               </h2>
-              <p className="text-meta font-normal">
+              <p className="text-meta font-normal text-muted">
                 {ofMonth.length}回チェックイン
               </p>
             </div>
@@ -166,7 +166,7 @@ function VisitRow({
     </>
   );
   return (
-    <article className="relative flex min-h-[84px] items-center gap-3 rounded-20 bg-surface p-3 has-[a:active]:opacity-70 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-dock has-[a:hover]:bg-pale">
+    <article className="relative flex min-h-[84px] items-center gap-3 rounded-16 bg-surface p-3 has-[a:active]:opacity-70 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-dock has-[a:hover]:bg-pale">
       {store.photoUrl === null ? (
         <span className="flex size-[60px] shrink-0 items-center justify-center">
           <StoreIcon category={store.category} iconUrl={store.iconUrl} />
@@ -183,7 +183,7 @@ function VisitRow({
         <Link
           to="/stores/$storeId"
           params={{ storeId: store.id }}
-          className="min-w-0 grow outline-none after:absolute after:inset-0 after:rounded-20"
+          className="min-w-0 grow outline-none after:absolute after:inset-0 after:rounded-16"
         >
           {what}
         </Link>
@@ -195,7 +195,7 @@ function VisitRow({
         aria-label={`${title}の${when}のチェックインを削除`}
         aria-haspopup="dialog"
         onClick={onDelete}
-        className="relative h-10 w-[60px] shrink-0 rounded-999 bg-pale text-control before:absolute before:inset-x-0 before:-inset-y-0.5 hover:bg-canvas active:opacity-70"
+        className="relative h-10 w-[60px] shrink-0 rounded-card bg-pale text-control before:absolute before:inset-x-0 before:-inset-y-0.5 hover:bg-canvas active:opacity-70"
       >
         削除
       </button>

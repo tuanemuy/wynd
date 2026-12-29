@@ -9,7 +9,7 @@ export function ScaleBar() {
   const { label, width } = scaleOf(lat, zoom);
   return (
     <p
-      className="relative h-[17.5px] self-start mt-[15px] pl-[3px] font-latin text-[10px]/[17.17px] tracking-latin whitespace-nowrap text-muted"
+      className="relative h-[17.5px] self-start mt-[15px] pl-[3px] font-latin text-scale tracking-latin whitespace-nowrap text-muted"
       style={{ width }}
     >
       <span className="sr-only">縮尺 </span>

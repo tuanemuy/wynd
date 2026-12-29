@@ -12,6 +12,7 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import type { ReactNode } from "react";
+import { NoticeBoard } from "@/components/bookmark/NoticeBoard";
 import { buttonClass } from "@/components/ui/Button";
 import { Page } from "@/components/ui/Page";
 import { sanitizeRouteError } from "@/presentation/errorDisplay";
@@ -49,7 +50,11 @@ export const Route = createRootRoute({
     return config ? { meta: buildHead(config).meta, links } : { links };
   },
   shellComponent: RootDocument,
-  component: Outlet,
+  component: () => (
+    <NoticeBoard>
+      <Outlet />
+    </NoticeBoard>
+  ),
   errorComponent: RootFailure,
   notFoundComponent: () => (
     <Message title="ページが見つかりません">

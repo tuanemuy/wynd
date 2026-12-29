@@ -12,7 +12,6 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import { MapMarker } from "../MapMarker";
 import { MapContext, type MapHandle } from "../mapHandle";
 import { type Location, type Range, rangeShown } from "../range";
-import { MAP_COLORS } from "./colors";
 import { mapStyle, TILES_SOURCE } from "./style";
 
 setWorkerUrl(workerUrl);
@@ -244,13 +243,9 @@ function CurrentLocation() {
     <div
       role="img"
       aria-label="現在地"
-      className="pointer-events-none flex size-[38px] items-center justify-center rounded-999"
-      style={{ backgroundColor: MAP_COLORS.aroundHere }}
+      className="pointer-events-none flex size-[38px] items-center justify-center rounded-999 bg-location-area/41"
     >
-      <span
-        className="size-4 rounded-999 border-[3px] border-surface"
-        style={{ backgroundColor: MAP_COLORS.here }}
-      />
+      <span className="size-4 rounded-999 border-[3px] border-surface bg-location" />
     </div>
   );
 }

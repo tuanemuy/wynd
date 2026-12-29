@@ -34,7 +34,7 @@ export function Sheet({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className={`mx-auto mt-auto mb-0 max-h-[calc(100dvh-24px)] w-full max-w-[480px] overflow-y-auto bg-canvas text-ink backdrop:bg-scrim ${look === "round" ? "rounded-t-sheet" : "rounded-t-20"}`}
+      className={`mx-auto mt-auto mb-0 max-h-[calc(100dvh-24px)] w-full max-w-[480px] overflow-y-auto bg-canvas text-ink backdrop:bg-scrim ${look === "round" ? "rounded-t-sheet-large" : "rounded-t-sheet"}`}
     >
       {open ? (
         <div

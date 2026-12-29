@@ -24,11 +24,11 @@ export function StoreDetail({
 }) {
   return (
     <div className="space-y-3">
-      <article className="overflow-hidden rounded-card bg-surface shadow-card">
+      <article className="overflow-hidden rounded-card group-data-[saved=true]/page:rounded-20 bg-surface shadow-card">
         {store.photoUrl === null ? null : (
           <Photo store={store} photoUrl={store.photoUrl} />
         )}
-        <div className="px-[19px] pt-4 pb-3.5 group-data-[saved=true]/page:px-4 group-data-[saved=true]/page:pb-4">
+        <div className="px-[18.4px] pt-[14.7px] pb-[14.3px] group-data-[saved=true]/page:p-4">
           {store.photoUrl === null &&
           (store.iconUrl !== null || store.closed) ? (
             <div className="mb-3 flex items-center justify-between">
@@ -47,19 +47,19 @@ export function StoreDetail({
               </p>
             ) : null}
           </div>
-          <p className="mt-1.5 flex flex-wrap justify-between gap-x-4 text-meta font-normal text-muted">
+          <p className="mt-[7px] group-data-[saved=true]/page:mt-2 flex flex-wrap justify-between gap-x-4 text-meta group-data-[saved=true]/page:text-control font-normal group-data-[saved=true]/page:font-medium text-muted">
             <span className="[word-spacing:2.5px]">
               {summaryOf(store.category, areaOf(store.address))}
             </span>
             <MyVisitCount />
           </p>
           {store.closed ? (
-            <p className="mt-2.5 text-body">
+            <p className="mt-3 group-data-[saved=true]/page:mt-2 text-body">
               このお店は閉店しました。保存した記録は引き続き確認できます。
             </p>
           ) : null}
           {store.bio === null ? null : (
-            <p className="mt-2.5 text-body whitespace-pre-line [overflow-wrap:anywhere]">
+            <p className="mt-3 group-data-[saved=true]/page:mt-2 text-body whitespace-pre-line [overflow-wrap:anywhere]">
               {store.bio}
             </p>
           )}
@@ -111,7 +111,7 @@ function ClosedLabel({ className = "" }: { className?: string }) {
 function Counts({ saved, visited }: SaveCounts) {
   if (saved === 0 && visited === 0) return null;
   return (
-    <ul className="mt-2.5 flex gap-4 text-meta font-normal text-muted">
+    <ul className="mt-3 group-data-[saved=true]/page:mt-2 flex gap-4 text-control text-muted">
       {saved > 0 ? (
         <li className="flex items-center gap-1">
           <SaveCountIcon />

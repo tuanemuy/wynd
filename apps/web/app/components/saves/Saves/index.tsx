@@ -51,7 +51,7 @@ export function Saves({
 
   return (
     <>
-      <div className="mt-1 flex items-center justify-between">
+      <div className="mt-1.5 flex h-11 items-center justify-between">
         <h1
           ref={heading}
           tabIndex={-1}
@@ -62,13 +62,13 @@ export function Saves({
         </h1>
         <Link
           to="/visits"
-          className="-my-1.5 flex min-h-11 items-center gap-2 text-meta font-normal text-muted hover:underline active:opacity-70"
+          className="flex min-h-11 items-center gap-1 text-meta font-normal text-muted hover:underline active:opacity-70"
         >
           チェックイン履歴
           <ChevronIcon />
         </Link>
       </div>
-      <div className="mt-[18px] mb-3 flex items-start justify-between gap-2">
+      <div className="my-3 flex items-start justify-between gap-2">
         <div className="flex min-w-0 gap-2">
           {filtered ? (
             <button
@@ -83,7 +83,7 @@ export function Saves({
             <button
               type="button"
               onClick={() => setChoosing(true)}
-              className="flex h-11 items-center gap-2 rounded-999 bg-surface pr-[17px] pl-3 text-control hover:bg-pale active:opacity-70"
+              className="flex h-11 items-center gap-[7px] rounded-999 bg-surface pr-[17px] pl-3 text-control hover:bg-pale active:opacity-70"
             >
               <FilterIcon />
               カテゴリー
@@ -112,7 +112,7 @@ export function Saves({
         <Hint>地図を表示できません。一覧でお店を探せます。</Hint>
       ) : null}
       {result === null ? (
-        <div className="mt-[88px]">
+        <div className="mt-[89px]">
           <LoadFailure
             text="通信環境を確認して、もう一度お試しください。"
             onRetry={onRetry}

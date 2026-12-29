@@ -23,7 +23,7 @@ export function ResultCard({
     >
       <h2
         lang="en"
-        className="font-latin text-section font-medium tracking-latin"
+        className="font-latin text-section font-medium tracking-latin text-selected"
       >
         {title}
       </h2>

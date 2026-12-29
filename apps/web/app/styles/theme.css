@@ -13,6 +13,8 @@
   --color-done: #30dc42;
   --color-urgent: #e01d22;
   --color-selected: #20201f;
+  --color-location: #4e7782;
+  --color-location-area: #a7c1c5;
   --color-scrim: rgb(10 9 9 / 0.3);
 
   --font-latin: "Manrope Variable", "Noto Sans JP Variable", sans-serif;
@@ -35,6 +37,14 @@
   --text-control--line-height: 18.396px;
   --text-caption: 11.774px;
   --text-caption--line-height: 17.17px;
+  --text-pin: 13px;
+  --text-pin--line-height: 20.849px;
+  --text-distance: 12px;
+  --text-distance--line-height: 18.396px;
+  --text-area: 11px;
+  --text-area--line-height: 17.17px;
+  --text-scale: 10px;
+  --text-scale--line-height: 17.17px;
 
   /* Latin text only. Japanese has no tracking. */
   --tracking-*: initial;
@@ -49,7 +59,10 @@
   --radius-999: 999px;
   --radius-control: 14.717px;
   --radius-card: 18.396px;
-  --radius-sheet: 28px;
+  --radius-field: 13.491px;
+  --radius-mark: 8.585px;
+  --radius-sheet: 20px;
+  --radius-sheet-large: 28px;
 
   --shadow-*: initial;
   --shadow-raised: 0 4px 14px rgb(46 41 33 / 0.12);
@@ -73,5 +86,5 @@
     32px
   );
   --spacing-nav-clearance: calc(var(--spacing-above-nav) + 16px);
-  --spacing-sheet-bottom: calc(env(safe-area-inset-bottom) + 24px);
+  --spacing-sheet-bottom: max(42px, calc(env(safe-area-inset-bottom) + 8px));
 }

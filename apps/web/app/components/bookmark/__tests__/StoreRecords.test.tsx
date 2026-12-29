@@ -1,4 +1,5 @@
 import { act, cleanup, screen } from "@testing-library/react";
+import { Suspense, use, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { recordVisitFn, saveStoreFn, unsaveStoreFn } from "../action";
 import {
@@ -7,7 +8,7 @@ import {
   RecordActions,
   StoreRecords,
 } from "../StoreRecords";
-import { renderInRouter } from "./renderInRouter";
+import { noticeText, renderInRouter } from "./renderInRouter";
 
 vi.mock("../action", () => ({
   saveStoreFn: vi.fn(),
@@ -33,7 +34,6 @@ const show = (record: MyRecord | null) =>
   );
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const tap = (name: string | RegExp) => act(async () => button(name).click());
-const notice = () => screen.getByRole("status").textContent;
 
 const SAVED: MyRecord = { visitCount: 0, memo: null };
 const KEPT: MyRecord = { visitCount: 3, memo: "窓際の席で" };
@@ -52,7 +52,7 @@ it.each([
   expect(vi.mocked(saveStoreFn).mock.calls).toEqual([
     [{ data: { storeId: "s" } }],
   ]);
-  expect(notice()).toBe(message);
+  expect(noticeText()).toBe(message);
 });
 
 it.each([
@@ -64,13 +64,18 @@ it.each([
     { kind: "Visited", newlySaved: true, visitCount: 1 },
     "保存してチェックインしました履歴を見る",
   ],
+  // The visit was kept, but its count did not load.
+  [
+    { kind: "Visited", newlySaved: false, visitCount: null },
+    "4回目のチェックインです履歴を見る",
+  ],
   [{ kind: "NotSavable" }, "記録を更新できませんでした再読み込み"],
   [{ kind: "Conflict" }, "記録を更新できませんでした再読み込み"],
 ])("records a visit: %o", async (result, message) => {
   vi.mocked(recordVisitFn).mockResolvedValue(result as never);
   await show(KEPT);
   await tap("チェックイン");
-  expect(notice()).toBe(message);
+  expect(noticeText()).toBe(message);
 });
 
 it.each([
@@ -82,7 +87,7 @@ it.each([
   await show(SAVED);
   await tap(/^保存済み/);
   expect(screen.queryByRole("alertdialog")).toBeNull();
-  expect(notice()).toBe(message);
+  expect(noticeText()).toBe(message);
 });
 
 it.each([
@@ -123,7 +128,7 @@ it("shows the change at once, takes no second one, and takes it back on a failur
   // A second record would only have waited for the first one.
   expect(recordVisitFn).toHaveBeenCalledTimes(1);
   expect(unsaveStoreFn).not.toHaveBeenCalled();
-  expect(notice()).toBe("記録を更新できませんでした再読み込み");
+  expect(noticeText()).toBe("記録を更新できませんでした再読み込み");
   expect(button("保存する")).toBeTruthy();
   expect(screen.queryByText("1回チェックイン")).toBeNull();
 });
@@ -137,6 +142,43 @@ it("does not take the second click of a double click as another visit", async ()
     );
   });
   expect(recordVisitFn).not.toHaveBeenCalled();
+});
+
+it("still tells what became of the record when the store is gone with its page", async () => {
+  function Page({ store }: { store: Promise<boolean> }) {
+    return use(store) ? (
+      <StoreRecords storeId="s" name="喫茶 水音" record={null}>
+        <RecordActions name="喫茶 水音" />
+      </StoreRecords>
+    ) : (
+      <p>No places found</p>
+    );
+  }
+  let gone = () => {};
+  function Site() {
+    const [store, setStore] = useState(() => Promise.resolve(true));
+    gone = () => setStore(Promise.resolve(false));
+    return (
+      <Suspense>
+        <Page store={store} />
+      </Suspense>
+    );
+  }
+  let answer = (_: unknown) => {};
+  vi.mocked(recordVisitFn).mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve;
+    }) as never,
+  );
+  const router = await renderInRouter(<Site />);
+  await tap("チェックイン");
+  await act(async () => gone());
+  expect(screen.getByText("No places found")).toBeTruthy();
+  await act(async () => answer({ kind: "NotSavable" }));
+  expect(noticeText()).toBe("記録を更新できませんでした再読み込み");
+
+  await act(() => router.navigate({ to: "/saves" as never }));
+  expect(noticeText()).toBe("");
 });
 
 it("leads to the visits", async () => {

@@ -8,9 +8,9 @@ import { CafeIcon, FoodIcon, ShoppingIcon } from "@/components/ui/icons";
 import { ResultCard } from "@/components/ui/ResultCard";
 
 const TILES = [
-  { icon: CafeIcon, position: "left-[54px] top-[39px]" },
-  { icon: FoodIcon, position: "left-[145px] top-[15px]" },
-  { icon: ShoppingIcon, position: "left-[235px] top-[44px]" },
+  { icon: CafeIcon, position: "left-[54.5px] top-[38.5px]" },
+  { icon: FoodIcon, position: "left-[145.5px] top-[14.5px]" },
+  { icon: ShoppingIcon, position: "left-[235.5px] top-[44.5px]" },
 ];
 
 /** Says that the user has no saves or visits yet, below where they looked. */
@@ -31,7 +31,7 @@ export function NoRecords({
         {TILES.map(({ icon: TileIcon, position }) => (
           <span
             key={position}
-            className={`absolute flex size-[58px] items-center justify-center rounded-20 border-[3px] border-surface bg-pale ${position}`}
+            className={`absolute flex size-[59px] items-center justify-center rounded-16 border-[3px] border-surface bg-pale ${position}`}
           >
             <TileIcon size={24} />
           </span>

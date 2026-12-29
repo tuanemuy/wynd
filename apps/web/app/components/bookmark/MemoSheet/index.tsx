@@ -93,7 +93,7 @@ function MemoForm({
         event.preventDefault();
         submitText(text);
       }}
-      className="mt-3"
+      className="mt-4"
     >
       <label htmlFor={inputId} className="block text-control">
         {name}
@@ -113,16 +113,16 @@ function MemoForm({
         enterKeyHint="done"
         aria-invalid={message !== null}
         aria-describedby={message === null ? undefined : errorId}
-        className="mt-2 -mr-2.5 block field-sizing-content max-h-40 min-h-[51.5px] w-[calc(100%+10px)] resize-none rounded-control border-field border-transparent bg-surface px-[13.2px] py-[13.8px] outline-none focus-visible:border-dock aria-invalid:border-urgent"
+        className="mt-[9.8px] -mr-2.5 block field-sizing-content max-h-40 min-h-[51.5px] w-[calc(100%+10px)] resize-none rounded-field border-field border-transparent bg-surface px-[13.2px] py-[13.8px] outline-none focus-visible:border-dock aria-invalid:border-urgent"
       />
       <p
         id={errorId}
         role="alert"
-        className="mt-1.5 text-caption text-urgent empty:hidden"
+        className="mt-[5.3px] text-caption text-urgent empty:hidden"
       >
         {message}
       </p>
-      <div className="mt-5 flex gap-2">
+      <div className="mt-[19.7px] flex gap-2">
         {memo === null ? null : (
           <button
             type="button"

@@ -38,8 +38,13 @@ export const recordVisitFn = createServerFn({ method: "POST" })
       const args = { container, input: { userId, storeId } };
       const result = await module.recordVisit(args);
       if (result.kind !== "Visited") return result;
-      const mine = await getMySave(args);
-      const visitCount = mine.kind === "Saved" ? mine.save.visits.length : 1;
+      // The visit is kept by now, and a failure would make the user repeat it.
+      const mine = await getMySave(args).catch((error: unknown) => {
+        container.logger.error("Counting the visits failed", { cause: error });
+        return null;
+      });
+      const visitCount =
+        mine?.kind === "Saved" ? mine.save.visits.length : null;
       return { ...result, visitCount };
     });
   });

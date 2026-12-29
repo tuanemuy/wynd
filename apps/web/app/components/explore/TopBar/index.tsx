@@ -28,7 +28,7 @@ export function TopBar({
           <span className="block truncate text-body-strong">
             地名・駅名・店名で検索
           </span>
-          <span className="mt-0.5 block truncate text-[11px]/[17.17px] text-muted">
+          <span className="mt-0.5 block truncate text-area text-muted">
             {place}
           </span>
         </span>

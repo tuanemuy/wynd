@@ -53,18 +53,20 @@ function LargeCard({
         alt=""
         className="h-[138px] w-full rounded-16 bg-pale object-cover"
       />
-      <Badge {...props} className="top-[7px]" />
-      <div className="px-4 pt-4 pb-[15px]">
+      <Badge {...props} className="top-2" />
+      <div className={memo === null ? "p-4" : "min-h-[110px] p-4"}>
         <StoreTitle id={storeId} name={titleOf(store)} className="text-card" />
-        <div className="mt-[5px] flex justify-between gap-4 text-meta font-normal text-muted">
+        <div className="mt-1.5 flex justify-between gap-4 text-control text-muted">
           <span className="min-w-0 truncate [word-spacing:2.5px]">
             {savedSummaryOf(store)}
           </span>
           <VisitCount {...props} />
         </div>
-        <div className="mt-[7px] flex min-h-5 items-end">
+        <div
+          className={`mt-1.5 flex items-center ${memo === null ? "min-h-3" : "min-h-[21px]"}`}
+        >
           <Memo memo={memo} className="text-body" />
-          <Actions {...props} className="-mr-2" />
+          <Actions {...props} className="-my-3 -mr-2" />
         </div>
       </div>
     </article>
@@ -84,7 +86,7 @@ function CompactCard(props: Props) {
           src={store.photoUrl}
           alt=""
           loading="lazy"
-          className="h-[110px] w-[97px] shrink-0 rounded-12 bg-pale object-cover"
+          className="h-[110px] w-[98px] shrink-0 rounded-12 bg-pale object-cover"
         />
       )}
       <Badge {...props} className="top-1" />
@@ -94,11 +96,11 @@ function CompactCard(props: Props) {
           name={titleOf(store)}
           className="pr-9 text-body-strong"
         />
-        <span className="mt-[3px] pr-9 text-meta font-normal text-muted [word-spacing:2.5px]">
+        <span className="mt-1 pr-9 text-control text-muted [word-spacing:2.5px]">
           {savedSummaryOf(store)}
         </span>
         <Memo memo={memo} className="mt-1 text-control" />
-        <div className="mt-auto flex items-end pt-3 text-meta font-normal text-muted">
+        <div className="mt-auto -mb-px flex items-center text-control text-muted">
           <span className="grow">
             <VisitCount {...props} />
           </span>
@@ -120,11 +122,11 @@ function PrivateCard(props: Props) {
         <h2 className="min-w-0 text-body-strong [overflow-wrap:anywhere]">
           {title}
         </h2>
-        <span className="shrink-0 text-caption font-normal text-muted">
+        <span className="shrink-0 text-caption text-muted">
           {privateSummaryOf(store)}
         </span>
       </div>
-      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 text-meta font-normal text-muted">
+      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 text-control text-muted">
         <a
           href={store.link}
           target="_blank"
@@ -136,7 +138,7 @@ function PrivateCard(props: Props) {
         <VisitCount {...props} />
       </div>
       {store.address === null ? null : (
-        <p className="mt-[9px] text-meta font-normal [overflow-wrap:anywhere]">
+        <p className="mt-2 text-meta font-normal [overflow-wrap:anywhere]">
           {store.address}
         </p>
       )}
@@ -210,7 +212,7 @@ function Actions({
   const title = titleOf(save.store);
   return (
     // The buttons are larger than the icons they show.
-    <div className={`relative -my-3 ml-auto flex shrink-0 ${className}`}>
+    <div className={`relative ml-auto flex shrink-0 ${className}`}>
       <IconButton
         label={`${title}にチェックイン`}
         busy={busy}

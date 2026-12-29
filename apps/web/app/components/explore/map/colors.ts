@@ -12,6 +12,4 @@ export const MAP_COLORS = {
   label: "#6f6a63",
   waterLabel: "#5b7b80",
   halo: "#fbfaf5",
-  here: "#4e7782",
-  aroundHere: "rgb(167 193 197 / 0.41)",
 } as const;

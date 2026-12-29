@@ -121,7 +121,7 @@ export function StoreRecords({
         if (result?.kind !== "Visited") return NOT_RECORDED;
         return result.newlySaved
           ? SAVED_WITH_VISIT
-          : visited(result.visitCount);
+          : visited(result.visitCount ?? (stored?.visitCount ?? 0) + 1);
       },
     });
 
@@ -167,14 +167,18 @@ export function StoreRecords({
 export function MyVisitCount() {
   const { record } = useStoreRecords();
   if (!record || record.visitCount === 0) return null;
-  return <span className="shrink-0">{record.visitCount}回チェックイン</span>;
+  return (
+    <span className="shrink-0 text-control font-medium">
+      {record.visitCount}回チェックイン
+    </span>
+  );
 }
 
 /** Saves the store, records a visit, and keeps the memo. */
 export function RecordActions({ name }: { name: string }) {
   const { record, busy, onSave, onVisit, onMemo } = useStoreRecords();
   return (
-    <div className="mt-2.5 space-y-2">
+    <div className="mt-3 group-data-[saved=true]/page:mt-2 space-y-2">
       <div className="flex gap-2">
         <RecordButton
           look={record ? "saved" : "unsaved"}

@@ -44,7 +44,7 @@ export function ConfirmDialog({
           </h2>
           <p
             id={textId}
-            className="mt-2 text-body font-normal text-muted [overflow-wrap:anywhere]"
+            className="mt-2 text-body text-muted [overflow-wrap:anywhere]"
           >
             {children}
           </p>

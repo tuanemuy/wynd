@@ -71,7 +71,7 @@ export function SavesMap({
   const selected = saves.find(({ storeId }) => storeId === shownId);
 
   return (
-    <div className="flex min-h-[calc(100dvh-var(--spacing-nav-clearance)-132px)] flex-col gap-3">
+    <div className="flex min-h-[calc(100dvh-var(--spacing-nav-clearance)-130px)] flex-col gap-3">
       <MapContext value={handle}>
         <section
           ref={box}
@@ -97,7 +97,7 @@ export function SavesMap({
               bottomOf={() => box.current?.clientHeight ?? 0}
             />
           ) : null}
-          <div className="absolute right-4 bottom-[15px]">
+          <div className="absolute right-4 bottom-4">
             <LocateButton
               shownKey={String(fitRequest)}
               onStart={onLocateStart}

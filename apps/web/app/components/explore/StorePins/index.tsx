@@ -199,7 +199,7 @@ function PinButton({
       aria-label={name}
       aria-pressed={selected}
       onClick={onClick}
-      className="group relative flex h-11 min-w-11 justify-center rounded-999 text-[13px]/[20.849px] whitespace-nowrap active:opacity-70"
+      className="group relative flex h-11 min-w-11 justify-center rounded-999 text-pin whitespace-nowrap active:opacity-70"
     >
       <span
         className={`absolute top-[29px] size-3 rotate-45 rounded-[3px] ${color}`}
