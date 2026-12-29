@@ -138,6 +138,14 @@ describe("rangeShown", () => {
 });
 
 describe("validateExploreSearch", () => {
+  it("keeps what was shared, also when there was no URL in it", () => {
+    expect(validateExploreSearch({ add: "https://a.example" })).toEqual({
+      add: "https://a.example",
+    });
+    expect(validateExploreSearch({ add: "" })).toEqual({ add: "" });
+    expect(validateExploreSearch({ add: 1 })).toEqual({});
+  });
+
   const range = formatRange(rangeAround(TOKYO));
 
   it("keeps the range, the categories and the view", () => {

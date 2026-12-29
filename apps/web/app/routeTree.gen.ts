@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SavesRouteImport } from './routes/saves'
+import { Route as ShareRouteImport } from './routes/share'
 import { Route as VisitsRouteImport } from './routes/visits'
 import { Route as ImagesKeyRouteImport } from './routes/images/$key'
 import { Route as MapTilesDotpmtilesRouteImport } from './routes/map/tiles[.]pmtiles'
@@ -24,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const SavesRoute = SavesRouteImport.update({
   id: '/saves',
   path: '/saves',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShareRoute = ShareRouteImport.update({
+  id: '/share',
+  path: '/share',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VisitsRoute = VisitsRouteImport.update({
@@ -50,6 +56,7 @@ const StoresStoreIdRoute = StoresStoreIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/saves': typeof SavesRoute
+  '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
   '/images/$key': typeof ImagesKeyRoute
   '/map/tiles.pmtiles': typeof MapTilesDotpmtilesRoute
@@ -58,6 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/saves': typeof SavesRoute
+  '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
   '/images/$key': typeof ImagesKeyRoute
   '/map/tiles.pmtiles': typeof MapTilesDotpmtilesRoute
@@ -67,6 +75,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/saves': typeof SavesRoute
+  '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
   '/images/$key': typeof ImagesKeyRoute
   '/map/tiles.pmtiles': typeof MapTilesDotpmtilesRoute
@@ -77,6 +86,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/saves'
+    | '/share'
     | '/visits'
     | '/images/$key'
     | '/map/tiles.pmtiles'
@@ -85,6 +95,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/saves'
+    | '/share'
     | '/visits'
     | '/images/$key'
     | '/map/tiles.pmtiles'
@@ -93,6 +104,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/saves'
+    | '/share'
     | '/visits'
     | '/images/$key'
     | '/map/tiles.pmtiles'
@@ -102,6 +114,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SavesRoute: typeof SavesRoute
+  ShareRoute: typeof ShareRoute
   VisitsRoute: typeof VisitsRoute
   ImagesKeyRoute: typeof ImagesKeyRoute
   MapTilesDotpmtilesRoute: typeof MapTilesDotpmtilesRoute
@@ -122,6 +135,13 @@ declare module '@tanstack/react-router' {
       path: '/saves'
       fullPath: '/saves'
       preLoaderRoute: typeof SavesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share': {
+      id: '/share'
+      path: '/share'
+      fullPath: '/share'
+      preLoaderRoute: typeof ShareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/visits': {
@@ -158,6 +178,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SavesRoute: SavesRoute,
+  ShareRoute: ShareRoute,
   VisitsRoute: VisitsRoute,
   ImagesKeyRoute: ImagesKeyRoute,
   MapTilesDotpmtilesRoute: MapTilesDotpmtilesRoute,

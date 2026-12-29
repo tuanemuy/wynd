@@ -89,10 +89,21 @@ function ExplorePage() {
   const { stores } = Route.useLoaderData();
   const reload = useReconcile();
   const navigate = Route.useNavigate();
+  const search = Route.useSearch();
   return (
-    <Screen current="explore">
+    <Screen
+      current="explore"
+      shared={search.add}
+      onSharedDone={() =>
+        navigate({
+          search: ({ add: _, ...previous }) => previous,
+          replace: true,
+          resetScroll: false,
+        })
+      }
+    >
       <Explore
-        search={Route.useSearch()}
+        search={search}
         result={stores}
         onRetry={reload}
         onChange={(change) =>

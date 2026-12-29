@@ -1,6 +1,7 @@
 import { GeoPoint } from "@repo/core/domain/shared/geo";
 import { err, ok } from "@repo/core/lib/result";
 import { describe, expect, it, vi } from "vitest";
+import type { LiveStore } from "../entity";
 import type { LinkProfile } from "../ports/linkProfileSource";
 import type { PlaceMatch } from "../ports/placeDirectory";
 import {
@@ -161,5 +162,38 @@ describe("StoreIntake.fill", () => {
     const from = sources({ ...PROFILE, professional: false });
     const { favored } = await StoreIntake.fill(from, INSTAGRAM, NO_HINTS);
     expect(favored).toBe(false);
+  });
+});
+
+describe("StoreIntake.resolve", () => {
+  const STORE = { id: "S1" } as unknown as LiveStore;
+  const stores = (byLink: LiveStore | null, byPlace: LiveStore | null) => ({
+    findByLinkKey: async () => byLink,
+    findByPlaceRef: async () => byPlace,
+  });
+
+  it("asks no service about a link that a store has", async () => {
+    const from = sources();
+    expect(
+      await StoreIntake.resolve(stores(STORE, null), from, INSTAGRAM, NO_HINTS),
+    ).toEqual({ kind: "existing", store: STORE, facts: null });
+    expect(from.profiles.fetch).not.toHaveBeenCalled();
+  });
+
+  it("tells a store found at the place from a new one", async () => {
+    const facts = await StoreIntake.fill(sources(), INSTAGRAM, NO_HINTS);
+    const resolve = (byPlace: LiveStore | null) =>
+      StoreIntake.resolve(
+        stores(null, byPlace),
+        sources(),
+        INSTAGRAM,
+        NO_HINTS,
+      );
+    expect(await resolve(STORE)).toEqual({
+      kind: "existing",
+      store: STORE,
+      facts,
+    });
+    expect(await resolve(null)).toEqual({ kind: "new", facts });
   });
 });

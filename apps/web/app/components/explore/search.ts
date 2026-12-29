@@ -17,6 +17,8 @@ export type ExploreSearch = Readonly<{
   categories?: string;
   /** Absent for `DEFAULT_VIEW`. */
   view?: View;
+  /** Opens the save by URL with this in it, for what was shared with the app. */
+  add?: string;
 }>;
 
 /** `undefined` takes a value away. */
@@ -60,5 +62,6 @@ export function validateExploreSearch(
     ...(range && place ? { place } : {}),
     ...(categories ? { categories } : {}),
     ...(view === "list" ? { view } : {}),
+    ...(typeof search.add === "string" ? { add: search.add } : {}),
   };
 }

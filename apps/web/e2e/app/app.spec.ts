@@ -114,3 +114,24 @@ test("a server function rejects a request from another site", async ({
   expect((await request.get(url, { headers: sameSite })).status()).toBe(200);
   expect((await request.get(url, { headers: crossSite })).status()).toBe(403);
 });
+
+test("a tap during a view transition reaches the page", async ({ page }) => {
+  await page.goto("/saves");
+  const button = page.getByRole("button", { name: "URLで保存" });
+  await expect(button).toBeVisible();
+  await page.addStyleTag({
+    content:
+      "::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 3s !important }",
+  });
+  const reached = await page.evaluate(async () => {
+    const transition = document.startViewTransition(() => {});
+    await transition.ready;
+    const target = document.querySelector("nav button");
+    const { x, y, width, height } =
+      target?.getBoundingClientRect() ?? new DOMRect();
+    const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+    transition.skipTransition();
+    return target?.contains(hit);
+  });
+  expect(reached).toBe(true);
+});

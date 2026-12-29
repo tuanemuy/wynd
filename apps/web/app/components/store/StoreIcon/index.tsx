@@ -3,6 +3,7 @@ import { CATEGORY_DISPLAY } from "@/components/store/category";
 
 const SIZES = {
   small: { box: "size-[38px] rounded-12 bg-surface", icon: 20 },
+  large: { box: "size-20 rounded-12 bg-pale", icon: 24 },
   medium: { box: "size-[52px] rounded-16 bg-pale", icon: 24 },
 } as const;
 

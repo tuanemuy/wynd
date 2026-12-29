@@ -1,8 +1,9 @@
 import type { MySave } from "@repo/core/application/bookmark/listMySaves";
+import { StoreLink } from "@repo/core/domain/store/valueObject";
 import { areaOf } from "@/components/store/area";
 import { CATEGORY_DISPLAY, summaryOf } from "@/components/store/category";
 
-type SavedStore = MySave["store"];
+export type SavedStore = MySave["store"];
 
 /** The saves of the chosen categories, and what the others tell. */
 export type ShownSaves = Readonly<{
@@ -30,6 +31,14 @@ export const isPublic = ({ status }: SavedStore): boolean =>
 /** "instagram.com/mizune", as people write it. */
 const withoutProtocol = (url: string) =>
   url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+
+/** "@mizune" for an account, and the rest of the URL for a site. */
+export function accountOf(link: string): string {
+  const parsed = StoreLink.parse(link);
+  return parsed.ok && parsed.value.handle !== null
+    ? `@${parsed.value.handle}`
+    : withoutProtocol(link);
+}
 
 /** The name, or the site of the link while no name is known. */
 export const titleOf = ({

@@ -10,6 +10,7 @@ import {
 } from "@repo/core/application/di/serverCloudflare";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  allowsIntake,
   currentViewer,
   renewUserCookie,
   withNewUser,
@@ -125,4 +126,11 @@ describe("renewUserCookie", () => {
       expect.objectContaining({ maxAge: 34_560_000 }),
     );
   });
+});
+
+it("limits the saves by URL of an address", async () => {
+  // The limit of `vitest.config.integration.ts`.
+  expect(await allowsIntake(container)).toBe(true);
+  expect(await allowsIntake(container)).toBe(true);
+  expect(await allowsIntake(container)).toBe(false);
 });

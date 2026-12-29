@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useId, useState } from "react";
 import { buttonClass } from "@/components/ui/Button";
+import { fieldClass } from "@/components/ui/fieldClass";
 import { Sheet } from "@/components/ui/Sheet";
 import { useReconcile } from "@/presentation/reconcile";
 import { setMemoFn } from "../action";
@@ -113,7 +114,7 @@ function MemoForm({
         enterKeyHint="done"
         aria-invalid={message !== null}
         aria-describedby={message === null ? undefined : errorId}
-        className="mt-[9.8px] -mr-2.5 block field-sizing-content max-h-40 min-h-[51.5px] w-[calc(100%+10px)] resize-none rounded-field border-field border-transparent bg-surface px-[13.2px] py-[13.8px] outline-none focus-visible:border-dock aria-invalid:border-urgent"
+        className={`${fieldClass} mt-[9.8px] -mr-2.5 field-sizing-content max-h-40 min-h-[51.5px] w-[calc(100%+10px)] resize-none py-[13.8px]`}
       />
       <p
         id={errorId}

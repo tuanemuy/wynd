@@ -124,6 +124,17 @@ describe("StoreLink.parse", () => {
       "https://komugi.example:8443",
       "komugi.example:8443",
     ],
+    [
+      "https://www.m.komugi.example//",
+      "https://www.m.komugi.example",
+      "komugi.example",
+    ],
+    [
+      "https://a.www.komugi.example",
+      "https://a.www.komugi.example",
+      "a.www.komugi.example",
+    ],
+    ["https://x.com/search?q=a", "https://x.com/search", "x.com/search"],
     ["https://m.example/a", "https://m.example/a", "m.example/a"],
     [
       "https://instagram.com/p/Abc/",

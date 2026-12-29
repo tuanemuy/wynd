@@ -16,6 +16,9 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "on-first-retry",
+    // `page.route` does not see what goes through one. `app/pwa.spec.ts` lets
+    // it in.
+    serviceWorkers: "block",
     launchOptions: PLAYWRIGHT_CHROMIUM_PATH
       ? { executablePath: PLAYWRIGHT_CHROMIUM_PATH }
       : {},

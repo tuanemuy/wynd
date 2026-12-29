@@ -1,5 +1,6 @@
 import {
   addStore,
+  draftStore,
   instagram,
   publishedStore,
   repositories,
@@ -38,4 +39,26 @@ it("does not take a link from another store", async () => {
     created: false,
   });
   expect((await repositories.stores.findByLinkKey(b.key))?.id).toBe(storeId(2));
+});
+
+it("lists a store that awaits confirmation when the new link favors it", async () => {
+  const site = website("a.example");
+  await addStore(draftStore(1, undefined, { links: [site] }));
+  const facts = {
+    links: [site, instagram("a")] as const,
+    name: null,
+    place: null,
+    placeRef: null,
+    category: "other" as const,
+    profile: null,
+    favored: true,
+  };
+  const { store } = await unitsOfWork.store.run((tx) =>
+    StoreIntake.accept(tx, site, { kind: "new", facts }, "survey", {
+      id: storeId(9),
+      now: new Date(),
+    }),
+  );
+  expect(store.kind).toBe("published");
+  expect(await repositories.stores.findById(storeId(1))).toEqual(store);
 });

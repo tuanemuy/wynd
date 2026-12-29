@@ -3,6 +3,7 @@ import {
   type Icon,
   MapCurrentIcon,
   MapIcon,
+  PlusIcon,
   SaveFilledIcon,
   SaveIcon,
 } from "@/components/ui/icons";
@@ -31,7 +32,17 @@ const ENTRIES = {
 
 export type NavItem = keyof typeof ENTRIES;
 
-export function Nav({ current }: { current: NavItem }) {
+const entryClass =
+  "flex h-full w-[63px] items-center justify-center rounded-999 hover:bg-selected focus-visible:-outline-offset-4 focus-visible:outline-surface active:opacity-70";
+
+export function Nav({
+  current,
+  onAdd,
+}: {
+  current: NavItem;
+  /** Opens the save by URL. */
+  onAdd: () => void;
+}) {
   return (
     <nav
       aria-label="メイン"
@@ -49,13 +60,24 @@ export function Nav({ current }: { current: NavItem }) {
                 aria-current={isCurrent ? "true" : undefined}
                 // On the screen itself, what the URL holds stays.
                 search={isCurrent ? (previous) => previous : {}}
-                className={`flex h-full w-[63px] items-center justify-center rounded-999 hover:bg-selected focus-visible:-outline-offset-4 focus-visible:outline-surface active:opacity-70 ${isCurrent ? "text-surface" : "text-dock-idle"}`}
+                className={`${entryClass} ${isCurrent ? "text-surface" : "text-dock-idle"}`}
               >
                 <ItemIcon size={23.915} />
               </Link>
             </li>
           );
         })}
+        <li>
+          <button
+            type="button"
+            aria-label="URLで保存"
+            aria-haspopup="dialog"
+            onClick={onAdd}
+            className={`${entryClass} text-dock-idle`}
+          >
+            <PlusIcon size={23.915} />
+          </button>
+        </li>
       </ul>
     </nav>
   );

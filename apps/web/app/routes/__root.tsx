@@ -15,6 +15,7 @@ import type { ReactNode } from "react";
 import { NoticeBoard } from "@/components/bookmark/NoticeBoard";
 import { buttonClass } from "@/components/ui/Button";
 import { Page } from "@/components/ui/Page";
+import { ServiceWorker } from "@/components/ui/ServiceWorker";
 import { sanitizeRouteError } from "@/presentation/errorDisplay";
 import { buildHead } from "@/presentation/head";
 import appCss from "../styles/index.css?url";
@@ -42,8 +43,9 @@ export const Route = createRootRoute({
   head: ({ match }) => {
     const links = [
       { rel: "stylesheet", href: appCss },
-      // There is no icon yet, and without this browsers ask for /favicon.ico.
-      { rel: "icon", href: "data:," },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", type: "image/png", href: "/icons/icon-192.png" },
+      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
     ];
     const config = match.context?.config;
     // The canonical link is left to each page: this one has no single URL.
@@ -53,6 +55,7 @@ export const Route = createRootRoute({
   component: () => (
     <NoticeBoard>
       <Outlet />
+      <ServiceWorker />
     </NoticeBoard>
   ),
   errorComponent: RootFailure,

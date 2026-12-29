@@ -52,6 +52,13 @@ export async function withUser<T>(
   return viewer.kind === "visitor" ? none : work(viewer.userId);
 }
 
+const addressOfDevice = () => getRequestHeader("cf-connecting-ip") ?? "unknown";
+
+/** Counts a save by URL. `false` when the address has sent too many. */
+export function allowsIntake(container: Container): Promise<boolean> {
+  return container.intakeLimiter.allows(addressOfDevice());
+}
+
 /** Runs `work` for the user of the device, who starts as a guest here. */
 export async function withNewUser<T>(
   container: Container,
@@ -64,8 +71,7 @@ export async function withNewUser<T>(
   const viewer = await currentViewer(container);
   if (viewer.kind !== "visitor") return work(viewer.userId);
 
-  const address = getRequestHeader("cf-connecting-ip") ?? "unknown";
-  if (!(await container.guestLimiter.allows(address))) {
+  if (!(await container.guestLimiter.allows(addressOfDevice()))) {
     return { kind: "TooManyGuests" };
   }
   const started = await startGuest({ container });

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { errorResponseMiddleware } from "@/presentation/errorResponseMiddleware";
 import { loadServerDeps } from "@/presentation/serverAction";
 import { validateInput } from "@/presentation/validator";
-import { memoSchema, recordSchema, visitSchema } from "./schema";
+import { memoSchema, recordSchema, urlSaveSchema, visitSchema } from "./schema";
 
 // The user is the one of the device, never one that the client names.
 
@@ -19,6 +19,53 @@ export const saveStoreFn = createServerFn({ method: "POST" })
     return withNewUser(container, (userId) =>
       module.saveStore({ container, input: { userId, storeId } }),
     );
+  });
+
+export const saveStoreByUrlFn = createServerFn({ method: "POST" })
+  .middleware([errorResponseMiddleware])
+  .validator(validateInput(urlSaveSchema))
+  .handler(async ({ data: { url, name, address, near } }) => {
+    const { container, module } = await loadServerDeps(
+      () => import("@repo/core/application/bookmark/saveStoreByUrl"),
+    );
+    const { GeoPoint } = await import("@repo/core/domain/shared/geo");
+    const { StoreLink } = await import("@repo/core/domain/store/valueObject");
+    const { listMySaves } = await import(
+      "@repo/core/application/bookmark/listMySaves"
+    );
+    const { allowsIntake, withNewUser } = await import("@/presentation/viewer");
+    // Neither a guest nor the limit is spent on what can't be saved anyway.
+    const link = StoreLink.parse(url);
+    if (!link.ok) return { kind: "InvalidUrl" as const };
+    if (!(await allowsIntake(container))) {
+      return { kind: "TooManyIntakes" as const };
+    }
+    const center = near && GeoPoint.create(near);
+    return withNewUser(container, async (userId) => {
+      const result = await module.saveStoreByUrl({
+        container,
+        input: {
+          userId,
+          url,
+          name,
+          address,
+          near: center?.ok ? center.value : null,
+        },
+      });
+      switch (result.kind) {
+        case "AlreadySaved": {
+          const input = { userId, categories: null };
+          const saves = await listMySaves({ container, input });
+          const save = saves.find(({ storeId }) => storeId === result.storeId);
+          return { ...result, store: save?.store ?? null };
+        }
+        case "NotSavable":
+          // Nothing of the store: it is not public. The URL is the user's own.
+          return { ...result, link: link.value.url };
+        default:
+          return result;
+      }
+    });
   });
 
 export const recordVisitFn = createServerFn({ method: "POST" })

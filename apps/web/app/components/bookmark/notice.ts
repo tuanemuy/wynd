@@ -38,6 +38,11 @@ export const SAVED_WITH_VISIT: Notice = {
   message: "保存してチェックインしました",
   action: "visits",
 };
+/** After a save by URL, of a store without a page. */
+export const SAVED_PRIVATELY: Notice = {
+  message: "自分のリストに保存しました",
+  action: "close",
+};
 export const visited = (count: number): Notice => ({
   message: `${count}回目のチェックインです`,
   action: "visits",

@@ -282,6 +282,11 @@ describe("the sources of a store", () => {
     ).toEqual({ links: [site], placeRef: "R1", profile, favored: true });
   });
 
+  it("favors a store only when one of the two is favored", () => {
+    const plain = { ...facts, favored: false };
+    expect(Store.combineSources(listed, plain).favored).toBe(false);
+  });
+
   it("changes nothing but the sources of a store with a place", () => {
     expect(Store.addSources(listed, facts)).toEqual({
       ...listed,

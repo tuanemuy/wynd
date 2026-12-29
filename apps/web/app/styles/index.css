@@ -17,6 +17,16 @@
   }
 }
 
+/* A view transition covers the whole page and takes the taps for as long as it
+   runs, also those on an open sheet. Only what is animated is covered. */
+:root {
+  view-transition-name: none;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
 /* The browser's default 250ms cross-fade makes the skeleton → content reveal
    feel slower than the load it follows. */
 ::view-transition-group(*),
