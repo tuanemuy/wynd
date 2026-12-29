@@ -102,7 +102,15 @@ it("closes and says so when the save is gone", async () => {
 it("is sent with Enter, but not while Japanese is being typed", async () => {
   vi.mocked(setMemoFn).mockResolvedValue({ kind: "Updated" });
   await open("窓際");
-  fireEvent.keyDown(field(), { key: "Enter", isComposing: true });
+  const composing = new KeyboardEvent("keydown", {
+    key: "Enter",
+    bubbles: true,
+  });
+  // happy-dom leaves it out.
+  Object.defineProperty(composing, "isComposing", { value: true });
+  await act(async () => {
+    field().dispatchEvent(composing);
+  });
   expect(setMemoFn).not.toHaveBeenCalled();
   await act(async () => {
     fireEvent.keyDown(field(), { key: "Enter" });

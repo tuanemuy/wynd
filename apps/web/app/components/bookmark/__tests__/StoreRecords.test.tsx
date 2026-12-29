@@ -119,10 +119,10 @@ it("shows the change at once, takes no second one, and takes it back on a failur
   await tap("チェックイン");
   await tap(/^保存済み/);
   await tap("保存を解除");
+  await act(async () => fail(new Error("down")));
+  // A second record would only have waited for the first one.
   expect(recordVisitFn).toHaveBeenCalledTimes(1);
   expect(unsaveStoreFn).not.toHaveBeenCalled();
-
-  await act(async () => fail(new Error("down")));
   expect(notice()).toBe("記録を更新できませんでした再読み込み");
   expect(button("保存する")).toBeTruthy();
   expect(screen.queryByText("1回チェックイン")).toBeNull();
