@@ -14,7 +14,7 @@ export function AccountScreen({
         ref={heading}
         tabIndex={-1}
         lang="en"
-        className="mt-[3px] mb-3 flex h-11 items-center font-latin text-headline font-semibold tracking-headline outline-none"
+        className="mt-[3px] mb-3 flex h-11 items-center font-latin text-headline font-semibold tracking-headline"
       >
         Account
       </h1>

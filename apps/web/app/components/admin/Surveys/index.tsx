@@ -265,7 +265,9 @@ function Row({
 }) {
   const { id, area, startedAt, status } = survey;
   const { label, dot, text } = STATUS_DISPLAY[status];
-  const name = `${townOf(survey)} · ${displayRadius(area.radiusMeters)}`;
+  const town = townOf(survey);
+  const radius = displayRadius(area.radiusMeters);
+  const name = `${town} · ${radius}`;
   const isStoppable = status === "running" && id !== STARTING;
   return (
     <li className="flex min-h-[41px] items-center gap-1.5">
@@ -275,8 +277,10 @@ function Row({
         onClick={onShow}
         className="-my-[1.5px] min-h-11 min-w-0 grow rounded-12 text-left hover:opacity-70 active:opacity-70"
       >
-        <span className="block text-body-strong [word-spacing:2.5px]">
-          {name}
+        <span className="block text-body-strong">
+          {town}
+          <span className="[word-spacing:3.75px]">{" · "}</span>
+          {radius}
         </span>
         <span className="mt-0.5 block text-caption text-muted [word-spacing:2.5px]">
           {reportedAt(startedAt)}

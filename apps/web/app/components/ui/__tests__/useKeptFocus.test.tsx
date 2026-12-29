@@ -47,7 +47,11 @@ async function start(first: ReactNode) {
 const turnTo = (content: ReactNode) => act(async () => show(content));
 const element = (selector: string) =>
   document.querySelector<HTMLElement>(selector);
-const focused = () => document.activeElement?.textContent;
+/** The page itself holds the text of all titles. */
+const focused = () => {
+  const { activeElement, body } = document;
+  return activeElement === body ? null : activeElement?.textContent;
+};
 
 const BUTTON = <button type="button">go</button>;
 

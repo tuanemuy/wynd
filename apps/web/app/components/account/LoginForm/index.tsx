@@ -439,7 +439,7 @@ function LeadText({
         ref={heading}
         lang="en"
         tabIndex={announced ? -1 : undefined}
-        className="mt-3 font-latin text-section font-medium tracking-latin outline-none"
+        className="mt-3 font-latin text-section font-medium tracking-latin"
       >
         {title}
       </h2>

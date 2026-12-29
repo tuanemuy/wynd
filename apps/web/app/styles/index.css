@@ -13,6 +13,11 @@
   }
 
   /* A title takes the focus only to be read out. */
+  h1,
+  h2 {
+    @apply outline-none;
+  }
+
   :focus-visible:not(h1, h2) {
     @apply outline-2 outline-offset-2 outline-dock;
   }

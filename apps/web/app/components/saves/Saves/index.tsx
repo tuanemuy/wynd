@@ -56,7 +56,7 @@ export function Saves({
           ref={heading}
           tabIndex={-1}
           lang="en"
-          className="font-latin text-headline font-semibold tracking-headline outline-none"
+          className="font-latin text-headline font-semibold tracking-headline"
         >
           Places
         </h1>

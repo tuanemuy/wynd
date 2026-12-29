@@ -68,7 +68,7 @@ export function Sheet({
               ref={heading}
               id={titleId}
               tabIndex={announced ? -1 : undefined}
-              className="text-headline outline-none"
+              className="text-headline"
             >
               {title}
             </h2>

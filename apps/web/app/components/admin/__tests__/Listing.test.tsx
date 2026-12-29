@@ -418,6 +418,18 @@ describe("the focus", () => {
     );
   });
 
+  it("does not pass to the next step that takes the place of the last one", async () => {
+    answer("Done");
+    const router = await show({ store: listing({ verified: true }) });
+    vi.spyOn(router, "invalidate").mockImplementation(async () =>
+      loadAgain(listing({ version: 4 })),
+    );
+    await press("本人確認を外す");
+    await tap("外す");
+    expect(buttons()).toContain("お店をまとめる");
+    expect(title()).toBe("Listing review");
+  });
+
   it("goes to the title of a step, and back", async () => {
     await show();
     await press("お店をまとめる");

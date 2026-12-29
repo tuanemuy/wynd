@@ -223,8 +223,12 @@ test("the link is copied to send, and leaving sends nothing", async ({
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     `${baseURL}/stores/seed-mizune`,
   );
-  await page.getByRole("button", { name: "閉じる" }).click();
+  await page.getByRole("button", { name: "閉じる" }).press("Enter");
   await expect(page.getByText("リンクをコピーしました")).toHaveCount(0);
+  // The title takes the focus of the button, and shows nothing of it.
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toBeFocused();
+  await expect(title).toHaveCSS("outline-style", "none");
 });
 
 test("the share menu of the device gets the link", async ({
