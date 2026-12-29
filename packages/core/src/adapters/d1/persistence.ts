@@ -13,6 +13,7 @@ import { createSaveRepository } from "./repositories/saveRepository";
 import { createStoreRepository } from "./repositories/storeRepository";
 import { createSurveyRepository } from "./repositories/surveyRepository";
 import { createUserRepository } from "./repositories/userRepository";
+import { createUserSessionRepository } from "./repositories/userSessionRepository";
 import type { Scope } from "./scope";
 import { createRepository, createUnitOfWork } from "./unitOfWork";
 
@@ -33,6 +34,7 @@ export function createD1Repositories(d1: D1Database): Repositories {
     stores: createRepository(d1, createStoreRepository),
     saves: createRepository(d1, createSaveRepository),
     users: createRepository(d1, createUserRepository),
+    sessions: createRepository(d1, createUserSessionRepository),
     loginLinks: createRepository(d1, createLoginLinkRepository),
     reports: createRepository(d1, createReportRepository),
     surveys: createRepository(d1, createSurveyRepository),
@@ -49,6 +51,7 @@ export function createD1UnitsOfWork(d1: D1Database): UnitsOfWork {
     })),
     account: createUnitOfWork(d1, (scope) => ({
       users: createUserRepository(scope),
+      sessions: createUserSessionRepository(scope),
       loginLinks: createLoginLinkRepository(scope),
       attachments: createAttachments(scope),
     })),

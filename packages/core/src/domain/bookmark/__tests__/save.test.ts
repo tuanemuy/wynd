@@ -30,6 +30,54 @@ describe("Memo.parse", () => {
   });
 });
 
+describe("Save", () => {
+  it("starts without visits and memo", () => {
+    const user = UserId.create("u1");
+    expect(Save.create(user, StoreId.create("s1"), at(10))).toEqual(
+      save("u1", "s1"),
+    );
+  });
+
+  it("records a visit where its time belongs, and keeps the rest", () => {
+    const before = save("u1", "s1", {
+      visits: [visit("a", 11), visit("c", 13)],
+      memo: memo("x"),
+    });
+    expect(Save.recordVisit(before, VisitId.create("b"), at(12))).toEqual({
+      ...before,
+      visits: [visit("a", 11), visit("b", 12), visit("c", 13)],
+    });
+    expect(before.visits).toHaveLength(2);
+  });
+
+  it("removes only the visit with the id", () => {
+    const before = save("u1", "s1", {
+      visits: [visit("a", 11), visit("b", 12)],
+      memo: memo("x"),
+    });
+    expect(Save.removeVisit(before, VisitId.create("a"))).toEqual({
+      ok: true,
+      value: { ...before, visits: [visit("b", 12)] },
+    });
+    expect(Save.removeVisit(before, VisitId.create("c"))).toEqual({
+      ok: false,
+      error: { kind: "VisitNotFound" },
+    });
+  });
+
+  it("replaces and removes the memo, and keeps the rest", () => {
+    const before = save("u1", "s1", {
+      visits: [visit("a", 11)],
+      memo: memo("x"),
+    });
+    expect(Save.setMemo(before, memo("y"))).toEqual({
+      ...before,
+      memo: "y",
+    });
+    expect(Save.setMemo(before, null)).toEqual({ ...before, memo: null });
+  });
+});
+
 describe("Save.combine", () => {
   it("keeps the identity of the primary save", () => {
     expect(Save.combine(save("u1", "s1"), save("u2", "s2"))).toEqual(

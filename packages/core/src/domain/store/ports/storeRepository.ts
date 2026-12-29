@@ -20,6 +20,8 @@ export type SaveStoreError =
 export interface StoreRepository {
   findById(id: StoreId): Promise<Store | null>;
   findByLinkKey(key: LinkKey): Promise<LiveStore | null>;
+  /** Those that exist, in the order of `ids`. */
+  findManyByIds(ids: readonly StoreId[]): Promise<readonly Store[]>;
   /**
    * The stores of `Store.isExplorable` in the bounds or on their edge, nearest
    * to `center` first, then by id. `categories` of `null` stands for all of

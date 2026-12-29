@@ -6,6 +6,7 @@ import {
   Address,
   type ImageKey,
   type LinkKey,
+  type Place,
   type StoreLink,
   StoreName,
 } from "../valueObject";
@@ -97,6 +98,89 @@ describe("Store", () => {
   it.each(states)("%s: explorable and public", (_, store, explorable, pub) => {
     expect(Store.isExplorable(store)).toBe(explorable);
     expect(Store.isPublic(store)).toBe(pub);
+  });
+
+  const waiting: DraftStore = {
+    ...draft,
+    name: name("港"),
+    status: { kind: "awaitingConfirmation", place: place(35, 139) },
+    version: 3,
+  };
+  const rejected = (at: Place | null): DraftStore => ({
+    ...draft,
+    status: { kind: "rejected", place: at },
+  });
+
+  it.each<[string, Store, boolean]>([
+    ["listed", listed, true],
+    ["closed", { ...listed, status: { kind: "closed" } }, true],
+    [
+      "withdrawn",
+      { ...listed, status: { kind: "withdrawn", wasClosed: true } },
+      false,
+    ],
+    ["awaiting confirmation", waiting, true],
+    ["awaiting address", draft, true],
+    ["rejected", rejected(null), false],
+    [
+      "merged",
+      { kind: "merged", id: base.id, mergedInto: base.id, version: 1 },
+      false,
+    ],
+  ])("%s: savable", (_, store, savable) => {
+    expect(Store.isSavable(store)).toBe(savable);
+  });
+
+  it("tells the savers one state for all that is awaited", () => {
+    const stores = [listed, waiting, draft, rejected(null)] as const;
+    expect(stores.map(Store.savedStatus)).toEqual([
+      "listed",
+      "awaiting",
+      "awaiting",
+      "rejected",
+    ]);
+  });
+
+  it("finds the place of every form that has one", () => {
+    const at = place(35, 139);
+    expect(
+      [listed, waiting, draft, rejected(at), rejected(null)].map(Store.placeOf),
+    ).toEqual([listed.place, at, null, at, null]);
+  });
+
+  describe("reconsider", () => {
+    const published = {
+      ...waiting,
+      kind: "published",
+      place: place(35, 139),
+      status: { kind: "listed", review: "awaitingReview" },
+      ownership: null,
+    };
+
+    it("lists a waiting store from the second saver on", () => {
+      expect(Store.reconsider(waiting, 1)).toBe(waiting);
+      expect(Store.reconsider(waiting, 2)).toEqual(published);
+      expect(Store.reconsider(waiting, 3)).toEqual(published);
+    });
+
+    it("lists a favored one without savers", () => {
+      const favored = { ...waiting, favored: true };
+      expect(Store.reconsider(favored, 0)).toEqual({
+        ...published,
+        favored: true,
+      });
+    });
+
+    it("leaves every other store as it is", () => {
+      for (const store of [
+        listed,
+        draft,
+        rejected(place(35, 139)),
+        { ...waiting, name: null },
+      ]) {
+        expect(Store.reconsider(store, 9)).toBe(store);
+      }
+    });
   });
 
   it("searches Google Maps for the name and the address", () => {

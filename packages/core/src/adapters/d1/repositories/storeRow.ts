@@ -1,10 +1,9 @@
 import { GeoPoint } from "@repo/core/domain/shared/geo";
 import { StoreId } from "@repo/core/domain/shared/id";
-import type {
-  DraftStatus,
-  LiveStore,
-  Ownership,
-  Publication,
+import {
+  type DraftStatus,
+  type Ownership,
+  type Publication,
   Store,
 } from "@repo/core/domain/store/entity";
 import {
@@ -77,11 +76,6 @@ const EMPTY_ROW = {
   mergedInto: null,
 } satisfies Partial<StoreRow>;
 
-function placeOf(store: LiveStore): Place | null {
-  if (store.kind === "published") return store.place;
-  return store.status.kind === "awaitingAddress" ? null : store.status.place;
-}
-
 function publicationToRow({ status, ownership }: Publication) {
   return {
     status: status.kind,
@@ -99,7 +93,7 @@ export function toStoreRow(store: Store): StoreRow {
   if (store.kind === "merged") {
     return { ...EMPTY_ROW, id, kind, version, mergedInto: store.mergedInto };
   }
-  const place = placeOf(store);
+  const place = Store.placeOf(store);
   return {
     ...EMPTY_ROW,
     id,

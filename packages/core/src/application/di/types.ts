@@ -1,5 +1,7 @@
 import type { LoginLinkRepository } from "@repo/core/domain/account/ports/loginLinkRepository";
+import type { TokenGenerator } from "@repo/core/domain/account/ports/tokenGenerator";
 import type { UserRepository } from "@repo/core/domain/account/ports/userRepository";
+import type { UserSessionRepository } from "@repo/core/domain/account/ports/userSessionRepository";
 import type { AccountTx } from "@repo/core/domain/account/transaction";
 import type { SaveRepository } from "@repo/core/domain/bookmark/ports/saveRepository";
 import type { BookmarkTx } from "@repo/core/domain/bookmark/transaction";
@@ -30,6 +32,7 @@ export type Repositories = Readonly<{
   stores: StoreRepository;
   saves: SaveRepository;
   users: UserRepository;
+  sessions: UserSessionRepository;
   loginLinks: LoginLinkRepository;
   reports: ReportRepository;
   surveys: SurveyRepository;
@@ -48,6 +51,7 @@ export type Container = Readonly<{
   config: AppConfig;
   clock: Clock;
   idGenerator: IdGenerator;
+  tokenGenerator: TokenGenerator;
   logger: Logger;
   images: ImageStorage;
   places: PlaceDirectory;

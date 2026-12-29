@@ -1,6 +1,6 @@
 # Backend Implementation Guide
 
-How to write the code in `packages/core`. For the principles, see `AGENTS.md`; for the tables and the unit of work on D1, [`storage_design.md`](./storage_design.md). The code of the Bookmark domain and its repository is the reference for the patterns below. The usecase that writes is a sketch in the shape to follow; the ones that read (`application/store/getPublicStore.ts`) are real.
+How to write the code in `packages/core`. For the principles, see `AGENTS.md`; for the tables and the unit of work on D1, [`storage_design.md`](./storage_design.md). The code of the Bookmark domain and its repository is the reference for the patterns below. `saveStore` is the reference for a usecase that writes, `getPublicStore` for one that reads.
 
 ## File layout
 
@@ -22,9 +22,10 @@ packages/core/src/
 │   ├── ports/logger.ts
 │   ├── errors.ts                  UnauthorizedError, ForbiddenError, SystemError
 │   ├── types.ts                   ServiceArgs<T>
+│   ├── runUnitOfWork.ts           opens the scope of a usecase
 │   └── ${domain}/${usecase}.ts
 ├── adapters/
-│   ├── system/                    SystemClock, UuidV7Generator
+│   ├── system/                    SystemClock, UuidV7Generator, RandomTokenGenerator
 │   └── d1/
 │       ├── schema.ts              tables; migrations/ is generated from it
 │       ├── scope.ts               Scope: one attempt at a unit of work
@@ -80,7 +81,6 @@ export type Store = LiveStore | MergedStore;
 export interface SaveRepository {
   find(userId: UserId, storeId: StoreId): Promise<Save | null>;
   insert(save: Save): Promise<Result<void, AlreadySaved>>;
-  /** Replaces the save. The last write wins. */
   update(save: Save): Promise<Result<void, NotSaved>>;
 }
 ```
@@ -102,47 +102,49 @@ export type BookmarkTx = StoreTx &
 ### Usecase
 
 ```ts
-export type SetMemoResult =
-  | Readonly<{ kind: "Updated"; memo: string | null }>
-  | Readonly<{ kind: "NotSaved" }>
-  | Readonly<{ kind: "InvalidMemo" }>
-  | Readonly<{ kind: "Conflict" }>;
+export type SaveStoreResult =
+  | Readonly<{ kind: "Saved"; storeId: StoreId }>
+  | Readonly<{ kind: "AlreadySaved" }>
+  // ...
+  | ConflictResult;
 
-export async function setMemo({
-  container,
-  input,
-}: ServiceArgs<SetMemoInput>): Promise<SetMemoResult> {
-  const memo = Memo.parse(input.memo);
-  if (!memo.ok) return { kind: "InvalidMemo" };
-
-  try {
-    return await container.unitsOfWork.bookmark.run(async ({ saves }) => {
-      const save = await saves.find(input.userId, input.storeId);
-      if (!save) return { kind: "NotSaved" };
-      const updated = await saves.update({ ...save, memo: memo.value });
-      return updated.ok
-        ? { kind: "Updated", memo: memo.value }
-        : { kind: "NotSaved" };
-    });
-  } catch (error) {
-    if (isConflict(error)) return { kind: "Conflict" };
-    throw error;
-  }
+export async function saveStore({
+  container: { unitsOfWork, clock },
+  input: { userId, storeId },
+}: ServiceArgs<{
+  userId: UserId;
+  storeId: StoreId;
+}>): Promise<SaveStoreResult> {
+  const now = clock.now();
+  return runUnitOfWork<BookmarkTx, SaveStoreResult>(
+    unitsOfWork.bookmark,
+    async (tx, rollBack) => {
+      const located = await StoreLocator.current(tx.stores, storeId);
+      if (located.kind === "notFound") return { kind: "NotFound" };
+      const { store } = located;
+      const save = Save.create(userId, store.id, now);
+      const added = await SaveRecorder.add(tx, save, store);
+      return added.ok
+        ? { kind: "Saved", storeId: store.id }
+        : rollBack(added.error);
+    },
+  );
 }
 ```
 
 - The result has the kinds of the usecase in `spec/usecases/`, and `Conflict` when it uses a unit of work (`spec/domains/index.md` states it once for all of them). No others.
-- The sketch leaves out `StoreLocator.current`, which follows a merged store.
-- `clock.now()` and `idGenerator.newId()` are called before `run`, so that a re-run uses the same values.
+- Open the scope with `runUnitOfWork` (`application/runUnitOfWork.ts`), never with `run` itself. It turns the thrown `Conflict` into the result, and `rollBack(result)` undoes the scope and ends with that result.
+- A usecase that takes the id of a store from outside goes through `StoreLocator.current`, which follows a merged store. One that changes a save the user has goes through `changeSave`.
+- `clock.now()`, `idGenerator.newId()` and `tokenGenerator.generate()` are called before the scope, so that a re-run uses the same values.
 - Return plain data for the screen, not entities, when the screen shows less than the entity holds.
 
-### Rules inside `run`
+### Rules inside a scope
 
 - **`work` may run up to four times.** It has no effect outside the scope: no mail, no request, no upload, no counter. Do those before or after `run`.
 - **Await each call before one that depends on it.** Others may go at once with `Promise.all`, which also turns lookups of different records into one round trip (`domain/bookmark/userAttachments.ts`). Each call then takes effect as a whole, but in no promised order: a count next to an insert may or may not include it. A call still running when `work` returns is an error.
 - **Use `tx` only.** A method of `container.repositories` inside `work` is another scope: it does not see the writes of this one.
 - **`run` inside `run` throws `NestedUnitOfWork`.** Pass `tx` to a function that has to join the scope.
-- **An error `Result` does not roll back.** The writes before it are committed when `work` returns. To undo them, throw.
+- **An error `Result` does not roll back.** The writes before it are committed when `work` returns. To undo them, call `rollBack`, or throw in code that has no result to give.
 - **`Conflict` is not `VersionConflict`.** The first means that other scopes kept getting in the way; the second that the user decided on an old version.
 
 A single read or write needs no `run`: call the method on `container.repositories`.

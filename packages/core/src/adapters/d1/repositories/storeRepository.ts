@@ -139,6 +139,13 @@ export function createStoreRepository(scope: Scope): StoreRepository {
       return store?.kind === "merged" ? null : store;
     },
 
+    findManyByIds: async (ids) => {
+      const rows = await Promise.all(
+        ids.map((id) => scope.lookup(stores, { id })),
+      );
+      return rows.filter((row) => row !== undefined).map(toStore);
+    },
+
     listListedInBounds: async (bounds, center, categories, limit) => {
       const count = limitWithin(limit, 500);
       const rows = await scope.read((db) =>

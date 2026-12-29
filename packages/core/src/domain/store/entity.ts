@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { OwnerIdentity } from "@repo/core/domain/shared/actor";
 import type { StoreId } from "@repo/core/domain/shared/id";
 import type { Instant } from "@repo/core/domain/shared/instant";
+import { RegistrationPolicy } from "./registrationPolicy";
 import type {
   Category,
   ImageKey,
@@ -81,6 +82,14 @@ const isOneOf = <T extends string>(
   value: string,
 ): value is T => (values as readonly string[]).includes(value);
 
+/** What the people who saved a store see of its state. */
+export type SavedStatus =
+  | "listed"
+  | "closed"
+  | "withdrawn"
+  | "awaiting"
+  | "rejected";
+
 export type PublicStore = PublishedStore &
   Readonly<{ status: { kind: "listed" | "closed" } }>;
 
@@ -93,6 +102,43 @@ export const Store = {
   isPublic: (store: Store): store is PublicStore =>
     store.kind === "published" &&
     (store.status.kind === "listed" || store.status.kind === "closed"),
+
+  /** Whether a user may add the store to the saves. */
+  isSavable: (store: Store): boolean =>
+    store.kind === "draft"
+      ? store.status.kind !== "rejected"
+      : Store.isPublic(store),
+
+  savedStatus: (store: LiveStore): SavedStatus => {
+    if (store.kind === "published") return store.status.kind;
+    return store.status.kind === "rejected" ? "rejected" : "awaiting";
+  },
+
+  placeOf: (store: LiveStore): Place | null => {
+    if (store.kind === "published") return store.place;
+    return store.status.kind === "awaitingAddress" ? null : store.status.place;
+  },
+
+  /**
+   * Lists a store that awaits confirmation once it meets the registration
+   * policy. Returns any other store as it is.
+   */
+  reconsider: (store: LiveStore, saverCount: number): LiveStore => {
+    if (store.kind !== "draft" || store.status.kind !== "awaitingConfirmation")
+      return store;
+    const { name, favored } = store;
+    const facts = { name, place: store.status.place, favored };
+    return RegistrationPolicy.decide(facts, saverCount) === "listed" &&
+      RegistrationPolicy.hasListingFacts(facts)
+      ? {
+          ...store,
+          ...facts,
+          kind: "published",
+          status: { kind: "listed", review: "awaitingReview" },
+          ownership: null,
+        }
+      : store;
+  },
 
   googleMapsUrl: ({ name, place }: PublishedStore): string =>
     `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name} ${place.address}`)}`,

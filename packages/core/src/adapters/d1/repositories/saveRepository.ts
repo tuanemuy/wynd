@@ -74,6 +74,17 @@ export function createSaveRepository(scope: Scope): SaveRepository {
       return rows.map(toSave);
     },
 
+    listByStore: async (storeId) => {
+      const rows = await scope.read((db) =>
+        db
+          .select()
+          .from(saves)
+          .where(eq(saves.storeId, storeId))
+          .orderBy(asc(saves.userId)),
+      );
+      return rows.map(toSave);
+    },
+
     countByStore: async (storeId) => {
       const counts = await scope.read((db) =>
         db

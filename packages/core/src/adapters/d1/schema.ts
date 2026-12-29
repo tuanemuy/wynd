@@ -47,6 +47,18 @@ export const users = sqliteTable(
   ],
 );
 
+export const userSessions = sqliteTable(
+  "user_sessions",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: instant("created_at").notNull(),
+  },
+  (table) => [index("user_sessions_user").on(table.userId)],
+);
+
 export const loginLinks = sqliteTable("login_links", {
   tokenHash: text("token_hash").primaryKey(),
   email: text("email").notNull(),

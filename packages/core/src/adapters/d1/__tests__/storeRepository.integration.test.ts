@@ -265,6 +265,34 @@ describe("StoreRepository", () => {
     expect(await stores.findByLinkKey(b.key)).toBeNull();
   });
 
+  it("TC-ports-storeRepository-27 finds stores in the order of the ids", async () => {
+    const [A, B] = [publishedStore(1), publishedStore(2)];
+    for (const store of [A, B, publishedStore(3)]) await addStore(store);
+    const C = { ...mergedStore(3, 1), version: 2 };
+    unwrap(await stores.save(C, 1));
+    expect(await stores.findManyByIds([id3, storeId(9), id1, id2])).toEqual([
+      C,
+      A,
+      B,
+    ]);
+  });
+
+  it("TC-ports-storeRepository-28 finds nothing for no ids", async () => {
+    await addStore(publishedStore(1));
+    expect(await stores.findManyByIds([])).toEqual([]);
+  });
+
+  it("TC-ports-storeRepository-29 finds nothing for unknown ids", async () => {
+    await addStore(publishedStore(1));
+    expect(await stores.findManyByIds([storeId(8), storeId(9)])).toEqual([]);
+  });
+
+  it("finds more stores than a statement has parameters", async () => {
+    await addStore(publishedStore(1));
+    const ids = Array.from({ length: 300 }, (_, i) => storeId(i + 1));
+    expect(await stores.findManyByIds(ids)).toEqual([publishedStore(1)]);
+  });
+
   it("TC-ports-storeRepository-36 lists only listed stores", async () => {
     await add(
       publishedStore(1, "A", { place: place(35.5, 139.6) }, AWAITING_REVIEW),

@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import type { User, UserSession } from "@repo/core/domain/account/entity";
+import type { TokenHash } from "@repo/core/domain/account/valueObject";
+import type { UserId } from "@repo/core/domain/shared/id";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   at,
+  email,
   failure,
   guest,
   loginLink,
@@ -14,7 +18,7 @@ import {
   userId,
 } from "./fixtures";
 
-const { users, loginLinks } = repositories;
+const { users, sessions, loginLinks } = repositories;
 
 const [u1, u2] = [userId(1), userId(2)];
 
@@ -57,26 +61,170 @@ describe("UserRepository", () => {
     expect(await users.findById(u1)).toEqual(first);
   });
 
-  // The rows that also call `findByEmail` or `update` come with those methods.
-  it("refuses a second account with an email, also when they race", async () => {
-    const both = [
-      member(1, "a@example.com"),
-      member(2, "a@example.com"),
-    ] as const;
+  const A = "a@example.com";
+  const B = "b@example.com";
+  const [a, b] = [email(A), email(B)];
+  const add = async (...given: User[]) => {
+    for (const user of given) unwrapVoid(await users.insert(user));
+  };
+
+  it("TC-ports-userRepository-02 adds an account", async () => {
+    expect(await users.insert(member(1, A))).toEqual(OK);
+    expect(await users.findById(u1)).toEqual(member(1, A));
+    expect(await users.findByEmail(a)).toEqual(member(1, A));
+  });
+
+  it("TC-ports-userRepository-04 finds no user where there is none", async () => {
+    expect(await users.findById(u1)).toBeNull();
+    expect(await users.findByEmail(a)).toBeNull();
+  });
+
+  it("TC-ports-userRepository-05 finds no guest by email", async () => {
+    await add(guest(1));
+    expect(await users.findByEmail(a)).toBeNull();
+  });
+
+  it("TC-ports-userRepository-07 refuses a second account with an email", async () => {
+    await add(member(1, A));
+    expect(await users.insert(member(2, A))).toEqual(failure("EmailConflict"));
+    expect(await users.findById(u2)).toBeNull();
+    expect(await users.findByEmail(a)).toEqual(member(1, A));
+  });
+
+  it("TC-ports-userRepository-09 refuses a taken id with another email", async () => {
+    await add(member(1, A));
+    expect(await users.insert(member(1, B))).toEqual(failure("DuplicateId"));
+    expect(await users.findById(u1)).toMatchObject({ email: A });
+    expect(await users.findByEmail(b)).toBeNull();
+  });
+
+  it("TC-ports-userRepository-10 lets one of two accounts take an email", async () => {
+    const both = [member(1, A), member(2, A)] as const;
     const { winner, loser, results } = await race(
       users.insert(both[0]),
       users.insert(both[1]),
     );
     expect(results[loser]).toEqual(failure("EmailConflict"));
-    expect(await users.findById(userId(winner + 1))).toEqual(both[winner]);
+    expect(await users.findByEmail(a)).toEqual(both[winner]);
     expect(await users.findById(userId(loser + 1))).toBeNull();
   });
 
-  it("frees the email of a deleted account", async () => {
-    unwrapVoid(await users.insert(member(1, "a@example.com")));
+  it("TC-ports-userRepository-11 turns a guest into an account", async () => {
+    await add(guest(1));
+    expect(await users.update(member(1, A))).toEqual(OK);
+    expect(await users.findById(u1)).toEqual(member(1, A));
+    expect(await users.findByEmail(a)).toEqual(member(1, A));
+  });
+
+  it("TC-ports-userRepository-12 changes an email", async () => {
+    await add(member(1, A));
+    expect(await users.update(member(1, B))).toEqual(OK);
+    expect(await users.findByEmail(b)).toEqual(member(1, B));
+    expect(await users.findByEmail(a)).toBeNull();
+  });
+
+  it("TC-ports-userRepository-13 changes a role and keeps the email", async () => {
+    await add(member(1, A));
+    expect(await users.update(member(1, A, { role: "admin" }))).toEqual(OK);
+    expect(await users.findById(u1)).toMatchObject({ role: "admin" });
+  });
+
+  it("TC-ports-userRepository-14 refuses to update an unknown user", async () => {
+    expect(await users.update(guest(1))).toEqual(failure("NotFound"));
+    expect(await users.findById(u1)).toBeNull();
+  });
+
+  it("TC-ports-userRepository-15 refuses an update to a taken email", async () => {
+    await add(member(1, A), guest(2));
+    expect(await users.update(member(2, A))).toEqual(failure("EmailConflict"));
+    expect(await users.findById(u2)).toEqual(guest(2));
+    expect(await users.findByEmail(a)).toEqual(member(1, A));
+  });
+
+  it("TC-ports-userRepository-16 lets the last update win", async () => {
+    await add(member(1, A));
+    const read = await users.findById(u1);
+    if (read?.kind !== "member") throw new Error("Expected an account");
+    expect(await users.update({ ...read, role: "admin" })).toEqual(OK);
+    expect(await users.update(read)).toEqual(OK);
+    expect(await users.findById(u1)).toMatchObject({ role: "member" });
+  });
+
+  it("TC-ports-userRepository-17 deletes an account", async () => {
+    await add(member(1, A));
     expect(await users.delete(u1)).toBe(true);
     expect(await users.findById(u1)).toBeNull();
-    expect(await users.insert(member(2, "a@example.com"))).toEqual(OK);
+    expect(await users.findByEmail(a)).toBeNull();
+  });
+
+  it("TC-ports-userRepository-19 frees the email of a deleted account", async () => {
+    await add(member(1, A));
+    await users.delete(u1);
+    expect(await users.insert(member(2, A))).toEqual(OK);
+    expect(await users.findByEmail(a)).toEqual(member(2, A));
+  });
+
+  it("TC-ports-userRepository-21 reports an unknown user before a taken email", async () => {
+    await add(member(1, A));
+    expect(await users.update(member(2, A))).toEqual(failure("NotFound"));
+    expect(await users.findById(u2)).toBeNull();
+    expect(await users.findByEmail(a)).toEqual(member(1, A));
+  });
+});
+
+describe("UserSessionRepository", () => {
+  const [h1, h2, h3] = [tokenHash("h1"), tokenHash("h2"), tokenHash("h3")];
+  const session = (hash: TokenHash, user: UserId): UserSession => ({
+    tokenHash: hash,
+    userId: user,
+    createdAt: at("10:00"),
+  });
+
+  beforeEach(async () => {
+    for (const n of [1, 2]) unwrapVoid(await users.insert(guest(n)));
+  });
+
+  it("TC-ports-userSessionRepository-01 adds a session", async () => {
+    await sessions.insert(session(h1, u1));
+    expect(await sessions.find(h1)).toEqual(session(h1, u1));
+  });
+
+  it("TC-ports-userSessionRepository-02 finds no unknown session", async () => {
+    expect(await sessions.find(h1)).toBeNull();
+  });
+
+  it("TC-ports-userSessionRepository-03 deletes one session", async () => {
+    await sessions.insert(session(h1, u1));
+    await sessions.insert(session(h2, u1));
+    await sessions.delete(h1);
+    expect(await sessions.find(h1)).toBeNull();
+    expect(await sessions.find(h2)).toEqual(session(h2, u1));
+  });
+
+  it("TC-ports-userSessionRepository-04 deletes an unknown session without an error", async () => {
+    await expect(sessions.delete(h1)).resolves.toBeUndefined();
+  });
+
+  it("TC-ports-userSessionRepository-05 deletes all sessions of a user", async () => {
+    await sessions.insert(session(h1, u1));
+    await sessions.insert(session(h2, u1));
+    await sessions.insert(session(h3, u2));
+    expect(await sessions.deleteByUser(u1)).toBe(2);
+    expect(await sessions.find(h1)).toBeNull();
+    expect(await sessions.find(h2)).toBeNull();
+    expect(await sessions.find(h3)).toEqual(session(h3, u2));
+  });
+
+  it("TC-ports-userSessionRepository-06 leaves the sessions of others", async () => {
+    await sessions.insert(session(h1, u2));
+    expect(await sessions.deleteByUser(u1)).toBe(0);
+    expect(await sessions.find(h1)).toEqual(session(h1, u2));
+  });
+
+  it("TC-ports-userSessionRepository-07 forgets a session at once", async () => {
+    await sessions.insert(session(h1, u1));
+    await sessions.deleteByUser(u1);
+    expect(await sessions.find(h1)).toBeNull();
   });
 });
 

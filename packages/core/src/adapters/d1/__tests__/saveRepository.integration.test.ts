@@ -228,6 +228,31 @@ describe("SaveRepository", () => {
     expect(visits).toHaveLength(2);
     expect(visits).toEqual(expect.arrayContaining([v1, v2]));
   });
+
+  it("TC-ports-saveRepository-22 lists nothing for a store without saves", async () => {
+    expect(await saves.listByStore(st1)).toEqual([]);
+  });
+
+  it("TC-ports-saveRepository-23 lists the save of a store", async () => {
+    await add(A);
+    expect(await saves.listByStore(st1)).toEqual([A]);
+  });
+
+  it("TC-ports-saveRepository-24 lists the saves of one store only", async () => {
+    const [B, C] = [save(2, 1), save(3, 1)];
+    await add(A, B, C, save(1, 2));
+    const listed = await saves.listByStore(st1);
+    expect(listed).toHaveLength(3);
+    expect(listed).toEqual(expect.arrayContaining([A, B, C]));
+  });
+
+  it("TC-ports-saveRepository-28 lists an updated save at once", async () => {
+    await add(A);
+    const updated = { ...A, memo: memo("また行く") };
+    unwrapVoid(await saves.update(updated));
+    expect(await saves.listByUser(u1)).toEqual([updated]);
+    expect(await saves.listByStore(st1)).toEqual([updated]);
+  });
 });
 
 describe("UserAttachments", () => {

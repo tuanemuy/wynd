@@ -11,6 +11,8 @@ export interface SaveRepository {
   find(userId: UserId, storeId: StoreId): Promise<Save | null>;
   /** Newest `savedAt` first, then by `storeId`. */
   listByUser(userId: UserId): Promise<Save[]>;
+  /** In no promised order. */
+  listByStore(storeId: StoreId): Promise<Save[]>;
   countByStore(storeId: StoreId): Promise<SaveCounts>;
   insert(save: Save): Promise<Result<void, AlreadySaved>>;
   /**

@@ -8,6 +8,7 @@ import { createR2ImageStorage } from "@repo/core/adapters/r2/imageStorage";
 import { createR2MapArchive } from "@repo/core/adapters/r2/mapArchive";
 import { SystemClock } from "@repo/core/adapters/system/clock";
 import { UuidV7Generator } from "@repo/core/adapters/system/idGenerator";
+import { RandomTokenGenerator } from "@repo/core/adapters/system/tokenGenerator";
 import { content } from "@repo/core/config";
 import { ConsoleLogger } from "../ports/logger";
 import type { Container } from "./types";
@@ -25,6 +26,7 @@ export function createContainer(env: ServerEnv): Container {
     config: { ...content, appUrl: env.APP_URL },
     clock: SystemClock,
     idGenerator: UuidV7Generator,
+    tokenGenerator: RandomTokenGenerator,
     logger: ConsoleLogger,
     images: createR2ImageStorage(env.IMAGES),
     places: createD1PlaceDirectory(env.DB, ConsoleLogger),
