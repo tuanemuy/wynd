@@ -18,6 +18,7 @@ declare global {
       APP_URL: string;
       LINK_PROFILE_SOURCE: string;
       MAILER: string;
+      OWNER_IDENTITY_PROVIDER: string;
       MIGRATIONS: D1Migration[];
     }
   }

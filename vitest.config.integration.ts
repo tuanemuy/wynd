@@ -52,6 +52,7 @@ export default defineConfig({
           APP_URL: "http://localhost:3000",
           LINK_PROFILE_SOURCE: "sample",
           MAILER: "sample",
+          OWNER_IDENTITY_PROVIDER: "sample",
         },
       },
     }),

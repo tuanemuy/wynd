@@ -1,5 +1,7 @@
 import type { LoginLinkRepository } from "@repo/core/domain/account/ports/loginLinkRepository";
 import type { Mailer } from "@repo/core/domain/account/ports/mailer";
+import type { OwnerIdentityProvider } from "@repo/core/domain/account/ports/ownerIdentityProvider";
+import type { OwnerSessionRepository } from "@repo/core/domain/account/ports/ownerSessionRepository";
 import type { TokenGenerator } from "@repo/core/domain/account/ports/tokenGenerator";
 import type { UserRepository } from "@repo/core/domain/account/ports/userRepository";
 import type { UserSessionRepository } from "@repo/core/domain/account/ports/userSessionRepository";
@@ -25,6 +27,7 @@ import type { Logger } from "../ports/logger";
 import type { Mailbox } from "../ports/mailbox";
 import type { MapArchive } from "../ports/mapArchive";
 import type { RateLimiter } from "../ports/rateLimiter";
+import type { SampleSignIn } from "../ports/sampleSignIn";
 
 export type AppConfig = Readonly<{
   appUrl: string;
@@ -41,6 +44,7 @@ export type Repositories = Readonly<{
   users: UserRepository;
   sessions: UserSessionRepository;
   loginLinks: LoginLinkRepository;
+  ownerSessions: OwnerSessionRepository;
   reports: ReportRepository;
   surveys: SurveyRepository;
 }>;
@@ -74,6 +78,9 @@ export type Container = Readonly<{
   mailer: Mailer;
   /** What the made-up mailer kept. `null` with the real one. */
   mailbox: Mailbox | null;
+  ownerIdentities: OwnerIdentityProvider;
+  /** The made-up page to sign in on. `null` with the real service. */
+  sampleSignIn: SampleSignIn | null;
   images: ImageStorage;
   profiles: LinkProfileSource;
   places: PlaceDirectory;

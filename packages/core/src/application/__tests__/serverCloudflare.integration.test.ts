@@ -8,6 +8,7 @@ const DEPLOYED = {
   APP_URL: "https://wynd.example",
   MAILER: "cloudflare",
   MAIL_FROM: "noreply@wynd.example",
+  OWNER_IDENTITY_PROVIDER: "none",
 };
 /** Everything but what the test is about. */
 const WITHOUT_PROFILES = { ...DEPLOYED, LINK_PROFILE_SOURCE: "none" };
@@ -87,5 +88,63 @@ describe("the mailer", () => {
   it("lets no one read the mails once deployed", () => {
     expect(createContainer(WITHOUT_PROFILES).mailbox).toBeNull();
     expect(createContainer(env).mailbox).not.toBeNull();
+  });
+});
+
+describe("the sign-in of owners", () => {
+  const CALLBACK = "https://wynd.example/owner/callback";
+  const APP = {
+    META_APP_ID: "123",
+    META_APP_SECRET: "secret",
+    META_LOGIN_CONFIG_ID: "456",
+  };
+  const startWith = (settings: Partial<ServerEnv>) =>
+    createContainer({ ...WITHOUT_PROFILES, ...settings } as ServerEnv);
+
+  it("does not let anyone make up an account once deployed", () => {
+    expect(() => startWith({ OWNER_IDENTITY_PROVIDER: "sample" })).toThrow(
+      "only for local use",
+    );
+    expect(startWith({}).sampleSignIn).toBeNull();
+  });
+
+  it.each(Object.keys(APP))("does not start without %s", (missing) => {
+    expect(() =>
+      startWith({
+        OWNER_IDENTITY_PROVIDER: "instagram",
+        ...APP,
+        [missing]: "",
+      }),
+    ).toThrow("META_APP_ID, META_APP_SECRET and META_LOGIN_CONFIG_ID");
+  });
+
+  it("does not start with a service that does not exist", () => {
+    expect(() => startWith({ OWNER_IDENTITY_PROVIDER: "" })).toThrow(
+      "OWNER_IDENTITY_PROVIDER",
+    );
+  });
+
+  it("comes back to the app at its own URL", () => {
+    const { ownerIdentities, sampleSignIn } = startWith({
+      OWNER_IDENTITY_PROVIDER: "instagram",
+      ...APP,
+    });
+    const url = new URL(ownerIdentities.authorizationUrl("instagram", "s"));
+    expect(url.searchParams.get("redirect_uri")).toBe(CALLBACK);
+    expect(url.searchParams.get("client_id")).toBe("123");
+    expect(url.searchParams.get("config_id")).toBe("456");
+    expect(sampleSignIn).toBeNull();
+  });
+
+  it("starts without a service, which then is out of reach", async () => {
+    const { ownerIdentities } = startWith({});
+    const url = ownerIdentities.authorizationUrl("instagram", "s 1");
+    expect(url).toBe(`${CALLBACK}?error=unavailable&state=s+1`);
+    expect(
+      await ownerIdentities.exchange("instagram", {
+        kind: "error",
+        error: "unavailable",
+      }),
+    ).toEqual({ ok: false, error: { kind: "ProviderUnavailable" } });
   });
 });

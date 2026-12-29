@@ -55,6 +55,11 @@ describe.each([
     expect(source).toBe(file === "wrangler.toml" ? "sample" : "instagram");
   });
 
+  it("lets owners sign in on a made-up page only locally", () => {
+    const [, provider] = /^OWNER_IDENTITY_PROVIDER = "(\w+)"/m.exec(toml) ?? [];
+    expect(provider).toBe(file === "wrangler.toml" ? "sample" : "instagram");
+  });
+
   it("mails only once deployed, from the one address it may use", () => {
     const [, mailer] = /^MAILER = "(\w+)"/m.exec(toml) ?? [];
     const [, from] = /^MAIL_FROM = "(.+)"/m.exec(toml) ?? [];

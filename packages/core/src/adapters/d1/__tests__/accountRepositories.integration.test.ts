@@ -1,9 +1,11 @@
 import type {
   LoginLink,
+  OwnerSession,
   User,
   UserSession,
 } from "@repo/core/domain/account/entity";
 import type { TokenHash } from "@repo/core/domain/account/valueObject";
+import type { OwnerActor } from "@repo/core/domain/shared/actor";
 import type { UserId } from "@repo/core/domain/shared/id";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -22,7 +24,7 @@ import {
   userId,
 } from "./fixtures";
 
-const { users, sessions, loginLinks } = repositories;
+const { users, sessions, loginLinks, ownerSessions } = repositories;
 
 const [u1, u2] = [userId(1), userId(2)];
 
@@ -360,6 +362,106 @@ describe("LoginLinkRepository", () => {
     await expect(loginLinks.deleteStale(at("10:00"), 1001)).rejects.toThrow(
       "limit",
     );
+    expect(await kept("h1")).toEqual(["h1"]);
+  });
+});
+
+describe("OwnerSessionRepository", () => {
+  const O1 = {
+    identity: { provider: "instagram", accountId: "17841400000000001" },
+    handle: "cafe_wynd",
+  } as OwnerActor;
+  const session = (
+    hash: string,
+    expiresAt: Date,
+    createdAt = new Date(expiresAt.getTime() - 60_000),
+  ): OwnerSession => ({
+    tokenHash: tokenHash(hash),
+    owner: O1,
+    createdAt,
+    expiresAt,
+  });
+  const add = (...added: OwnerSession[]) =>
+    Promise.all(added.map((one) => ownerSessions.insert(one)));
+  const kept = async (...hashes: string[]) => {
+    const found = await Promise.all(
+      hashes.map((hash) => ownerSessions.find(tokenHash(hash))),
+    );
+    return hashes.filter((_, index) => found[index]);
+  };
+
+  it("TC-ports-ownerSessionRepository-01 adds a session", async () => {
+    const added = session("h1", at("22:00"), at("10:00"));
+    await ownerSessions.insert(added);
+    expect(await ownerSessions.find(tokenHash("h1"))).toEqual(added);
+  });
+
+  it("TC-ports-ownerSessionRepository-02 finds no unknown session", async () => {
+    expect(await ownerSessions.find(tokenHash("h1"))).toBeNull();
+  });
+
+  it("TC-ports-ownerSessionRepository-03 finds a session that expired", async () => {
+    const past = session("h1", new Date("2020-01-01T10:00:00.000Z"));
+    await ownerSessions.insert(past);
+    expect(await ownerSessions.find(tokenHash("h1"))).toEqual(past);
+  });
+
+  it("TC-ports-ownerSessionRepository-04 deletes those that are no longer active", async () => {
+    await add(
+      session("h2", at("09:59")),
+      session("h3", at("10:00")),
+      session("h4", at("10:01")),
+    );
+    expect(await ownerSessions.deleteExpired(at("10:00"), 1000)).toBe(2);
+    expect(await kept("h2", "h3", "h4")).toEqual(["h4"]);
+  });
+
+  it("TC-ports-ownerSessionRepository-05 keeps an active session", async () => {
+    await add(session("h1", at("11:00")));
+    expect(await ownerSessions.deleteExpired(at("10:00"), 1000)).toBe(0);
+    expect(await kept("h1")).toEqual(["h1"]);
+  });
+
+  it("TC-ports-ownerSessionRepository-06 deletes nothing where there is nothing", async () => {
+    expect(await ownerSessions.deleteExpired(at("10:00"), 1000)).toBe(0);
+  });
+
+  it("TC-ports-ownerSessionRepository-07 deletes one session", async () => {
+    await add(session("h1", at("09:00")));
+    expect(await ownerSessions.deleteExpired(at("10:00"), 1)).toBe(1);
+    expect(await kept("h1")).toEqual([]);
+  });
+
+  it("TC-ports-ownerSessionRepository-08 deletes as many as the limit", async () => {
+    const hashes = ["h1", "h2", "h3"];
+    await add(...hashes.map((hash) => session(hash, at("09:00"))));
+    expect(await ownerSessions.deleteExpired(at("10:00"), 3)).toBe(3);
+    expect(await kept(...hashes)).toEqual([]);
+  });
+
+  it("TC-ports-ownerSessionRepository-09 goes on where the limit stopped it", async () => {
+    const hashes = ["h1", "h2", "h3", "h4"];
+    await add(...hashes.map((hash) => session(hash, at("09:00"))));
+    await add(session("h9", at("11:00")));
+    expect(await ownerSessions.deleteExpired(at("10:00"), 3)).toBe(3);
+    expect(await ownerSessions.deleteExpired(at("10:00"), 3)).toBe(1);
+    expect(await kept(...hashes, "h9")).toEqual(["h9"]);
+  });
+
+  it("TC-ports-ownerSessionRepository-10 deletes 1000 sessions at once", async () => {
+    const hashes = Array.from({ length: 1001 }, (_, index) => `h${index}`);
+    await add(...hashes.map((hash) => session(hash, at("09:00"))));
+    expect(await ownerSessions.deleteExpired(at("10:00"), 1000)).toBe(1000);
+    expect(await ownerSessions.deleteExpired(at("10:00"), 1000)).toBe(1);
+  });
+
+  it("TC-ports-ownerSessionRepository-11 refuses a limit over 1000", async () => {
+    await add(session("h1", at("09:00")));
+    for (const limit of [0, 1001]) {
+      await expect(
+        ownerSessions.deleteExpired(at("10:00"), limit),
+      ).rejects.toThrow("limit");
+    }
     expect(await kept("h1")).toEqual(["h1"]);
   });
 });

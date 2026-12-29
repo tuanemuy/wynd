@@ -27,6 +27,8 @@ APP_URL = "http://localhost:3000"
 LINK_PROFILE_SOURCE = "sample"
 # Keeps the mails instead of sending them: GET /dev/mails?to=<address>
 MAILER = "sample"
+# Owners sign in on a made-up page: /dev/instagram
+OWNER_IDENTITY_PROVIDER = "sample"
 
 [[d1_databases]]
 binding = "DB"

@@ -8,6 +8,7 @@ import { createSaverCounter } from "@repo/core/domain/bookmark/saverCounter";
 import { createStoreAttachments } from "@repo/core/domain/bookmark/storeAttachments";
 import { createUserAttachments } from "@repo/core/domain/bookmark/userAttachments";
 import { createLoginLinkRepository } from "./repositories/loginLinkRepository";
+import { createOwnerSessionRepository } from "./repositories/ownerSessionRepository";
 import { createReportRepository } from "./repositories/reportRepository";
 import { createSaveRepository } from "./repositories/saveRepository";
 import { createStoreRepository } from "./repositories/storeRepository";
@@ -38,6 +39,7 @@ export function createD1Repositories(d1: D1Database): Repositories {
     users: createRepository(d1, createUserRepository),
     sessions: createRepository(d1, createUserSessionRepository),
     loginLinks: createRepository(d1, createLoginLinkRepository),
+    ownerSessions: createRepository(d1, createOwnerSessionRepository),
     reports: createRepository(d1, createReportRepository),
     surveys: createRepository(d1, createSurveyRepository),
   };

@@ -22,12 +22,12 @@ export type StoreFactsError =
   | DirectoryUnavailable;
 
 /**
- * Checks what was typed and finds where the address is, unless the store has it
+ * Checks what was typed and finds where the address is, unless `store` has it
  * already. Call it before the scope: it asks a service.
  */
 export async function resolveFacts(
   places: Pick<PlaceDirectory, "geocode">,
-  store: LiveStore,
+  store: LiveStore | null,
   input: StoreFactsInput,
 ): Promise<Result<StoreFacts, StoreFactsError>> {
   const name = StoreName.parse(input.name);
@@ -35,7 +35,7 @@ export async function resolveFacts(
   const parsed = Address.parse(input.address);
   if (!parsed.ok || !parsed.value) return err({ kind: "InvalidAddress" });
   const address = parsed.value;
-  const known = Store.locationFor(store, address);
+  const known = store && Store.locationFor(store, address);
   const found = known ? ok(known) : await places.geocode(address);
   if (!found.ok) return found;
   return found.value

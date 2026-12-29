@@ -28,6 +28,9 @@ APP_URL = "${APP_URL}"
 # Needs the secrets INSTAGRAM_USER_ID and INSTAGRAM_ACCESS_TOKEN. "none" asks
 # no service, and needs none.
 LINK_PROFILE_SOURCE = "instagram"
+# Needs the secrets META_APP_ID, META_APP_SECRET and META_LOGIN_CONFIG_ID
+# (docs/meta_app.md). "none" lets no owner in, and needs none.
+OWNER_IDENTITY_PROVIDER = "instagram"
 MAILER = "cloudflare"
 # An address of a domain that is set up for Email Service.
 MAIL_FROM = "noreply@maku-ja.com"

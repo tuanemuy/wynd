@@ -5,9 +5,8 @@ import type {
 } from "@repo/core/domain/store/ports/linkProfileSource";
 import { err, ok } from "@repo/core/lib/result";
 import { z } from "zod";
+import { askGraph, GRAPH_API } from "./graphApi";
 
-const GRAPH_API = "https://graph.facebook.com/v27.0";
-const TIMEOUT_MS = 10_000;
 /**
  * What the Graph API answers for a username that is not that of a professional
  * account. Its reference does not list these numbers.
@@ -27,13 +26,6 @@ const foundSchema = z.object({
     profile_picture_url: z.string().nullish(),
   }),
 });
-const failedSchema = z.object({
-  error: z.object({
-    code: z.number(),
-    error_subcode: z.number().optional(),
-  }),
-});
-
 const NOT_PROFESSIONAL: LinkProfile = {
   displayName: null,
   bio: null,
@@ -47,8 +39,6 @@ export function createInstagramLinkProfileSource(
   logger: Logger,
   baseUrl: string = GRAPH_API,
 ): LinkProfileSource {
-  // The URL holds the token, so neither it nor an error that may name it is
-  // ever logged.
   const unavailable = (reason: Readonly<Record<string, unknown>>) => {
     logger.warn("Instagram did not answer about an account", reason);
     return err({ kind: "SourceUnavailable" } as const);
@@ -64,38 +54,28 @@ export function createInstagramLinkProfileSource(
       );
       url.searchParams.set("access_token", accessToken);
 
-      let status: number;
-      let answer: unknown;
-      try {
-        const response = await fetch(url, {
-          redirect: "error",
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-        });
-        status = response.status;
-        answer = await response.json();
-      } catch (error) {
-        const name = error instanceof Error ? error.name : "unknown";
-        return unavailable({ reason: name });
+      const answer = await askGraph(url, foundSchema);
+      switch (answer.kind) {
+        case "found": {
+          const { name, biography, profile_picture_url } =
+            answer.value.business_discovery;
+          return ok({
+            displayName: name || null,
+            bio: biography || null,
+            iconUrl: profile_picture_url || null,
+            professional: true,
+          });
+        }
+        case "failed": {
+          const { status, code, subcode } = answer;
+          return code === UNKNOWN_ACCOUNT.code &&
+            subcode === UNKNOWN_ACCOUNT.subcode
+            ? ok(NOT_PROFESSIONAL)
+            : unavailable({ status, code, subcode });
+        }
+        case "none":
+          return unavailable(answer.reason);
       }
-
-      const found = foundSchema.safeParse(answer);
-      if (found.success) {
-        const { name, biography, profile_picture_url } =
-          found.data.business_discovery;
-        return ok({
-          displayName: name || null,
-          bio: biography || null,
-          iconUrl: profile_picture_url || null,
-          professional: true,
-        });
-      }
-      const failed = failedSchema.safeParse(answer);
-      if (!failed.success) return unavailable({ status });
-      const { code, error_subcode } = failed.data.error;
-      return code === UNKNOWN_ACCOUNT.code &&
-        error_subcode === UNKNOWN_ACCOUNT.subcode
-        ? ok(NOT_PROFESSIONAL)
-        : unavailable({ status, code, subcode: error_subcode });
     },
   };
 }

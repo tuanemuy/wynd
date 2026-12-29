@@ -1,4 +1,5 @@
 import { REPORT_KINDS, REPORT_STATUSES } from "@repo/core/domain/report/entity";
+import type { OwnerProvider } from "@repo/core/domain/shared/actor";
 import { CATEGORIES } from "@repo/core/domain/store/valueObject";
 import { sql } from "drizzle-orm";
 import {
@@ -65,6 +66,15 @@ export const loginLinks = sqliteTable("login_links", {
   requestedAt: instant("requested_at").notNull(),
   expiresAt: instant("expires_at").notNull(),
   usedAt: instant("used_at"),
+});
+
+export const ownerSessions = sqliteTable("owner_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  provider: text("provider").$type<OwnerProvider>().notNull(),
+  accountId: text("account_id").notNull(),
+  handle: text("handle").notNull(),
+  createdAt: instant("created_at").notNull(),
+  expiresAt: instant("expires_at").notNull(),
 });
 
 /**

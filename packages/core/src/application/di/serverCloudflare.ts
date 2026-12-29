@@ -12,7 +12,9 @@ import {
 } from "@repo/core/adapters/d1/persistence";
 import { createD1PlaceDirectory } from "@repo/core/adapters/d1/placeDirectory";
 import { createInstagramLinkProfileSource } from "@repo/core/adapters/instagram/linkProfileSource";
+import { createInstagramOwnerIdentityProvider } from "@repo/core/adapters/instagram/ownerIdentityProvider";
 import { NoLinkProfileSource } from "@repo/core/adapters/none/linkProfileSource";
+import { createNoOwnerIdentityProvider } from "@repo/core/adapters/none/ownerIdentityProvider";
 import { createR2ImageStorage } from "@repo/core/adapters/r2/imageStorage";
 import { createR2MapArchive } from "@repo/core/adapters/r2/mapArchive";
 import { createSampleLinkProfileSource } from "@repo/core/adapters/sample/linkProfileSource";
@@ -20,11 +22,16 @@ import {
   createSampleMailbox,
   type SampleMailbox,
 } from "@repo/core/adapters/sample/mailer";
+import {
+  createSampleOwnerIdentities,
+  type SampleOwnerIdentities,
+} from "@repo/core/adapters/sample/ownerIdentityProvider";
 import { SystemClock } from "@repo/core/adapters/system/clock";
 import { UuidV7Generator } from "@repo/core/adapters/system/idGenerator";
 import { RandomTokenGenerator } from "@repo/core/adapters/system/tokenGenerator";
 import { content } from "@repo/core/config";
 import type { LinkProfileSource } from "@repo/core/domain/store/ports/linkProfileSource";
+import { ownerCallbackUrlOf } from "@repo/core/lib/ownerUrl";
 import { ConsoleLogger } from "../ports/logger";
 import type { Container } from "./types";
 
@@ -52,6 +59,15 @@ export type ServerEnv = Readonly<{
   /** Secrets, for "instagram". */
   INSTAGRAM_USER_ID?: string;
   INSTAGRAM_ACCESS_TOKEN?: string;
+  /**
+   * "instagram", "none" to let no owner in, or "sample" for a made-up page to
+   * sign in on, on a local machine.
+   */
+  OWNER_IDENTITY_PROVIDER: string;
+  /** Secrets, for "instagram": the app of Meta. */
+  META_APP_ID?: string;
+  META_APP_SECRET?: string;
+  META_LOGIN_CONFIG_ID?: string;
 }>;
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
@@ -115,6 +131,61 @@ function linkProfileSourceOf(env: ServerEnv): LinkProfileSource {
   }
 }
 
+/** The page that stands in for Instagram's, on a local machine. */
+const SAMPLE_SIGN_IN_PATH = "/dev/instagram";
+
+// Outlives the container of a request, as the mails do.
+let sampleOwnerIdentities: SampleOwnerIdentities | null = null;
+
+function ownerSignInOf(
+  env: ServerEnv,
+): Pick<Container, "ownerIdentities" | "sampleSignIn"> {
+  const callbackUrl = ownerCallbackUrlOf(env.APP_URL);
+  const { META_APP_ID, META_APP_SECRET, META_LOGIN_CONFIG_ID } = env;
+  switch (env.OWNER_IDENTITY_PROVIDER) {
+    case "sample":
+      assertLocal(env, "OWNER_IDENTITY_PROVIDER");
+      sampleOwnerIdentities ??= createSampleOwnerIdentities(
+        {
+          signInUrl: new URL(SAMPLE_SIGN_IN_PATH, env.APP_URL).href,
+          callbackUrl,
+        },
+        SystemClock,
+      );
+      return {
+        ownerIdentities: sampleOwnerIdentities.provider,
+        sampleSignIn: sampleOwnerIdentities,
+      };
+    case "instagram":
+      if (!META_APP_ID || !META_APP_SECRET || !META_LOGIN_CONFIG_ID) {
+        throw new Error(
+          "META_APP_ID, META_APP_SECRET and META_LOGIN_CONFIG_ID are not set",
+        );
+      }
+      return {
+        ownerIdentities: createInstagramOwnerIdentityProvider(
+          {
+            appId: META_APP_ID,
+            appSecret: META_APP_SECRET,
+            configId: META_LOGIN_CONFIG_ID,
+            redirectUri: callbackUrl,
+          },
+          ConsoleLogger,
+        ),
+        sampleSignIn: null,
+      };
+    case "none":
+      return {
+        ownerIdentities: createNoOwnerIdentityProvider(callbackUrl),
+        sampleSignIn: null,
+      };
+    default:
+      throw new Error(
+        'OWNER_IDENTITY_PROVIDER is not "instagram", "none" or "sample"',
+      );
+  }
+}
+
 export function createContainer(env: ServerEnv): Container {
   return {
     config: { ...content, appUrl: env.APP_URL },
@@ -128,6 +199,7 @@ export function createContainer(env: ServerEnv): Container {
     loginEmailLimiter: createRateLimiter(env.LOGIN_EMAIL_LIMITER),
     reportLimiter: createRateLimiter(env.REPORT_LIMITER),
     ...mailOf(env),
+    ...ownerSignInOf(env),
     images: createR2ImageStorage(env.IMAGES, ConsoleLogger),
     profiles: linkProfileSourceOf(env),
     places: createD1PlaceDirectory(env.DB, ConsoleLogger),

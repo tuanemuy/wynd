@@ -88,7 +88,6 @@ describe("resolveViewer", () => {
     });
   });
 
-  // The row for the token of a store owner comes with their sign-in.
   it("takes an unknown token for a visitor", async () => {
     await start();
     expect(await resolve(container.tokenGenerator.generate().token)).toEqual({

@@ -43,6 +43,13 @@
       "when": 1798527130630,
       "tag": "0005_admin_and_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798533644929,
+      "tag": "0006_owner_sessions",
+      "breakpoints": true
     }
   ]
 }
