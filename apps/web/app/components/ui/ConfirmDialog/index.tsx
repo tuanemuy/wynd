@@ -21,17 +21,16 @@ export function ConfirmDialog({
   /** Also called when the dialog closes in another way. */
   onCancel: () => void;
 }) {
-  const ref = useModal(open);
+  const modal = useModal(open, onCancel);
   const [titleId, textId] = [useId(), useId()];
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the browser closes a dialog on Escape
     <dialog
-      ref={ref}
+      {...modal}
       role="alertdialog"
       aria-labelledby={titleId}
       aria-describedby={textId}
-      onClose={onCancel}
       // The padding is on the child, so only the backdrop is the dialog itself.
       onClick={(event) => {
         if (event.target === event.currentTarget) onCancel();

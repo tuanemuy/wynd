@@ -31,12 +31,11 @@ type Props = Readonly<{
 
 /** Searches for a place to move the range to. Leaving it changes nothing. */
 export function SearchPanel({ open, ...props }: Props & { open: boolean }) {
-  const ref = useModal(open);
+  const modal = useModal(open, props.onClose);
   return (
     <dialog
-      ref={ref}
+      {...modal}
       aria-label="場所を検索"
-      onClose={props.onClose}
       className="m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-canvas text-ink"
     >
       {open ? <Search {...props} /> : null}

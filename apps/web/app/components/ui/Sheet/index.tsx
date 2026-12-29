@@ -19,15 +19,14 @@ export function Sheet({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const ref = useModal(open);
+  const modal = useModal(open, onClose);
   const titleId = useId();
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the browser closes a dialog on Escape
     <dialog
-      ref={ref}
+      {...modal}
       aria-labelledby={titleId}
-      onClose={onClose}
       // The padding is on the child, so only the backdrop is the dialog itself.
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
