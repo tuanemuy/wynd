@@ -215,6 +215,23 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       );
     });
 
+    it("TC-ports-placeDirectory-36 takes the ways to write an address for one", async () => {
+      const L = point(43.0588, 141.3548);
+      const directory = await setup.holdingAddresses({
+        [address("北海道札幌市中央区南一条西二丁目3")]: L,
+      });
+      for (const typed of [
+        "北海道札幌市中央区南1条西2丁目3",
+        "札幌市中央区南1条西2-3",
+        "北海道札幌市中央区南一条西二丁目3",
+      ]) {
+        expect(await directory.geocode(address(typed))).toEqual({
+          ok: true,
+          value: L,
+        });
+      }
+    });
+
     it("TC-ports-placeDirectory-29 hints at no category for another kind", async () => {
       const P3 = matchOf("p3", "渋谷区役所", "東京都渋谷区宇田川町1-1", null);
       expect(await lookUp([P1, P3], { name: "渋谷区役所" })).toEqual({

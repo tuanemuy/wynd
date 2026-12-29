@@ -1,3 +1,4 @@
+import { addressKey } from "@repo/core/adapters/d1/placeText";
 import { GeoPoint } from "@repo/core/domain/shared/geo";
 import type {
   LocationCandidate,
@@ -9,7 +10,8 @@ import { err, ok } from "@repo/core/lib/result";
 
 /**
  * Finds the locations whose label contains the query, the place that alone has
- * exactly the name and the address of the hint, and the given addresses. The
+ * exactly the name and the address of the hint, and the given addresses, however they
+ * are written. The
  * token of `searchArea` is where the next page starts.
  */
 export function createFakePlaceDirectory(
@@ -21,7 +23,11 @@ export function createFakePlaceDirectory(
     geocode: async (address) =>
       locations === "unavailable"
         ? err({ kind: "DirectoryUnavailable" })
-        : ok(addresses[address] ?? null),
+        : ok(
+            Object.entries(addresses).find(
+              ([known]) => addressKey(known) === addressKey(address),
+            )?.[1] ?? null,
+          ),
     lookup: async ({ name, address }) => {
       if (locations === "unavailable") {
         return err({ kind: "DirectoryUnavailable" });

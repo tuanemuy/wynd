@@ -10,11 +10,23 @@ const PREFECTURES =
   "北海道|(?:青森|岩手|宮城|秋田|山形|福島|茨城|栃木|群馬|埼玉|千葉|神奈川|新潟|富山|石川|福井|山梨|長野|岐阜|静岡|愛知|三重|滋賀|兵庫|奈良|和歌山|鳥取|島根|岡山|広島|山口|徳島|香川|愛媛|高知|福岡|佐賀|長崎|熊本|大分|宮崎|鹿児島|沖縄)県|東京都|京都府|大阪府";
 const PREFECTURE = new RegExp(`^(?:${PREFECTURES})`);
 const PREFECTURE_AT_END = new RegExp(`(?:${PREFECTURES})$`);
-const KANJI_BLOCK =
-  /(?:[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九])(?=丁目)/g;
+/**
+ * A number in the name of a street or of a town, which a block follows:
+ * "南1条西2-3", "東1線5" or "5番町9-1".
+ */
+const COUNTERS = "条|線|地割|区|番町|番丁";
+/**
+ * Kanji before what is also written with digits. The others belong to a name:
+ * "三軒茶屋", "六本木" or "八丁堀". So do those right after a block, such as
+ * "2-3四条ビル". No number of these is 100 or more.
+ */
+const KANJI_NUMBER = new RegExp(
+  `(?<!\\d(?:番地|番|号)?)(?:[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九])(?=${COUNTERS}|丁目|(?:丁|号)(?:\\d|$))`,
+  "g",
+);
 const KANJI_DIGITS = "〇一二三四五六七八九";
 
-/** "二十三" for example. Japanese blocks stay below 100. */
+/** "二十三" for example. */
 function fromKanji(numeral: string): string {
   const [tens, ones] = numeral.includes("十")
     ? numeral.split("十")
@@ -24,18 +36,30 @@ function fromKanji(numeral: string): string {
   return String((tens ? digit(tens) : 1) * 10 + (ones ? digit(ones) : 0));
 }
 
-/** Up to the block. "南1条西2-3" has a number in the name of its town. */
-const BLOCK =
-  /^(?:\D*\d+(?:条|線|地割|区|町))*\D*\d+(?:-\d+)*(?!-?\d|条|線|地割|区|町)/;
+/** Also "本通1丁目北3", where the town goes on after its 丁目. */
+const IN_NAME = `${COUNTERS}|町|丁目(?:[東西南北上下]町?|横町|大横|本通り)(?=\\d)`;
+/** Up to the block. */
+const BLOCK = new RegExp(
+  `^(?:\\D*\\d+(?:${IN_NAME}))*\\D*\\d+(?:-\\d+)*(?!-?\\d|${IN_NAME})`,
+);
 
-/** Writes the numbers of a block as "1-2-3". */
-const withPlainBlocks = (text: string) =>
+/**
+ * The one form of what an address can be written with: digits, "1-2-3" for a
+ * block, also for "1丁2-3" as in Sakai, "2丁目北7" also for "2北7-25", and "ケ"
+ * for the small one.
+ */
+const withPlainNumbers = (text: string) =>
   text
-    .replace(KANJI_BLOCK, fromKanji)
-    .replace(/(\d)(?:丁目|番地の|番地|番|号|[‐‑–—−ーの])(?=\d)/g, "$1-");
+    .replaceAll("ゖ", "け")
+    .replace(KANJI_NUMBER, fromKanji)
+    .replace(
+      /(\d)(?:(?:丁目|丁|番地|番|号)[-‐‑–—−ーの]?|[‐‑–—−ーの])(?=\d)/g,
+      "$1-",
+    )
+    .replace(/(?<![\d-])(\d+)-?(?=[東西南北]\d+-\d)/g, "$1丁目");
 
 const withoutPostalCode = (address: string) =>
-  withPlainBlocks(withoutSpaces(address)).replace(
+  withPlainNumbers(withoutSpaces(address)).replace(
     /^〒?\d{3}[-‐‑–—−ー]\d{4}/,
     "",
   );
@@ -90,7 +114,7 @@ export function isPartOfAddress(typed: string, full: string): boolean {
 
 /** Whether a text, such as the bio of an account, contains the address. */
 export function mentionsAddress(text: string, address: string): boolean {
-  const written = withPlainBlocks(
+  const written = withPlainNumbers(
     toSearchText(text)
       .replace(/\s+/g, " ")
       // Those in a block. The others may stand before an address.

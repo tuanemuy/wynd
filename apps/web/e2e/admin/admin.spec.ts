@@ -169,8 +169,11 @@ test("a listed store is corrected, closed, reopened and taken away", async ({
     .getByRole("button", { name: /店名・住所・カテゴリーを編集/ })
     .click();
   await page.getByLabel("店名").fill("直した店");
+  // The data has it as 「南一条西二丁目3」.
+  await page.getByLabel("住所").fill("札幌市中央区南1条西2-3");
   await button(page, "保存する").click();
   await expect(heading(page, "Listing review")).toBeVisible();
+  await expect(page.getByText("札幌市中央区南1条西2-3")).toBeVisible();
   await expect(page.getByText("直した店")).toBeVisible();
 
   await button(page, "掲載の変更").click();

@@ -124,7 +124,7 @@ pnpm db:apply:production
    cd -
    ```
 
-2. SQLにする
+2. SQLにする。住所の書き方をそろえた形も、ここで一緒に書き込む。そろえ方（`packages/core/src/adapters/d1/placeText.ts`）を変えた版を公開するときは、`addresses`と`places`のSQLを作り直して入れ直す。古い形のままの行は、住所から見つからない
 
    ```bash
    node apps/web/scripts/dataSql.ts addresses /tmp/wynd-data/addresses.csv > /tmp/wynd-data/addresses.sql
@@ -405,7 +405,7 @@ All are data that a deployment needs and the repository does not hold. [手順5]
 | Map | One PMTiles archive with the layers of the [Protomaps basemap](https://docs.protomaps.com/basemaps/layers), under the key `map.pmtiles` of the `MAP` bucket | Served in ranges at `/map/tiles.pmtiles`. The `attribution` of its metadata is shown on the map and the preview images |
 | Locations | CSV with the header `kind,label,reading,lat,lng` | `kind` is `area` or `station`, and `reading` is in kana or empty |
 | Places | Lines of JSON such as `{"id":"…","name":"Cafe Luna","address":"東京都渋谷区神南1-1-1","lat":35.664,"lng":139.699,"type":"food_and_drink/casual_eatery/cafe","links":["https://cafe-luna.example"]}` | The stores that a save by URL can find an address and a category for, and that a survey finds. `type` is the path of the [taxonomy of Overture](https://docs.overturemaps.org/guides/places/) or `null`. A store keeps `id` as its reference to the place |
-| Addresses | CSV with the header `address,lat,lng` | What an address that is typed for a store is located by, and what names the area of a survey. `address` starts with the prefecture and goes down to a block or finer. An address with a finer end gets the location of the block that it is in |
+| Addresses | CSV with the header `address,lat,lng` | What an address that is typed for a store is located by, and what names the area of a survey. `address` starts with the prefecture and goes down to a block or finer. An address with a finer end gets the location of the block that it is in. Numbers in kanji and in digits (`南一条西二丁目3`, `南1条西2-3`), `丁` for `丁目`, and `ケ` and `ヶ` are the same |
 
 To try real data on a local machine, take a small part of Japan. A whole country is too large for the local D1:
 
