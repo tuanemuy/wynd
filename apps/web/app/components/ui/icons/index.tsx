@@ -43,6 +43,14 @@ export const ListIcon = drawIcon(
   16,
 );
 export const BookmarkIcon = drawIcon(<path d="M5 3h14v18l-7-4.5L5 21Z" />, 16);
+export const BookmarkFilledIcon = drawIcon(
+  <path d="M5 3h14v18l-7-4.5L5 21Z" fill="currentColor" />,
+  16,
+);
+export const EditIcon = drawIcon(
+  <path d="M11.5 4H5.5a2 2 0 0 0-2 2v12.5a2 2 0 0 0 2 2H18a2 2 0 0 0 2-2V13M9 15l.8-3.6L18.3 3a1.5 1.5 0 0 1 2.1 0l.6.6a1.5 1.5 0 0 1 0 2.1l-8.4 8.4Z" />,
+  22,
+);
 export const LocationIcon = drawIcon(
   <>
     <path d="M12 21.5c-4-4-7-7.6-7-11.3a7 7 0 0 1 14 0c0 3.7-3 7.3-7 11.3Z" />

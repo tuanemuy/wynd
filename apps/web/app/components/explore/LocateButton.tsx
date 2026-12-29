@@ -54,7 +54,7 @@ export function LocateButton({
             ? "現在地が使えません。端末の設定で位置情報を許可してください。"
             : null
         }
-        onClose={() => setState("idle")}
+        onAction={() => setState("idle")}
       />
     </>
   );

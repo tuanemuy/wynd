@@ -1,9 +1,15 @@
 import { Link } from "@tanstack/react-router";
-import { type Icon, MapFilledIcon, MapIcon } from "@/components/ui/icons";
+import {
+  BookmarkFilledIcon,
+  BookmarkIcon,
+  type Icon,
+  MapFilledIcon,
+  MapIcon,
+} from "@/components/ui/icons";
 
 type Entry = Readonly<{
   label: string;
-  to: "/";
+  to: "/" | "/saves";
   icon: Icon;
   currentIcon: Icon;
 }>;
@@ -14,6 +20,12 @@ const ENTRIES = {
     to: "/",
     icon: MapIcon,
     currentIcon: MapFilledIcon,
+  },
+  saves: {
+    label: "保存",
+    to: "/saves",
+    icon: BookmarkIcon,
+    currentIcon: BookmarkFilledIcon,
   },
 } as const satisfies Record<string, Entry>;
 
@@ -35,8 +47,8 @@ export function Nav({ current }: { current: NavItem }) {
                 to={entry.to}
                 aria-label={entry.label}
                 aria-current={isCurrent ? "true" : undefined}
-                // On the screen itself, the range and the view stay.
-                search={(previous) => previous}
+                // On the screen itself, what the URL holds stays.
+                search={isCurrent ? (previous) => previous : {}}
                 className={`flex h-full w-[63px] items-center justify-center rounded-999 hover:bg-selected focus-visible:-outline-offset-4 focus-visible:outline-surface active:opacity-70 ${isCurrent ? "text-surface" : "text-dock-idle"}`}
               >
                 <ItemIcon size={24} />

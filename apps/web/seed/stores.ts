@@ -248,6 +248,26 @@ const town: readonly Store[] = [
       place: placeNear(TOWN, 120, 200, "京都府京都市中京区2-2"),
     },
   },
+  published({
+    id: "tsugumi",
+    name: "菓子室 つぐみ",
+    category: "cafe",
+    place: placeNear(TOWN, 300, 320, "京都府京都市中京区御幸町通三条上る"),
+    status: "withdrawn",
+  }),
+  {
+    kind: "draft",
+    id: StoreId.create("seed-atelier"),
+    name: null,
+    category: "other",
+    placeRef: null,
+    links: [website("atelier.example.jp")],
+    profile: null,
+    favored: false,
+    createdAt: CREATED_AT,
+    version: 0,
+    status: { kind: "rejected", place: null },
+  },
   {
     kind: "merged",
     id: StoreId.create("seed-merged"),
@@ -323,3 +343,83 @@ export const COUNTS = [
   { storeId: StoreId.create("seed-mizune"), saved: 128, visited: 46 },
   { storeId: StoreId.create("seed-takase"), saved: 1, visited: 0 },
 ] as const;
+
+type SampleSave = Readonly<{
+  storeId: StoreId;
+  savedAt: Date;
+  visitedAt?: readonly Date[];
+  memo?: string;
+}>;
+
+/**
+ * Users with saves. The cookie `__Host-wynd-user` with the token as its value
+ * opens the app as one of them.
+ */
+export const SAMPLE_USERS: readonly Readonly<{
+  id: string;
+  token: string;
+  saves: readonly SampleSave[];
+}>[] = [
+  {
+    id: "seed-user-2",
+    token: "sample-regular",
+    saves: [
+      {
+        storeId: StoreId.create("seed-mizune"),
+        savedAt: new Date("2026-12-12T05:00:00.000Z"),
+        visitedAt: [
+          new Date("2026-11-15T04:10:00.000Z"),
+          new Date("2026-12-02T06:30:00.000Z"),
+          new Date("2026-12-12T05:20:00.000Z"),
+        ],
+        memo: "窓際の席で、季節のケーキを。",
+      },
+      {
+        storeId: StoreId.create("seed-letters"),
+        savedAt: new Date("2026-12-05T05:00:00.000Z"),
+        memo: "活版印刷のカードを探す",
+      },
+      {
+        storeId: StoreId.create("seed-records"),
+        savedAt: new Date("2026-11-28T05:00:00.000Z"),
+        visitedAt: [new Date("2026-11-28T07:42:00.000Z")],
+      },
+    ],
+  },
+  {
+    id: "seed-user-ended",
+    token: "sample-ended",
+    saves: [
+      {
+        storeId: StoreId.create("seed-tsugumi"),
+        savedAt: new Date("2026-12-12T05:00:00.000Z"),
+        visitedAt: [new Date("2025-12-31T15:30:00.000Z")],
+      },
+      {
+        storeId: StoreId.create("seed-atelier"),
+        savedAt: new Date("2026-12-05T05:00:00.000Z"),
+        memo: "展示の案内をもらった、駅前の小さな工房",
+      },
+      {
+        storeId: StoreId.create("seed-draft"),
+        savedAt: new Date("2026-12-04T05:00:00.000Z"),
+      },
+      {
+        storeId: StoreId.create("seed-closed"),
+        savedAt: new Date("2026-12-03T05:00:00.000Z"),
+        visitedAt: [new Date("2026-12-03T05:00:00.000Z")],
+        memo: "試聴したジャズのレコード",
+      },
+      {
+        storeId: StoreId.create("seed-plain-records"),
+        savedAt: new Date("2026-12-02T05:00:00.000Z"),
+      },
+      {
+        storeId: StoreId.create("seed-long-name"),
+        savedAt: new Date("2026-12-01T05:00:00.000Z"),
+        visitedAt: [new Date("2026-12-01T05:00:00.000Z")],
+        memo: "季節の野菜の定食がおすすめと聞いた。週末は混むので平日の昼に行く。予約は前の日まで。次は家族といっしょに行きたい。",
+      },
+    ],
+  },
+];

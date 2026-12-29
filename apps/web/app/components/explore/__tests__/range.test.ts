@@ -1,6 +1,14 @@
 import { GeoBounds, GeoPoint } from "@repo/core/domain/shared/geo";
 import { describe, expect, it } from "vitest";
-import { formatRange, parseRange, rangeAround, rangeShown } from "../range";
+import {
+  formatRange,
+  type Location,
+  parseRange,
+  type Range,
+  rangeAround,
+  rangeOver,
+  rangeShown,
+} from "../range";
 import { destinationsInputSchema, nearbyInputSchema } from "../schema";
 import { validateExploreSearch } from "../search";
 
@@ -204,5 +212,46 @@ describe("nearbyInputSchema", () => {
 
   it("rejects an invalid range", () => {
     expect(nearbyInputSchema.safeParse({ range: "1,2" }).success).toBe(false);
+  });
+});
+
+describe("rangeOver", () => {
+  const holds = ({ bounds }: Range, { lat, lng }: Location) =>
+    lat > bounds.south &&
+    lat < bounds.north &&
+    (bounds.west <= bounds.east
+      ? lng > bounds.west && lng < bounds.east
+      : lng > bounds.west || lng < bounds.east);
+
+  it("is centered on a single location, and not as close as the map can go", () => {
+    const { center, bounds } = rangeOver([{ lat: 35, lng: 135 }]);
+    expect(center).toEqual({ lat: 35, lng: 135 });
+    expect((bounds.north - bounds.south) * 111_195).toBeCloseTo(600, -1);
+  });
+
+  it.each([
+    ["near each other", [35, 135], [35.01, 135.02], [35.005, 135.01]],
+    ["on both sides of the 180th meridian", [0, 179], [1, -179], [0, 178]],
+    ["far apart", [-60, -100], [60, 20], [0, 100]],
+  ])("holds locations that are %s, with room around them", (_, ...places) => {
+    const locations = places.map((place) => {
+      const [lat, lng] = place as [number, number];
+      return { lat, lng };
+    });
+    const range = rangeOver(locations as [Location, ...Location[]]);
+    for (const location of locations) {
+      expect(holds(range, location)).toBe(true);
+    }
+    expect(parseRange(formatRange(range))).toEqual(range);
+  });
+
+  it("takes the short way over the 180th meridian", () => {
+    const { center, bounds } = rangeOver([
+      { lat: 0, lng: 179 },
+      { lat: 0, lng: -179 },
+    ]);
+    expect(Math.abs(center.lng)).toBe(180);
+    expect(bounds.west).toBeCloseTo(178.5);
+    expect(bounds.east).toBeCloseTo(-178.5);
   });
 });

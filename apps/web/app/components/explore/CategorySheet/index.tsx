@@ -1,6 +1,5 @@
 "use client";
 
-import type { FindStoresNearbyResult } from "@repo/core/application/store/findStoresNearby";
 import type { Category } from "@repo/core/domain/store/valueObject";
 import { useEffect, useEffectEvent, useState } from "react";
 import { CATEGORY_DISPLAY, isCategory } from "@/components/store/category";
@@ -11,12 +10,16 @@ import { formatCategories } from "../search";
 
 const DISPLAYED = Object.keys(CATEGORY_DISPLAY).filter(isCategory);
 
+type Preview = Readonly<{
+  count: number;
+  /** There are more than these. */
+  hasMore: boolean;
+}>;
+
 type Props = Readonly<{
   chosen: readonly Category[];
-  /** Finds the stores of a choice, to tell how many there are. */
-  preview:
-    | ((categories: string | undefined) => Promise<FindStoresNearbyResult>)
-    | null;
+  /** Tells how many stores a choice would show. */
+  preview: ((categories: string | undefined) => Promise<Preview>) | null;
   onApply: (categories: readonly Category[]) => void;
 }>;
 
@@ -114,10 +117,12 @@ function useCount(
   useEffect(() => {
     let active = true;
     find(categories)?.then(
-      ({ stores, hasMore }) => {
+      ({ count, hasMore }) => {
         if (!active) return;
-        const count = `${stores.length}件${hasMore ? "以上" : ""}`;
-        setAnswer({ categories, count });
+        setAnswer({
+          categories,
+          count: `${count}件${hasMore ? "以上" : ""}`,
+        });
       },
       // The choice can be applied without the count.
       () => {},

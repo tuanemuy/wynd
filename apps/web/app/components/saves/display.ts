@@ -1,0 +1,52 @@
+import type { MySave } from "@repo/core/application/bookmark/listMySaves";
+import { areaOf } from "@/components/store/area";
+import { CATEGORY_DISPLAY, summaryOf } from "@/components/store/category";
+
+type SavedStore = MySave["store"];
+
+/** The status, where it is not the usual one. */
+export const STATUS_LABELS: Readonly<
+  Record<Exclude<SavedStore["status"], "listed">, string>
+> = {
+  closed: "閉店",
+  awaiting: "登録待ち",
+  withdrawn: "掲載をやめた",
+  rejected: "登録しない",
+};
+
+/** Whether the store has a page. */
+export const isPublic = ({ status }: SavedStore): boolean =>
+  status === "listed" || status === "closed";
+
+/** "instagram.com/mizune", as people write it. */
+const withoutProtocol = (url: string) =>
+  url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+
+/** The name, or the site of the link while no name is known. */
+export const titleOf = ({
+  name,
+  link,
+}: Readonly<{ name: string | null; link: string }>): string =>
+  name ?? withoutProtocol(link).split("/")[0] ?? link;
+
+/** The link in full where it is all that is known. */
+export const linkText = ({ name, link }: SavedStore): string =>
+  name === null ? link : withoutProtocol(link);
+
+export function savedSummaryOf({
+  category,
+  address,
+  status,
+}: SavedStore): string {
+  const area = address === null ? null : areaOf(address);
+  return status === "closed"
+    ? `${STATUS_LABELS.closed} · ${summaryOf(category, area)}`
+    : summaryOf(category, area);
+}
+
+/** "カフェ・スイーツ · 登録待ち", for a store that is not public. */
+export const privateSummaryOf = ({ category, status }: SavedStore): string =>
+  [
+    CATEGORY_DISPLAY[category].label,
+    ...(status === "listed" ? [] : [STATUS_LABELS[status]]),
+  ].join(" · ");

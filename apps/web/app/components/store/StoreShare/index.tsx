@@ -111,7 +111,7 @@ export function StoreShare({
           </button>
         </div>
       </Sheet>
-      <Toast message={notice} onClose={() => setNotice(null)} />
+      <Toast message={notice} onAction={() => setNotice(null)} />
     </>
   );
 }

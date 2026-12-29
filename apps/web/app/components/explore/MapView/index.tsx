@@ -1,7 +1,9 @@
 "use client";
 
-import type { FindStoresNearbyResult } from "@repo/core/application/store/findStoresNearby";
+import type { NearbyStore } from "@repo/core/application/store/findStoresNearby";
 import { type ReactNode, useRef, useState } from "react";
+import { summaryOf } from "@/components/store/category";
+import { displayDistance } from "@/components/store/distance";
 import { StoreCard } from "@/components/store/StoreCard";
 import { Deferred } from "@/components/ui/Deferred";
 import { SpinnerIcon } from "@/components/ui/icons";
@@ -11,11 +13,26 @@ import { LocateButton } from "../LocateButton";
 import { ChooseLocation, FindingLocation } from "../LocationCards";
 import { MapLayer } from "../MapLayer";
 import { MapContext, type MapHandle } from "../mapHandle";
+import { type NearbyStores, useNearbySaves } from "../nearbySaves";
 import { type Range, rangeAround } from "../range";
 import { ScaleBar } from "../ScaleBar";
 import { MoreStores, NoStores } from "../StoreCards";
-import { StorePins } from "../StorePins";
+import { type PinnedStore, StorePins } from "../StorePins";
 import type { Shown } from "../shown";
+
+/** Clear of the search bar and the button below it. */
+const PIN_MARGIN = { top: 180, side: 90, bottom: 24 };
+
+const pinOf = (
+  { id, name, location, category, distanceMeters }: NearbyStore,
+  index: number,
+): PinnedStore => ({
+  id,
+  name,
+  location,
+  number: index + 1,
+  caption: summaryOf(category, displayDistance(distanceMeters)),
+});
 
 /**
  * The nearby screen on the map. The map stays the same one while a range is
@@ -25,6 +42,7 @@ export function MapView({
   shown,
   filtered,
   viewSwitch,
+  toast,
   onRangeChange,
   onClearFilter,
   onSearch,
@@ -33,6 +51,7 @@ export function MapView({
   shown: Shown;
   filtered: boolean;
   viewSwitch: ReactNode;
+  toast: ReactNode;
   onRangeChange: (range: Range) => void;
   onClearFilter: () => void;
   onSearch: () => void;
@@ -64,7 +83,8 @@ export function MapView({
               <>
                 {handle ? (
                   <StorePins
-                    stores={result.stores}
+                    stores={result.stores.map(pinOf)}
+                    margin={PIN_MARGIN}
                     selectedId={selectedId}
                     onSelect={setSelectedId}
                     bottomOf={() =>
@@ -125,6 +145,7 @@ export function MapView({
         ref={bottom}
         className="pointer-events-none fixed inset-x-0 bottom-above-nav z-10 mx-auto max-w-[480px] px-5"
       >
+        <div className="mb-[21px]">{toast}</div>
         {shown.kind === "finding" ? null : (
           <div className="flex items-center gap-4">
             {shown.range === null ? null : (
@@ -148,22 +169,24 @@ export function MapView({
 }
 
 function Below({
-  result: { stores, hasMore },
+  result: { stores, hasMore, savedIds },
   selectedId,
   filtered,
   onClearFilter,
 }: {
-  result: FindStoresNearbyResult;
+  result: NearbyStores;
   selectedId: string | null;
   filtered: boolean;
   onClearFilter: () => void;
 }) {
+  const saveOf = useNearbySaves(savedIds);
   const selected = stores.findIndex(({ id }) => id === selectedId);
   const store = stores[selected];
   if (store) {
     return (
       <StoreCard
         store={store}
+        save={saveOf(store.id)}
         look={selected === 0 && !filtered ? "featured" : "compact"}
       />
     );

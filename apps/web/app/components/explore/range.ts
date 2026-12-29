@@ -40,6 +40,50 @@ export function rangeAround({ lat, lng }: Location): Range {
   };
 }
 
+const FIT_RADIUS_METERS = 300;
+/** Of the span, on each side. */
+const FIT_MARGIN = 0.25;
+
+/** A range that holds all of the locations, with room around them. */
+export function rangeOver(
+  locations: readonly [Location, ...Location[]],
+): Range {
+  const lats = locations.map(({ lat }) => lat);
+  const [south, north] = [Math.min(...lats), Math.max(...lats)];
+  const lat = (south + north) / 2;
+
+  // The widest gap between neighbors is what the range leaves out.
+  const lngs = locations.map(({ lng }) => lng).sort((a, b) => a - b);
+  const arcs = lngs.map((west, index) => {
+    const previous = lngs[index - 1] ?? (lngs.at(-1) ?? west) - 360;
+    return { west, gap: west - previous };
+  });
+  const { west, gap } = arcs.reduce((widest, arc) =>
+    arc.gap > widest.gap ? arc : widest,
+  );
+  const lngSpan = 360 - gap;
+
+  const latRadius = Math.max(
+    (north - south) * (0.5 + FIT_MARGIN),
+    FIT_RADIUS_METERS / METERS_PER_DEGREE,
+  );
+  const lngRadius = Math.max(
+    lngSpan * (0.5 + FIT_MARGIN),
+    FIT_RADIUS_METERS / METERS_PER_DEGREE / Math.cos((lat * Math.PI) / 180),
+  );
+  const lng = west + lngSpan / 2;
+  const everyLng = !(lngRadius < 180);
+  return {
+    center: { lat: round(lat), lng: round(wrapLng(lng)) },
+    bounds: {
+      south: round(clampLat(lat - latRadius)),
+      west: everyLng ? -180 : round(wrapLng(lng - lngRadius)),
+      north: round(clampLat(lat + latRadius)),
+      east: everyLng ? 180 : round(wrapLng(lng + lngRadius)),
+    },
+  };
+}
+
 export const formatRange = ({ center, bounds }: Range): string =>
   [
     center.lat,

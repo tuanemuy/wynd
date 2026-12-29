@@ -1,11 +1,10 @@
-import {
-  createFileRoute,
-  Link,
-  notFound,
-  useRouter,
-} from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { renderServerComponent } from "@tanstack/react-start/rsc";
+import {
+  type MyRecord,
+  StoreRecords,
+} from "@/components/bookmark/StoreRecords";
 import { areaOf } from "@/components/store/area";
 import { summaryOf } from "@/components/store/category";
 import { MovedStore } from "@/components/store/MovedStore";
@@ -18,6 +17,7 @@ import { LoadingCards } from "@/components/ui/LoadingCard";
 import { ResultCard } from "@/components/ui/ResultCard";
 import { errorResponseMiddleware } from "@/presentation/errorResponseMiddleware";
 import { buildHead } from "@/presentation/head";
+import { useReconcile } from "@/presentation/reconcile";
 import { loadServerDeps } from "@/presentation/serverAction";
 import { validateInput } from "@/presentation/validator";
 
@@ -36,9 +36,18 @@ const loadStorePage = createServerFn({ method: "GET" })
       container,
       input: { storeId: StoreId.create(data.storeId) },
     };
-    const [result, counted] = await Promise.all([
+    const { getMySave } = await import(
+      "@repo/core/application/bookmark/getMySave"
+    );
+    const { withUser } = await import("@/presentation/viewer");
+    const [result, counted, mine] = await Promise.all([
       module.getPublicStore(args),
       getStoreCounts(args),
+      withUser(
+        container,
+        (userId) => getMySave({ container, input: { ...args.input, userId } }),
+        { kind: "NotSaved" },
+      ),
     ]);
     if (result.kind === "Redirect") {
       return { kind: "Moved" as const, storeId: result.storeId };
@@ -56,9 +65,14 @@ const loadStorePage = createServerFn({ method: "GET" })
       photoUrl: store.photoUrl,
       closed: store.closed,
     };
+    const record: MyRecord | null =
+      mine.kind === "Saved"
+        ? { visitCount: mine.save.visits.length, memo: mine.save.memo }
+        : null;
     return {
       kind: "Public" as const,
       shared,
+      record,
       // Awaited, because the status and the head of the page depend on it.
       StoreDetail: await renderServerComponent(
         <StoreDetail store={store} counts={counted.counts} />,
@@ -114,7 +128,14 @@ function StorePage() {
         />
       }
     >
-      {page.StoreDetail}
+      <StoreRecords
+        key={storeId}
+        storeId={storeId}
+        name={page.shared.name}
+        record={page.record}
+      >
+        {page.StoreDetail}
+      </StoreRecords>
     </StorePageFrame>
   );
 }
@@ -137,10 +158,10 @@ function StoreUnavailable() {
 }
 
 function StoreFailure() {
-  const router = useRouter();
+  const reload = useReconcile();
   return (
     <StorePageFrame>
-      <LoadFailure onRetry={() => router.invalidate()} />
+      <LoadFailure onRetry={reload} />
     </StorePageFrame>
   );
 }

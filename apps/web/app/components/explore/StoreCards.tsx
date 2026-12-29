@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { buttonClass } from "@/components/ui/Button";
 import { ResultCard } from "@/components/ui/ResultCard";
 
@@ -8,11 +9,14 @@ export function NoStores({
   filtered,
   onClearFilter,
   onShowMap,
+  children = "ほかのカテゴリーを選んでみてください。",
 }: {
   filtered: boolean;
   onClearFilter: () => void;
   /** Absent on the map itself. */
   onShowMap?: () => void;
+  /** What to do when none is of the chosen categories. */
+  children?: ReactNode;
 }) {
   if (filtered) {
     return (
@@ -30,7 +34,7 @@ export function NoStores({
           </button>
         }
       >
-        ほかのカテゴリーを選んでみてください。
+        {children}
       </ResultCard>
     );
   }

@@ -1,4 +1,4 @@
-import type { FindStoresNearbyResult } from "@repo/core/application/store/findStoresNearby";
+import type { NearbyStores } from "./nearbySaves";
 import type { Range } from "./range";
 
 /** What the nearby screen is about to show or shows. */
@@ -7,7 +7,7 @@ export type Shown =
   | Readonly<{
       kind: "stores";
       range: Range;
-      result: Promise<FindStoresNearbyResult>;
+      result: Promise<NearbyStores>;
       /** Names what `result` was asked for. */
       requestKey: string;
     }>

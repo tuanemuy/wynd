@@ -1,6 +1,8 @@
 const TONES = {
   primary: "bg-dock text-surface hover:bg-selected",
   secondary: "bg-surface hover:bg-pale",
+  /** On a white card. */
+  quiet: "bg-canvas hover:bg-line",
 } as const;
 
 /** The look of a full-width button, for a `<button>` or a link. */

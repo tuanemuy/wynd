@@ -1,5 +1,9 @@
 import type { PublicStoreView } from "@repo/core/application/store/getPublicStore";
 import type { SaveCounts } from "@repo/core/domain/bookmark/valueObject";
+import {
+  MyVisitCount,
+  RecordActions,
+} from "@/components/bookmark/StoreRecords";
 import { areaOf } from "@/components/store/area";
 import { summaryOf } from "@/components/store/category";
 import { StoreIcon } from "@/components/store/StoreIcon";
@@ -24,7 +28,7 @@ export function StoreDetail({
         {store.photoUrl === null ? null : (
           <Photo store={store} photoUrl={store.photoUrl} />
         )}
-        <div className="px-[19px] pt-4 pb-3.5">
+        <div className="px-[19px] pt-4 pb-3.5 group-data-[saved=true]/page:px-4 group-data-[saved=true]/page:pb-4">
           {store.photoUrl === null &&
           (store.iconUrl !== null || store.closed) ? (
             <div className="mb-3 flex items-center justify-between">
@@ -43,8 +47,11 @@ export function StoreDetail({
               </p>
             ) : null}
           </div>
-          <p className="mt-1.5 text-meta font-normal text-muted [word-spacing:2.5px]">
-            {summaryOf(store.category, areaOf(store.address))}
+          <p className="mt-1.5 flex flex-wrap justify-between gap-x-4 text-meta font-normal text-muted">
+            <span className="[word-spacing:2.5px]">
+              {summaryOf(store.category, areaOf(store.address))}
+            </span>
+            <MyVisitCount />
           </p>
           {store.closed ? (
             <p className="mt-2.5 text-body">
@@ -57,6 +64,7 @@ export function StoreDetail({
             </p>
           )}
           <Counts {...counts} />
+          <RecordActions name={store.name} />
         </div>
       </article>
       <StoreLinks store={store} />
@@ -76,7 +84,7 @@ function Photo({
       <img
         src={photoUrl}
         alt=""
-        className="h-[170px] w-full rounded-20 bg-pale object-cover"
+        className="h-[170px] w-full group-data-[saved=true]/page:h-[140px] rounded-20 bg-pale object-cover"
       />
       <StoreIcon
         category={store.category}

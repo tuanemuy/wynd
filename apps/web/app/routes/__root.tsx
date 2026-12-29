@@ -24,7 +24,11 @@ import appCss from "../styles/index.css?url";
  */
 const loadAppContext = createIsomorphicFn()
   .server(async () => {
-    const { config } = await getContainer();
+    const [{ config }, { renewUserCookie }] = await Promise.all([
+      getContainer(),
+      import("@/presentation/viewer"),
+    ]);
+    renewUserCookie();
     return { config };
   })
   .client(async () => ({

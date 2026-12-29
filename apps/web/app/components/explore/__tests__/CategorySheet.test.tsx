@@ -1,10 +1,8 @@
-import type { FindStoresNearbyResult } from "@repo/core/application/store/findStoresNearby";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { CategorySheet } from "../CategorySheet";
 
-const result = (count: number, hasMore = false) =>
-  ({ stores: Array(count).fill({}), hasMore }) as FindStoresNearbyResult;
+const result = (count: number, hasMore = false) => ({ count, hasMore });
 
 const onApply = vi.fn();
 afterEach(() => {
@@ -14,7 +12,7 @@ afterEach(() => {
 
 type Preview = (
   categories: string | undefined,
-) => Promise<FindStoresNearbyResult>;
+) => Promise<ReturnType<typeof result>>;
 
 const open = (preview: Preview | null) =>
   act(async () => {
@@ -73,7 +71,7 @@ it.each<[string, Preview | null]>([
 });
 
 it("does not show the count of an earlier choice", async () => {
-  let answer = (_: FindStoresNearbyResult) => {};
+  let answer = (_: ReturnType<typeof result>) => {};
   await open((categories) =>
     categories === "bar"
       ? new Promise((resolve) => {

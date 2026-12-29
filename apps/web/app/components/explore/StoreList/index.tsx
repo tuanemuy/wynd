@@ -1,15 +1,13 @@
 "use client";
 
-import type { FindStoresNearbyResult } from "@repo/core/application/store/findStoresNearby";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { StoreCard } from "@/components/store/StoreCard";
 import { Deferred } from "@/components/ui/Deferred";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { LoadingCards } from "@/components/ui/LoadingCard";
-import { useCurrentLocation } from "../currentLocation";
 import { ExploreHeading } from "../ExploreHeading";
-import { MapLayer } from "../MapLayer";
-import type { MapHandle } from "../mapHandle";
+import { MapPreview } from "../MapPreview";
+import { type NearbyStores, useNearbySaves } from "../nearbySaves";
 import type { Range } from "../range";
 import { MoreStores, NoStores } from "../StoreCards";
 import type { Shown } from "../shown";
@@ -85,18 +83,19 @@ export function StoreList({
 const ORDER = "中心から近い順";
 
 function Stores({
-  result: { stores, hasMore },
+  result: { stores, hasMore, savedIds },
   range,
   filtered,
   onClearFilter,
   onShowMap,
 }: {
-  result: FindStoresNearbyResult;
+  result: NearbyStores;
   range: Range;
   filtered: boolean;
   onClearFilter: () => void;
   onShowMap: () => void;
 }) {
+  const saveOf = useNearbySaves(savedIds);
   if (stores.length === 0) {
     return (
       <div className="space-y-3">
@@ -120,6 +119,7 @@ function Stores({
           <li key={store.id}>
             <StoreCard
               store={store}
+              save={saveOf(store.id)}
               look={
                 filtered ? "filtered" : index === 0 ? "featured" : "compact"
               }
@@ -127,30 +127,6 @@ function Stores({
           </li>
         ))}
       </ol>
-    </div>
-  );
-}
-
-/** Where the center of the range is. Left out where no map can be drawn. */
-function MapPreview({ range }: { range: Range }) {
-  const location = useCurrentLocation();
-  const [handle, setHandle] = useState<MapHandle | null>(null);
-  const [failed, setFailed] = useState(false);
-  if (failed) return null;
-  return (
-    <div
-      aria-hidden="true"
-      inert
-      className="h-[125px] overflow-hidden rounded-20 bg-pale"
-    >
-      <MapLayer
-        range={range}
-        location={location}
-        interactive={false}
-        handle={handle}
-        onHandle={setHandle}
-        onFail={() => setFailed(true)}
-      />
     </div>
   );
 }

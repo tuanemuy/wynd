@@ -1,10 +1,11 @@
 import type { NearbyStore } from "@repo/core/application/store/findStoresNearby";
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { SaveBadge } from "@/components/bookmark/SaveBadge";
 import { areaOf } from "@/components/store/area";
 import { CATEGORY_DISPLAY, summaryOf } from "@/components/store/category";
 import { displayDistance } from "@/components/store/distance";
 import { StoreIcon } from "@/components/store/StoreIcon";
+import { linkedCardClass, StoreTitle } from "@/components/store/StoreTitle";
 
 type Props = Readonly<{
   store: NearbyStore;
@@ -13,16 +14,18 @@ type Props = Readonly<{
    * stores of the chosen categories.
    */
   look?: "compact" | "featured" | "filtered";
+  save: Readonly<{ saved: boolean; busy: boolean; onSelect: () => void }>;
 }>;
 
 /**
  * One store of the nearby screen. The link covers the whole card; what else can
  * be done with the store goes on top of it.
  */
-export function StoreCard({ store, look = "compact" }: Props) {
+export function StoreCard({ store, look = "compact", save }: Props) {
+  const large = store.photoUrl !== null && look !== "compact";
   return (
     <article
-      className={`relative rounded-20 bg-surface has-[a:active]:opacity-70 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-dock has-[a:hover]:bg-pale ${look === "featured" ? "shadow-raised" : ""}`}
+      className={`${linkedCardClass} ${look === "featured" ? "shadow-raised" : ""}`}
     >
       {store.photoUrl === null ? (
         <PlainCard store={store} />
@@ -44,6 +47,14 @@ export function StoreCard({ store, look = "compact" }: Props) {
           )}
         </LargePhotoCard>
       )}
+      <SaveBadge
+        {...save}
+        label={
+          save.saved ? `${store.name}は保存済み` : `${store.name}を保存する`
+        }
+        onPhoto={large}
+        className={large ? "top-[7px]" : "top-1"}
+      />
     </article>
   );
 }
@@ -74,7 +85,7 @@ function LargePhotoCard({
       </div>
       <div className="px-[19px] pt-4 pb-3.5">
         <div className="flex items-baseline justify-between gap-4">
-          <StoreLink store={store} className="text-card" />
+          <StoreTitle {...store} className="text-card" />
           <Distance meters={store.distanceMeters} />
         </div>
         <div className="mt-1.5 flex justify-between gap-4 text-meta font-normal text-muted">
@@ -105,7 +116,7 @@ function PhotoCard({ store, photoUrl }: PhotoProps) {
         )}
       </div>
       <div className="flex min-w-0 grow flex-col py-1 pr-[5px]">
-        <StoreLink store={store} className="text-body-strong" />
+        <StoreTitle {...store} className="pr-9 text-body-strong" />
         <span className="mt-1 text-meta font-normal text-muted">
           {CATEGORY_DISPLAY[store.category].label}
         </span>
@@ -123,7 +134,7 @@ function PlainCard({ store }: { store: NearbyStore }) {
     <div className="flex min-h-[104px] items-center gap-3.5 px-4 py-3">
       <StoreIcon category={store.category} iconUrl={store.iconUrl} />
       <div className="min-w-0 grow">
-        <StoreLink store={store} className="text-card" />
+        <StoreTitle {...store} className="pr-9 text-card" />
         <div className="mt-1.5 flex justify-between gap-4 text-meta font-normal text-muted">
           <span className="truncate">
             {summaryOf(store.category, areaOf(store.address))}
@@ -132,26 +143,6 @@ function PlainCard({ store }: { store: NearbyStore }) {
         </div>
       </div>
     </div>
-  );
-}
-
-function StoreLink({
-  store,
-  className,
-}: {
-  store: NearbyStore;
-  className: string;
-}) {
-  return (
-    <h2 className={`min-w-0 ${className}`}>
-      <Link
-        to="/stores/$storeId"
-        params={{ storeId: store.id }}
-        className="line-clamp-2 outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-20"
-      >
-        {store.name}
-      </Link>
-    </h2>
   );
 }
 

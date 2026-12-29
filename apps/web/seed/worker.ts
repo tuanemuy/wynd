@@ -4,11 +4,12 @@ import {
   createContainer,
   type ServerEnv,
 } from "@repo/core/application/di/serverCloudflare";
-import { VisitId } from "@repo/core/domain/bookmark/valueObject";
+import { Memo, VisitId } from "@repo/core/domain/bookmark/valueObject";
 import { UserId } from "@repo/core/domain/shared/id";
 import {
   COUNTS,
   CROWDED_TOWN,
+  SAMPLE_USERS,
   STORES,
   TOWN,
   TOWN_WITHOUT_PHOTOS,
@@ -52,6 +53,36 @@ async function saveCounts(env: ServerEnv): Promise<void> {
   }
 }
 
+async function saveSampleUsers(env: ServerEnv): Promise<void> {
+  const { repositories, tokenGenerator } = createContainer(env);
+  const { users, sessions, saves } = repositories;
+  for (const { id, token, saves: samples } of SAMPLE_USERS) {
+    const userId = UserId.create(id);
+    if (!(await users.findById(userId))) {
+      await users.insert({ kind: "guest", id: userId, createdAt: SAVED_AT });
+    }
+    const tokenHash = tokenGenerator.hash(token);
+    if (!(await sessions.find(tokenHash))) {
+      await sessions.insert({ tokenHash, userId, createdAt: SAVED_AT });
+    }
+    for (const { storeId, savedAt, visitedAt = [], memo } of samples) {
+      const parsed = Memo.parse(memo ?? "");
+      if (!parsed.ok) throw new Error(`Invalid memo of ${id}`);
+      await saves.delete(userId, storeId);
+      await saves.insert({
+        userId,
+        storeId,
+        savedAt,
+        visits: visitedAt.map((date) => ({
+          id: VisitId.create(`${id}-${storeId}-${date.getTime()}`),
+          visitedAt: date,
+        })),
+        memo: parsed.value,
+      });
+    }
+  }
+}
+
 /**
  * `PUT /{key}` stores an image, `POST /locations` runs the statements that load
  * the locations, and `POST /` does everything else.
@@ -76,6 +107,7 @@ export default {
     );
     await saveStores(env);
     await saveCounts(env);
+    await saveSampleUsers(env);
     return new Response(`Seeded ${STORES.length} stores`);
   },
 };

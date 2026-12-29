@@ -74,7 +74,7 @@ test("a store shows its number of people from the first one on", async ({
   await expect(page.getByText("行った人")).toHaveCount(0);
   await expect(page.getByText("公式確認済み")).toHaveCount(0);
 
-  await page.goto("/stores/seed-records");
+  await page.goto("/stores/seed-plain-letters");
   await expect(page.getByRole("article")).not.toContainText("人");
 });
 

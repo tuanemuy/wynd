@@ -1,26 +1,26 @@
 "use client";
 
-import type { NearbyStore } from "@repo/core/application/store/findStoresNearby";
 import { useEffect, useEffectEvent, useState } from "react";
-import { summaryOf } from "@/components/store/category";
-import { displayDistance } from "@/components/store/distance";
 import { ShopIcon } from "@/components/ui/icons";
 import { OptionRow } from "@/components/ui/OptionRow";
 import { Sheet } from "@/components/ui/Sheet";
 import { groupPins } from "../groupPins";
 import { MapMarker } from "../MapMarker";
 import { BY_PERSON, useCamera, useMap } from "../mapHandle";
+import type { Location } from "../range";
 
-type Pin = Readonly<{
-  store: NearbyStore;
-  location: NearbyStore["location"];
+export type PinnedStore = Readonly<{
+  id: string;
+  name: string;
+  location: Location;
   /** The place of the store in the list. */
   number: number;
+  /** Tells it apart from the ones at the same place. */
+  caption: string;
 }>;
+type Pin = PinnedStore;
 type Pins = readonly [Pin, ...Pin[]];
 
-/** What the selected pin keeps clear of. In pixels. */
-const MARGIN = { top: 180, side: 90, bottom: 24 };
 const GROUP_PADDING = 100;
 
 /**
@@ -28,14 +28,17 @@ const GROUP_PADDING = 100;
  * their count: it leads closer to them, or to a list where that does not help.
  */
 export function StorePins({
-  stores,
+  stores: pins,
   selectedId,
   onSelect,
+  margin,
   bottomOf,
 }: {
-  stores: readonly NearbyStore[];
+  stores: readonly PinnedStore[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** What the selected pin keeps clear of. In pixels. */
+  margin: Readonly<{ top: number; side: number; bottom: number }>;
   /** Where the free part of the map ends, in pixels from the top. */
   bottomOf: () => number;
 }) {
@@ -43,27 +46,22 @@ export function StorePins({
   const zoom = useCamera((shown) => Math.round(shown.getZoom() * 4) / 4);
   const [listed, setListed] = useState<Pins | null>(null);
 
-  const pins: Pin[] = stores.map((store, index) => ({
-    store,
-    location: store.location,
-    number: index + 1,
-  }));
-  const selected = pins.find(({ store }) => store.id === selectedId);
+  const selected = pins.find(({ id }) => id === selectedId);
   const groups = groupPins(
     pins.filter((pin) => pin !== selected),
     zoom,
   );
 
   const reveal = useEffectEvent((id: string) => {
-    const pin = pins.find(({ store }) => store.id === id);
+    const pin = pins.find((shown) => shown.id === id);
     if (!pin) return;
     const { x, y } = map.project(pin.location);
     const { clientWidth } = map.getContainer();
     const offset = (value: number, min: number, max: number) =>
       value < min ? value - min : value > max ? value - max : 0;
     const by = [
-      offset(x, MARGIN.side, clientWidth - MARGIN.side),
-      offset(y, MARGIN.top, bottomOf() - MARGIN.bottom),
+      offset(x, margin.side, clientWidth - margin.side),
+      offset(y, margin.top, bottomOf() - margin.bottom),
     ] satisfies [number, number];
     if (by.some((distance) => distance !== 0)) map.panBy(by);
   });
@@ -92,7 +90,7 @@ export function StorePins({
     <>
       {selected ? (
         <MapMarker
-          key={selected.store.id}
+          key={selected.id}
           location={selected.location}
           anchor="bottom"
           onTop
@@ -102,7 +100,7 @@ export function StorePins({
       ) : null}
       {groups.map((group) => (
         <MapMarker
-          key={group[0].store.id}
+          key={group[0].id}
           location={group[0].location}
           anchor="bottom"
         >
@@ -124,18 +122,15 @@ export function StorePins({
         onClose={() => setListed(null)}
       >
         <ul className="mt-3 space-y-2">
-          {listed?.map(({ store }) => (
-            <li key={store.id}>
+          {listed?.map(({ id, name, caption }) => (
+            <li key={id}>
               <OptionRow
                 icon={ShopIcon}
-                title={store.name}
-                caption={summaryOf(
-                  store.category,
-                  displayDistance(store.distanceMeters),
-                )}
+                title={name}
+                caption={caption}
                 onSelect={() => {
                   setListed(null);
-                  onSelect(store.id);
+                  onSelect(id);
                 }}
               />
             </li>
@@ -147,7 +142,7 @@ export function StorePins({
 }
 
 function StorePin({
-  pin: { store, number },
+  pin: { id, name, number },
   selected = false,
   onSelect,
 }: {
@@ -156,14 +151,10 @@ function StorePin({
   onSelect: (id: string) => void;
 }) {
   return (
-    <PinButton
-      name={store.name}
-      selected={selected}
-      onClick={() => onSelect(store.id)}
-    >
+    <PinButton name={name} selected={selected} onClick={() => onSelect(id)}>
       <span className="font-latin">{String(number).padStart(2, "0")}</span>
       {selected ? (
-        <span className="ml-1.5 max-w-40 truncate">{store.name}</span>
+        <span className="ml-1.5 max-w-40 truncate">{name}</span>
       ) : null}
     </PinButton>
   );

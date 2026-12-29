@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import type { ComponentProps } from "react";
 import { Explore } from "@/components/explore/Explore";
@@ -10,6 +10,7 @@ import { validateExploreSearch } from "@/components/explore/search";
 import { Screen } from "@/components/ui/Screen";
 import { errorResponseMiddleware } from "@/presentation/errorResponseMiddleware";
 import { buildHead } from "@/presentation/head";
+import { useReconcile } from "@/presentation/reconcile";
 import { loadServerDeps } from "@/presentation/serverAction";
 import { validateInput } from "@/presentation/validator";
 
@@ -28,10 +29,27 @@ const loadNearbyStores = createServerFn({ method: "GET" })
     if (!bounds.ok || !center.ok) {
       throw new Error("The schema accepted an invalid range");
     }
-    return module.findStoresNearby({
-      container,
-      input: { bounds: bounds.value, center: center.value, categories },
-    });
+    const { listMySaves } = await import(
+      "@repo/core/application/bookmark/listMySaves"
+    );
+    const { withUser } = await import("@/presentation/viewer");
+    const [found, saves] = await Promise.all([
+      module.findStoresNearby({
+        container,
+        input: { bounds: bounds.value, center: center.value, categories },
+      }),
+      withUser(
+        container,
+        (userId) =>
+          listMySaves({ container, input: { userId, categories: null } }),
+        [],
+      ),
+    ]);
+    const shown = new Set<string>(found.stores.map(({ id }) => id));
+    const savedIds = saves
+      .map(({ storeId }) => storeId)
+      .filter((id) => shown.has(id));
+    return { ...found, savedIds };
   });
 
 const findDestinations = createServerFn({ method: "GET" })
@@ -73,14 +91,14 @@ function ExploreFailure() {
 function ExploreScreen({
   result,
 }: Pick<ComponentProps<typeof Explore>, "result">) {
-  const router = useRouter();
+  const reload = useReconcile();
   const navigate = Route.useNavigate();
   return (
     <Screen current="explore">
       <Explore
         search={Route.useSearch()}
         result={result}
-        onRetry={() => router.invalidate()}
+        onRetry={reload}
         onChange={(change) =>
           navigate({
             search: (previous) =>

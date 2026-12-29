@@ -1,8 +1,15 @@
 "use client";
 
-import type { FindStoresNearbyResult } from "@repo/core/application/store/findStoresNearby";
 import type { SearchDestinationsResult } from "@repo/core/application/store/searchDestinations";
 import { useEffect, useState } from "react";
+import { saveStoreFn } from "@/components/bookmark/action";
+import { NoticeToast } from "@/components/bookmark/NoticeToast";
+import {
+  NOT_SAVABLE,
+  type Notice,
+  SAVED_BEFORE,
+} from "@/components/bookmark/notice";
+import { useRecords } from "@/components/bookmark/useRecords";
 import { type View, ViewSwitch } from "@/components/ui/ViewSwitch";
 import { CategoryChips } from "../CategoryChips";
 import { CategorySheet } from "../CategorySheet";
@@ -10,6 +17,7 @@ import { useCurrentLocation } from "../currentLocation";
 import { ChooseLocation, FindingLocation } from "../LocationCards";
 import { rememberRange } from "../lastRange";
 import { MapView } from "../MapView";
+import { NearbySavesContext, type NearbyStores } from "../nearbySaves";
 import { formatRange, parseRange, type Range, rangeAround } from "../range";
 import { SearchPanel } from "../SearchPanel";
 import { StoreList } from "../StoreList";
@@ -43,15 +51,16 @@ export function Explore({
 }: {
   search: ExploreSearch;
   /** The stores of the range. `null` when they did not load. */
-  result: Promise<FindStoresNearbyResult> | null;
+  result: Promise<NearbyStores> | null;
   onRetry: () => void;
   onChange: (change: ExploreSearchChange) => void;
-  findStores: (request: NearbyRequest) => Promise<FindStoresNearbyResult>;
+  findStores: (request: NearbyRequest) => Promise<NearbyStores>;
   findDestinations: (query: string) => Promise<SearchDestinationsResult>;
 }) {
   const [panel, setPanel] = useState<"search" | "categories" | null>(null);
   const [mapFailed, setMapFailed] = useState(false);
   const location = useCurrentLocation();
+  const { change, notice, setNotice, pending } = useRecords();
   const range = parseRange(search.range);
   const categories = parseCategories(search.categories) ?? [];
   const filtered = categories.length > 0;
@@ -109,8 +118,40 @@ export function Explore({
     </div>
   ) : null;
 
+  const save = (storeId: string) =>
+    change({
+      target: storeId,
+      send: () => saveStoreFn({ data: { storeId } }),
+      outcome: (result) => {
+        switch (result?.kind) {
+          case "Saved":
+            return null;
+          case "AlreadySaved":
+            return SAVED_BEFORE;
+          case "NotSavable":
+          case "NotFound":
+            return NOT_SAVABLE;
+          default:
+            return NOT_KEPT;
+        }
+      },
+    });
+  const toast = (
+    <NoticeToast
+      notice={notice}
+      onDone={() => setNotice(null)}
+      place={view === "map" ? "inline" : "overCards"}
+    />
+  );
+
   return (
-    <>
+    <NearbySavesContext
+      value={{
+        adding: pending,
+        onSave: save,
+        onSaved: () => setNotice(SAVED_BEFORE),
+      }}
+    >
       <h1 className="sr-only">周辺のお店</h1>
       <div className="relative z-10">
         <TopBar
@@ -126,6 +167,7 @@ export function Explore({
           shown={shown}
           filtered={filtered}
           viewSwitch={viewSwitch}
+          toast={toast}
           onRangeChange={showRange}
           onClearFilter={() => filterBy([])}
           onSearch={openSearch}
@@ -151,6 +193,7 @@ export function Explore({
           onShowMap={() => showView("map")}
         />
       )}
+      {view === "map" ? null : toast}
       <SearchPanel
         open={panel === "search"}
         search={findDestinations}
@@ -174,17 +217,21 @@ export function Explore({
           filterBy(chosen);
         }}
       />
-    </>
+    </NearbySavesContext>
   );
 }
+
+const NOT_KEPT: Notice = { message: "保存に失敗しました", action: "close" };
 
 const findStoresIn =
   (
     range: string,
-    findStores: (request: NearbyRequest) => Promise<FindStoresNearbyResult>,
+    findStores: (request: NearbyRequest) => Promise<NearbyStores>,
   ) =>
-  (categories: string | undefined) =>
-    findStores({ range, categories });
+  async (categories: string | undefined) => {
+    const { stores, hasMore } = await findStores({ range, categories });
+    return { count: stores.length, hasMore };
+  };
 
 function NoMap() {
   return (

@@ -82,7 +82,7 @@ A schema that a client component or a validator imports must not pull in `@repo/
 ## Server functions
 
 ```ts
-// apps/web/app/components/bookmark/MemoField/action.ts
+// apps/web/app/components/bookmark/action.ts
 export const setMemoFn = createServerFn({ method: "POST" })
   .middleware([errorResponseMiddleware])
   .validator(validateInput(setMemoSchema))
@@ -90,14 +90,22 @@ export const setMemoFn = createServerFn({ method: "POST" })
     const { container, module } = await loadServerDeps(
       () => import("@repo/core/application/bookmark/setMemo"),
     );
-    return module.setMemo({ container, input: await withViewer(data) });
+    const { StoreId } = await import("@repo/core/domain/shared/id");
+    const { withUser } = await import("@/presentation/viewer");
+    const input = { storeId: StoreId.create(data.storeId), memo: data.memo };
+    return withUser(
+      container,
+      (userId) => module.setMemo({ container, input: { ...input, userId } }),
+      { kind: "NotSaved" },
+    );
   });
 ```
 
 - `POST` for what changes state, `GET` for what reads.
 - **Always `.middleware([errorResponseMiddleware])`.** It turns an exception of the validator or the handler into an `AppServerError` with an HTTP status, logs outages, and removes their details from what the client gets.
 - **Write the chain from `createServerFn` to `.handler` at the place that exports it.** The RSC plugin looks for the literal call in the same module; a chain that starts from an imported builder fails to build.
-- **The handler decides who the user is**, from the request. An id the client sends for that is never trusted.
+- **The handler decides who the user is**, from the request. An id the client sends for that is never trusted. `presentation/viewer.ts` reads the session cookie: `currentViewer` tells who it is, `withUser` answers for a visitor without a user, and `withNewUser` makes the visitor a guest first, for the operations that create a save.
+- **Send a record of the user through `sendRecord`** (`components/bookmark/sendRecord.ts`). It sends them one at a time over all tabs, because the first one creates the user of the device and sets the cookie.
 - A server function that only client components import needs no registration: `apps/web/vite/serverFnDiscovery.ts` feeds it to the compiler ([TanStack/router#7943](https://github.com/TanStack/router/issues/7943)). Remove it once that issue is fixed.
 - CSRF: `apps/web/app/start.ts` rejects a cross-site request with 403. Keep `createCsrfMiddleware` there, because defining `start.ts` turns off the default one, and set `APP_URL` to the URL the browser sees.
 

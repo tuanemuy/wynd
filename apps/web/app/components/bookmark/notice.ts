@@ -1,0 +1,40 @@
+/** What the screen says about a record, and what can be done next. */
+export type Notice = Readonly<{
+  message: string;
+  action: "close" | "reload" | "visits" | "saves" | "retry";
+  /** For the action of the same name. */
+  retry?: () => void;
+}>;
+
+export const SAVED_BEFORE: Notice = {
+  message: "すでに保存済みです",
+  action: "saves",
+};
+export const NOT_SAVABLE: Notice = {
+  message: "このお店は保存できません",
+  action: "reload",
+};
+export const UNSAVED: Notice = {
+  message: "保存を解除しました",
+  action: "close",
+};
+export const UNSAVED_ELSEWHERE: Notice = {
+  message: "別の端末で保存が外されました",
+  action: "reload",
+};
+export const NOT_RECORDED: Notice = {
+  message: "記録を更新できませんでした",
+  action: "reload",
+};
+export const MEMO_REMOVED: Notice = {
+  message: "メモを消しました",
+  action: "close",
+};
+export const SAVED_WITH_VISIT: Notice = {
+  message: "保存してチェックインしました",
+  action: "visits",
+};
+export const visited = (count: number): Notice => ({
+  message: `${count}回目のチェックインです`,
+  action: "visits",
+});
