@@ -76,7 +76,11 @@ export function UrlSave({
     await onClose();
     if (hasPage) {
       await navigate({ to: "/stores/$storeId", params: { storeId } });
-    } else await navigate({ to: "/saves", ...(hash ? { hash } : {}) });
+    } else {
+      await navigate({ to: "/saves", ...(hash ? { hash } : {}) });
+      // The router does nothing for a URL that is already open.
+      if (hash) document.getElementById(hash)?.scrollIntoView();
+    }
   };
   const openNearby = async () => {
     await onClose();

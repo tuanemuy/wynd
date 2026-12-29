@@ -39,6 +39,7 @@ const store: MySave["store"] = {
   location: null,
   iconUrl: null,
   photoUrl: null,
+  verified: false,
   status: "listed",
 };
 
@@ -203,6 +204,7 @@ it.each([
   expect(
     screen.getByRole("dialog", { name: "保存できません" }).textContent,
   ).toContain("掲載終了instagram.com@kissa.mizune");
+  expect(document.activeElement?.textContent).toBe("保存できません");
   await tap(name);
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(router.state.location.pathname).toBe("/");

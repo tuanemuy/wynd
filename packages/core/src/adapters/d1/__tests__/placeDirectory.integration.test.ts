@@ -223,6 +223,45 @@ describe("lookup of createD1PlaceDirectory", () => {
     expect(await found({ name, address: "渋谷区神南1-1-1" })).toBe("a");
   });
 
+  it.each([
+    ["東京都中央区", "福岡県福岡市中央区薬院1-1-1"],
+    ["東京都北区", "大阪府大阪市北区梅田3-1"],
+    ["東京都港区", "名古屋市港区1-1"],
+    ["東京都", "大阪府大阪市北区梅田3-1"],
+    ["東京都中央区1-1", "大阪府中央区1-1"],
+  ])("does not take the address %j for %j", async (typed, address) => {
+    await loadPlaces([place("a", { address })]);
+    const name = "カフェルナ";
+    expect(await found({ name, address: typed })).toBeUndefined();
+  });
+
+  it("does not take a block of another prefecture without a name", async () => {
+    await loadPlaces([place("a", { address: "大阪府中央区1-1" })]);
+    expect(await found({ address: "東京都中央区1-1" })).toBeUndefined();
+    expect(await found({ address: "大阪府中央区1-1" })).toBe("a");
+  });
+
+  it("takes an address whose prefecture is not known, from its start", async () => {
+    await loadPlaces([place("a", { address: "渋谷区神南1-1-1" })]);
+    const name = "カフェルナ";
+    expect(await found({ name, address: "東京都渋谷区" })).toBe("a");
+  });
+
+  it("finds the whole address among more places of the name than it compares", async () => {
+    await loadPlaces([
+      { ...branch, id: "a" },
+      ...Array.from({ length: 202 }, (_, index) =>
+        place(`p${String(index).padStart(3, "0")}`, {
+          address: `東京都渋谷区神南1-1-${index + 1}`,
+        }),
+      ),
+    ]);
+    const name = "カフェルナ";
+    expect(await found({ name, address: "渋谷区神南1-1-202" })).toBe("p201");
+    // There may be another one among those that are not read.
+    expect(await found({ name, address: "大阪市北区" })).toBeUndefined();
+  });
+
   it("tells branches apart by where the user looks", async () => {
     await loadPlaces([place("a"), branch]);
     expect(await found({ name: "カフェルナ", near: OSAKA })).toBe("osaka");

@@ -69,7 +69,7 @@ function LargeCard({ photoUrl, ...props }: PhotoProps) {
           <Memo memo={memo} className="text-body" />
           <Actions
             {...props}
-            className={`-mr-2 ${memo === null ? "-my-[15.5px]" : "-my-3"}`}
+            className={`-mr-2 ${memo === null ? "-mt-[21.1px] -mb-[9.9px]" : "-my-3"}`}
           />
         </div>
       </div>

@@ -1,7 +1,8 @@
 "use client";
 
 import type { MySave } from "@repo/core/application/bookmark/listMySaves";
-import { type RefObject, useOptimistic, useState } from "react";
+import { useLocation } from "@tanstack/react-router";
+import { type RefObject, useEffect, useOptimistic, useState } from "react";
 import { recordVisitFn, unsaveStoreFn } from "@/components/bookmark/action";
 import { MemoSheet, type MemoTarget } from "@/components/bookmark/MemoSheet";
 import { NoticeToast } from "@/components/bookmark/NoticeToast";
@@ -40,6 +41,25 @@ const changed = (
           : save,
       );
 
+/** The entries of the history that led to a save already. */
+const followed = new Set<string>();
+
+/**
+ * Leads to the save in the hash of the URL. The router looks for it before the
+ * saves are there. Coming back to the entry keeps the place that was left.
+ */
+function useLinkedSave(saves: readonly NumberedSave[]) {
+  const { hash, state } = useLocation();
+  const entry = state.__TSR_key ?? "";
+  useEffect(() => {
+    if (followed.has(entry) || !saves.some(({ storeId }) => storeId === hash)) {
+      return;
+    }
+    followed.add(entry);
+    document.getElementById(hash)?.scrollIntoView();
+  }, [saves, hash, entry]);
+}
+
 /** The saves of the user, on a map or as a list, and what changes them. */
 export function SavedStores({
   saves: stored,
@@ -59,6 +79,7 @@ export function SavedStores({
 }) {
   const [saves, showChange] = useOptimistic(stored, changed);
   const { change, notice, setNotice, pending } = useRecords();
+  useLinkedSave(stored);
   const [unsaving, setUnsaving] = useState<UnsaveTarget | null>(null);
   const [writing, setWriting] = useState<MemoTarget | null>(null);
 

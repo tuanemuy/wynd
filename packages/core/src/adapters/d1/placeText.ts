@@ -45,6 +45,17 @@ export function addressKey(address: string): string {
 export const prefectureOf = (address: string): string | null =>
   PREFECTURE.exec(withoutPostalCode(address))?.[0] ?? null;
 
+/** Whether a typed address names another prefecture than the full one. */
+export function isElsewhere(typed: string, full: string): boolean {
+  const prefecture = prefectureOf(typed);
+  if (prefecture === null) return false;
+  const other = prefectureOf(full);
+  // What follows a prefecture is where the rest of an address starts.
+  return other === null
+    ? !addressKey(full).startsWith(addressKey(typed))
+    : other !== prefecture;
+}
+
 /** The key, then those of the larger blocks that the block is a part of. */
 export function enclosingKeys(key: string): string[] {
   const keys = [key];

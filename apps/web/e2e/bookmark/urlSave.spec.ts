@@ -93,6 +93,29 @@ test("a store saved long ago is shown among the saves", async ({ page }) => {
   await saveByUrl(page, url);
   await press(page, "保存を見る");
   await expect(old).toBeInViewport({ ratio: 1 });
+
+  // Again, from the place in the list where the user went.
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(old).not.toBeInViewport();
+  await saveByUrl(page, url);
+  await press(page, "保存を見る");
+  await expect(old).toBeInViewport({ ratio: 1 });
+
+  // From a screen that has not loaded the saves.
+  for (const path of ["/", "/visits"]) {
+    await page.goto(path);
+    await saveByUrl(page, url);
+    await press(page, "保存を見る");
+    await expect(old).toBeInViewport({ ratio: 1 });
+  }
+
+  // Coming back keeps the place that was left.
+  await page.evaluate(() => scrollTo(0, 300));
+  await page.getByRole("link", { name: "アカウント" }).click();
+  await expect(page).toHaveURL("/account");
+  await page.goBack();
+  await expect(page.getByRole("article")).toHaveCount(8);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(300);
 });
 
 test("a failed save keeps the input, and can be sent again", async ({
