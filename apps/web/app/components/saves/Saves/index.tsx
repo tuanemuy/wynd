@@ -56,7 +56,7 @@ export function Saves({
           ref={heading}
           tabIndex={-1}
           lang="en"
-          className="font-latin text-headline font-medium tracking-headline outline-none"
+          className="font-latin text-headline font-semibold tracking-headline outline-none"
         >
           Places
         </h1>
@@ -77,7 +77,7 @@ export function Saves({
               onClick={() => setChoosing(true)}
               className={`${circleButtonClass} shrink-0`}
             >
-              <FilterIcon size={20} />
+              <FilterIcon />
             </button>
           ) : (
             <button
@@ -85,7 +85,7 @@ export function Saves({
               onClick={() => setChoosing(true)}
               className="flex h-11 items-center gap-2 rounded-999 bg-surface pr-[17px] pl-3 text-control hover:bg-pale active:opacity-70"
             >
-              <FilterIcon size={20} />
+              <FilterIcon />
               カテゴリー
             </button>
           )}

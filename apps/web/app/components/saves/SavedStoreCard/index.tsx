@@ -7,7 +7,7 @@ import { RecordButton } from "@/components/bookmark/RecordButton";
 import { SaveBadge } from "@/components/bookmark/SaveBadge";
 import { StoreIcon } from "@/components/store/StoreIcon";
 import { linkedCardClass, StoreTitle } from "@/components/store/StoreTitle";
-import { CheckCircleIcon, EditIcon } from "@/components/ui/icons";
+import { CheckInMarkIcon, EditIcon } from "@/components/ui/icons";
 import {
   isPublic,
   linkText,
@@ -47,11 +47,11 @@ function LargeCard({
 }: Props & Readonly<{ photoUrl: string }>) {
   const { store, storeId, memo } = props.save;
   return (
-    <article className={linkedCardClass}>
+    <article className={`${linkedCardClass} rounded-20`}>
       <img
         src={photoUrl}
         alt=""
-        className="h-[138px] w-full rounded-20 bg-pale object-cover"
+        className="h-[138px] w-full rounded-16 bg-pale object-cover"
       />
       <Badge {...props} className="top-[7px]" />
       <div className="px-4 pt-4 pb-[15px]">
@@ -75,7 +75,7 @@ function CompactCard(props: Props) {
   const { store, storeId, memo } = props.save;
   return (
     <article
-      className={`${linkedCardClass} flex gap-3 p-3 ${memo === null ? "min-h-[134px]" : "min-h-[141px]"} ${store.photoUrl === null ? "" : "items-center"}`}
+      className={`${linkedCardClass} flex gap-3 rounded-20 p-3 ${memo === null ? "min-h-[134px]" : "min-h-[141px]"} ${store.photoUrl === null ? "" : "items-center"}`}
     >
       {store.photoUrl === null ? (
         <StoreIcon category={store.category} iconUrl={store.iconUrl} />
@@ -217,7 +217,7 @@ function Actions({
         onSelect={onVisit}
         className={save.visitCount > 0 ? "text-done" : "text-muted"}
       >
-        <CheckCircleIcon size={24} />
+        <CheckInMarkIcon />
       </IconButton>
       <IconButton
         label={`${title}のメモを${save.memo === null ? "書く" : "編集"}`}

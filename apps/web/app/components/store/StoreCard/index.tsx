@@ -23,43 +23,75 @@ type Props = Readonly<{
  */
 export function StoreCard({ store, look = "compact", save }: Props) {
   const large = store.photoUrl !== null && look !== "compact";
+  const shape = large
+    ? "rounded-card shadow-card"
+    : look === "featured"
+      ? "rounded-20 shadow-card"
+      : "rounded-20";
   return (
-    <article
-      className={`${linkedCardClass} ${look === "featured" ? "shadow-raised" : ""}`}
-    >
+    <article className={`${linkedCardClass} ${shape}`}>
       {store.photoUrl === null ? (
         <PlainCard store={store} />
       ) : look === "compact" ? (
         <PhotoCard store={store} photoUrl={store.photoUrl} />
+      ) : look === "featured" ? (
+        <FeaturedCard store={store} photoUrl={store.photoUrl} />
       ) : (
-        <LargePhotoCard store={store} photoUrl={store.photoUrl}>
-          {look === "featured" ? (
-            <>
-              <span className="shrink-0">
-                {CATEGORY_DISPLAY[store.category].label}
-              </span>
-              <span className="truncate">{areaOf(store.address)}</span>
-            </>
-          ) : (
-            <span className="truncate">
-              {summaryOf(store.category, areaOf(store.address))}
-            </span>
-          )}
-        </LargePhotoCard>
+        <FilteredCard store={store} photoUrl={store.photoUrl} />
       )}
       <SaveBadge
         {...save}
         label={
           save.saved ? `${store.name}は保存済み` : `${store.name}を保存する`
         }
-        onPhoto={large}
-        className={large ? "top-[7px]" : "top-1"}
+        className={BADGE_PLACES[large ? look : "compact"]}
       />
     </article>
   );
 }
 
+const BADGE_PLACES = {
+  featured: "top-2 right-[9px]",
+  filtered: "top-2.5 right-2.5",
+  compact: "top-1.5 right-2",
+} as const;
+
 type PhotoProps = Readonly<{ store: NearbyStore; photoUrl: string }>;
+
+function FeaturedCard({ store, photoUrl }: PhotoProps) {
+  return (
+    <LargePhotoCard store={store} photoUrl={photoUrl}>
+      <div className="flex justify-between gap-2">
+        <StoreTitle {...store} className="text-card" />
+        <div className="mt-1 shrink-0">
+          <Distance meters={store.distanceMeters} />
+        </div>
+      </div>
+      <div className="mt-[7px] flex justify-between gap-2 text-muted">
+        <span className="shrink-0 text-meta font-normal">
+          {CATEGORY_DISPLAY[store.category].label}
+        </span>
+        <Area address={store.address} />
+      </div>
+    </LargePhotoCard>
+  );
+}
+
+function FilteredCard({ store, photoUrl }: PhotoProps) {
+  return (
+    <LargePhotoCard store={store} photoUrl={photoUrl}>
+      <div className="flex justify-between gap-2">
+        <StoreTitle {...store} className="text-section" />
+        <span className="mt-1 shrink-0 text-meta font-normal text-muted">
+          {displayDistance(store.distanceMeters)}
+        </span>
+      </div>
+      <p className="mt-[7px] truncate text-meta font-normal text-muted">
+        {summaryOf(store.category, areaOf(store.address))}
+      </p>
+    </LargePhotoCard>
+  );
+}
 
 function LargePhotoCard({
   store,
@@ -72,7 +104,7 @@ function LargePhotoCard({
         <img
           src={photoUrl}
           alt=""
-          className="h-[138px] w-full rounded-20 bg-pale object-cover"
+          className="h-[139px] w-full rounded-16 bg-pale object-cover"
         />
         {store.iconUrl === null ? null : (
           <StoreIcon
@@ -83,14 +115,8 @@ function LargePhotoCard({
           />
         )}
       </div>
-      <div className="px-[19px] pt-4 pb-3.5">
-        <div className="flex items-baseline justify-between gap-4">
-          <StoreTitle {...store} className="text-card" />
-          <Distance meters={store.distanceMeters} />
-        </div>
-        <div className="mt-1.5 flex justify-between gap-4 text-meta font-normal text-muted">
-          {children}
-        </div>
+      <div className="min-h-[81px] px-[18.4px] pt-[14.7px] pb-[14.3px]">
+        {children}
       </div>
     </>
   );
@@ -115,13 +141,13 @@ function PhotoCard({ store, photoUrl }: PhotoProps) {
           />
         )}
       </div>
-      <div className="flex min-w-0 grow flex-col py-1 pr-[5px]">
+      <div className="flex min-w-0 grow flex-col pt-[5px] pr-[5px] pb-[7px]">
         <StoreTitle {...store} className="pr-9 text-body-strong" />
-        <span className="mt-1 text-meta font-normal text-muted">
+        <span className="mt-[5px] text-meta font-normal text-muted">
           {CATEGORY_DISPLAY[store.category].label}
         </span>
-        <div className="mt-auto flex justify-between gap-4 text-meta font-normal text-muted">
-          <span className="truncate">{areaOf(store.address)}</span>
+        <div className="mt-auto flex justify-between gap-2 text-muted">
+          <Area address={store.address} />
           <Distance meters={store.distanceMeters} />
         </div>
       </div>
@@ -135,8 +161,8 @@ function PlainCard({ store }: { store: NearbyStore }) {
       <StoreIcon category={store.category} iconUrl={store.iconUrl} />
       <div className="min-w-0 grow">
         <StoreTitle {...store} className="pr-9 text-card" />
-        <div className="mt-1.5 flex justify-between gap-4 text-meta font-normal text-muted">
-          <span className="truncate">
+        <div className="mt-1.5 flex justify-between gap-4 text-muted">
+          <span className="truncate text-meta font-normal">
             {summaryOf(store.category, areaOf(store.address))}
           </span>
           <Distance meters={store.distanceMeters} />
@@ -146,10 +172,12 @@ function PlainCard({ store }: { store: NearbyStore }) {
   );
 }
 
-function Distance({ meters }: { meters: number }) {
-  return (
-    <span className="shrink-0 font-latin text-meta font-medium text-muted">
-      {displayDistance(meters)}
-    </span>
-  );
-}
+const Area = ({ address }: Pick<NearbyStore, "address">) => (
+  <span className="truncate text-control">{areaOf(address)}</span>
+);
+
+const Distance = ({ meters }: { meters: number }) => (
+  <span className="shrink-0 text-[12px]/[18.396px] text-muted">
+    {displayDistance(meters)}
+  </span>
+);

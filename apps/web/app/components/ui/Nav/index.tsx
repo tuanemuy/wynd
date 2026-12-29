@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import {
-  BookmarkFilledIcon,
-  BookmarkIcon,
   type Icon,
-  MapFilledIcon,
+  MapCurrentIcon,
   MapIcon,
+  SaveFilledIcon,
+  SaveIcon,
 } from "@/components/ui/icons";
 
 type Entry = Readonly<{
@@ -19,13 +19,13 @@ const ENTRIES = {
     label: "周辺",
     to: "/",
     icon: MapIcon,
-    currentIcon: MapFilledIcon,
+    currentIcon: MapCurrentIcon,
   },
   saves: {
     label: "保存",
     to: "/saves",
-    icon: BookmarkIcon,
-    currentIcon: BookmarkFilledIcon,
+    icon: SaveIcon,
+    currentIcon: SaveFilledIcon,
   },
 } as const satisfies Record<string, Entry>;
 
@@ -37,7 +37,7 @@ export function Nav({ current }: { current: NavItem }) {
       aria-label="メイン"
       className="pointer-events-none fixed inset-x-0 bottom-nav-bottom z-20 flex justify-center"
     >
-      <ul className="pointer-events-auto flex h-nav-height rounded-999 bg-dock px-1 shadow-raised">
+      <ul className="pointer-events-auto flex h-nav-height rounded-999 bg-dock px-1">
         {Object.entries(ENTRIES).map(([item, entry]) => {
           const isCurrent = item === current;
           const ItemIcon = isCurrent ? entry.currentIcon : entry.icon;
@@ -51,7 +51,7 @@ export function Nav({ current }: { current: NavItem }) {
                 search={isCurrent ? (previous) => previous : {}}
                 className={`flex h-full w-[63px] items-center justify-center rounded-999 hover:bg-selected focus-visible:-outline-offset-4 focus-visible:outline-surface active:opacity-70 ${isCurrent ? "text-surface" : "text-dock-idle"}`}
               >
-                <ItemIcon size={24} />
+                <ItemIcon size={23.915} />
               </Link>
             </li>
           );

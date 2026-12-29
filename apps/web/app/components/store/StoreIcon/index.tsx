@@ -2,8 +2,8 @@ import type { Category } from "@repo/core/domain/store/valueObject";
 import { CATEGORY_DISPLAY } from "@/components/store/category";
 
 const SIZES = {
-  small: { box: "size-[38px] rounded-12 bg-surface", icon: 22 },
-  medium: { box: "size-[52px] rounded-16 bg-pale", icon: 26 },
+  small: { box: "size-[38px] rounded-12 bg-surface", icon: 20 },
+  medium: { box: "size-[52px] rounded-16 bg-pale", icon: 24 },
 } as const;
 
 /** The icon of the store, or the one of its category while it has none. */

@@ -94,7 +94,7 @@ function VisitsFrame({
           ref={heading}
           tabIndex={-1}
           lang="en"
-          className="font-latin text-headline font-medium tracking-headline outline-none"
+          className="font-latin text-headline font-semibold tracking-headline outline-none"
         >
           Check-ins
         </h1>

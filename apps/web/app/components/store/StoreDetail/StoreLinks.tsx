@@ -5,9 +5,9 @@ import {
   ChevronIcon,
   FacebookIcon,
   GlobeIcon,
+  GoogleMapsIcon,
   type Icon,
   InstagramIcon,
-  MapIcon,
   ThreadsIcon,
   TiktokIcon,
   XIcon,
@@ -53,7 +53,7 @@ export function StoreLinks({ store }: { store: PublicStoreView }) {
           href={store.googleMapsUrl}
           label="Googleマップで開く"
           detail={store.address}
-          icon={<MapIcon size={28} />}
+          icon={<GoogleMapsIcon />}
           plain
         />
       </li>
@@ -80,7 +80,7 @@ function LinkRow({
       href={href}
       target="_blank"
       rel="noreferrer"
-      className={`flex items-center gap-3.5 rounded-20 bg-surface py-[7px] pr-5 pl-[13px] hover:bg-pale active:opacity-70 ${detail === null ? "" : "min-h-[66px]"}`}
+      className={`flex items-center gap-3.5 rounded-control bg-surface py-[7px] pr-[19px] pl-[13px] hover:bg-pale active:opacity-70 ${detail === null ? "" : "min-h-[66px]"}`}
     >
       <span
         className={`flex size-[42px] shrink-0 items-center justify-center rounded-12 ${plain ? "bg-canvas" : ""}`}

@@ -8,9 +8,9 @@ import { areaOf } from "@/components/store/area";
 import { summaryOf } from "@/components/store/category";
 import { StoreIcon } from "@/components/store/StoreIcon";
 import {
-  BookmarkIcon,
-  CheckCircleIcon,
+  SaveCountIcon,
   VerifiedIcon,
+  VisitCountIcon,
 } from "@/components/ui/icons";
 import { StoreLinks } from "./StoreLinks";
 
@@ -24,7 +24,7 @@ export function StoreDetail({
 }) {
   return (
     <div className="space-y-3">
-      <article className="overflow-hidden rounded-20 bg-surface shadow-raised">
+      <article className="overflow-hidden rounded-card bg-surface shadow-card">
         {store.photoUrl === null ? null : (
           <Photo store={store} photoUrl={store.photoUrl} />
         )}
@@ -84,7 +84,7 @@ function Photo({
       <img
         src={photoUrl}
         alt=""
-        className="h-[170px] w-full group-data-[saved=true]/page:h-[140px] rounded-20 bg-pale object-cover"
+        className="h-[170px] w-full group-data-[saved=true]/page:h-[140px] rounded-16 bg-pale object-cover"
       />
       <StoreIcon
         category={store.category}
@@ -114,14 +114,14 @@ function Counts({ saved, visited }: SaveCounts) {
     <ul className="mt-2.5 flex gap-4 text-meta font-normal text-muted">
       {saved > 0 ? (
         <li className="flex items-center gap-1">
-          <BookmarkIcon />
+          <SaveCountIcon />
           <span className="sr-only">保存した人</span>
           {saved}人
         </li>
       ) : null}
       {visited > 0 ? (
         <li className="flex items-center gap-1">
-          <CheckCircleIcon />
+          <VisitCountIcon />
           <span className="sr-only">行った人</span>
           {visited}人
         </li>

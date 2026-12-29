@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  BookmarkFilledIcon,
-  BookmarkIcon,
-  CheckIcon,
-} from "@/components/ui/icons";
+import { CheckInIcon, SaveFilledIcon, SaveIcon } from "@/components/ui/icons";
 
 const LOOKS = {
   saved: { label: "保存済み", color: "border-new", icon: "text-new" },
@@ -18,10 +14,10 @@ const LOOKS = {
 } as const;
 
 const ICONS = {
-  saved: BookmarkFilledIcon,
-  unsaved: BookmarkIcon,
-  visited: CheckIcon,
-  unvisited: CheckIcon,
+  saved: SaveFilledIcon,
+  unsaved: SaveIcon,
+  visited: CheckInIcon,
+  unvisited: CheckInIcon,
 } as const;
 
 /** Saves the store or records a visit, and shows whether that was done. */
@@ -48,9 +44,9 @@ export function RecordButton({
       onClick={(event) => {
         if (event.detail <= 1) onSelect();
       }}
-      className={`flex min-h-button min-w-0 grow basis-0 items-center justify-center gap-2 rounded-control border bg-surface px-2 text-body hover:bg-pale active:opacity-70 ${color}`}
+      className={`flex min-h-button min-w-0 grow basis-0 items-center justify-center gap-2 rounded-control border bg-surface px-2 text-body-strong hover:bg-pale active:opacity-70 ${color}`}
     >
-      <LookIcon size={20} className={icon} />
+      <LookIcon size={18.396} className={icon} />
       {label}
     </button>
   );

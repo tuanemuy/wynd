@@ -48,10 +48,13 @@
   --radius-20: 20px;
   --radius-999: 999px;
   --radius-control: 14.717px;
+  --radius-card: 18.396px;
+  --radius-sheet: 28px;
 
   --shadow-*: initial;
-  --shadow-raised: 0 4px 12px rgb(10 9 9 / 0.1);
-  --drop-shadow-pin: 0 3px 5px rgb(10 9 9 / 0.16);
+  --shadow-raised: 0 4px 14px rgb(46 41 33 / 0.12);
+  --shadow-card: 0 4px 15px rgb(33 31 26 / 0.12);
+  --shadow-pin: 0 3px 7px rgb(33 29 26 / 0.14);
 
   --border-width-field: 1.5px;
 
@@ -62,7 +65,12 @@
   --spacing-above-nav: calc(
     var(--spacing-nav-bottom) +
     var(--spacing-nav-height) +
-    16px
+    17px
+  );
+  --spacing-map-card: calc(
+    var(--spacing-nav-bottom) +
+    var(--spacing-nav-height) +
+    32px
   );
   --spacing-nav-clearance: calc(var(--spacing-above-nav) + 16px);
   --spacing-sheet-bottom: calc(env(safe-area-inset-bottom) + 24px);
