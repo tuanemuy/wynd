@@ -17,9 +17,16 @@ import { removeStoreLink } from "@repo/core/application/store/removeStoreLink";
 import { reopenStore } from "@repo/core/application/store/reopenStore";
 import { revokeStoreOwnership } from "@repo/core/application/store/revokeStoreOwnership";
 import { searchStoresForAdmin } from "@repo/core/application/store/searchStoresForAdmin";
-import { ReportId, StoreId } from "@repo/core/domain/shared/id";
+import { cancelSurvey } from "@repo/core/application/survey/cancelSurvey";
+import { listSurveys } from "@repo/core/application/survey/listSurveys";
+import { startSurvey } from "@repo/core/application/survey/startSurvey";
+import { ReportId, StoreId, SurveyId } from "@repo/core/domain/shared/id";
 import { StoreLink } from "@repo/core/domain/store/valueObject";
-import type { ReportClosing, StoreCommand } from "@/components/admin/schema";
+import type {
+  ReportClosing,
+  StoreCommand,
+  SurveyArea,
+} from "@/components/admin/schema";
 import { withAdmin } from "./viewer";
 
 /** The items of the first `pages` pages, and whether there are more. */
@@ -158,5 +165,27 @@ export function closeReport(
 export function addStore(container: Container, url: string) {
   return withAdmin(container, (admin) =>
     addStoreByUrl({ container, input: { admin, url } }),
+  );
+}
+
+export function loadSurveys(container: Container) {
+  return withAdmin(container, async (admin) => ({
+    kind: "Surveys" as const,
+    surveys: await listSurveys({ container, input: { admin } }),
+  }));
+}
+
+export function beginSurvey(container: Container, area: SurveyArea) {
+  return withAdmin(container, (admin) =>
+    startSurvey({ container, input: { admin, ...area } }),
+  );
+}
+
+export function stopSurvey(container: Container, surveyId: string) {
+  return withAdmin(container, (admin) =>
+    cancelSurvey({
+      container,
+      input: { admin, surveyId: SurveyId.create(surveyId) },
+    }),
   );
 }

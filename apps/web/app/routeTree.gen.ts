@@ -16,6 +16,7 @@ import { Route as SavesRouteImport } from './routes/saves'
 import { Route as ShareRouteImport } from './routes/share'
 import { Route as VisitsRouteImport } from './routes/visits'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminSurveysRouteImport } from './routes/admin/surveys'
 import { Route as DevInstagramRouteImport } from './routes/dev/instagram'
 import { Route as DevMailsRouteImport } from './routes/dev/mails'
 import { Route as ImagesKeyRouteImport } from './routes/images/$key'
@@ -60,6 +61,11 @@ const VisitsRoute = VisitsRouteImport.update({
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/admin/',
   path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminSurveysRoute = AdminSurveysRouteImport.update({
+  id: '/admin/surveys',
+  path: '/admin/surveys',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevInstagramRoute = DevInstagramRouteImport.update({
@@ -120,6 +126,7 @@ export interface FileRoutesByFullPath {
   '/saves': typeof SavesRoute
   '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
+  '/admin/surveys': typeof AdminSurveysRoute
   '/dev/instagram': typeof DevInstagramRoute
   '/dev/mails': typeof DevMailsRoute
   '/images/$key': typeof ImagesKeyRoute
@@ -139,6 +146,7 @@ export interface FileRoutesByTo {
   '/saves': typeof SavesRoute
   '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
+  '/admin/surveys': typeof AdminSurveysRoute
   '/dev/instagram': typeof DevInstagramRoute
   '/dev/mails': typeof DevMailsRoute
   '/images/$key': typeof ImagesKeyRoute
@@ -159,6 +167,7 @@ export interface FileRoutesById {
   '/saves': typeof SavesRoute
   '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
+  '/admin/surveys': typeof AdminSurveysRoute
   '/dev/instagram': typeof DevInstagramRoute
   '/dev/mails': typeof DevMailsRoute
   '/images/$key': typeof ImagesKeyRoute
@@ -180,6 +189,7 @@ export interface FileRouteTypes {
     | '/saves'
     | '/share'
     | '/visits'
+    | '/admin/surveys'
     | '/dev/instagram'
     | '/dev/mails'
     | '/images/$key'
@@ -199,6 +209,7 @@ export interface FileRouteTypes {
     | '/saves'
     | '/share'
     | '/visits'
+    | '/admin/surveys'
     | '/dev/instagram'
     | '/dev/mails'
     | '/images/$key'
@@ -218,6 +229,7 @@ export interface FileRouteTypes {
     | '/saves'
     | '/share'
     | '/visits'
+    | '/admin/surveys'
     | '/dev/instagram'
     | '/dev/mails'
     | '/images/$key'
@@ -238,6 +250,7 @@ export interface RootRouteChildren {
   SavesRoute: typeof SavesRoute
   ShareRoute: typeof ShareRoute
   VisitsRoute: typeof VisitsRoute
+  AdminSurveysRoute: typeof AdminSurveysRoute
   DevInstagramRoute: typeof DevInstagramRoute
   DevMailsRoute: typeof DevMailsRoute
   ImagesKeyRoute: typeof ImagesKeyRoute
@@ -300,6 +313,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/surveys': {
+      id: '/admin/surveys'
+      path: '/admin/surveys'
+      fullPath: '/admin/surveys'
+      preLoaderRoute: typeof AdminSurveysRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev/instagram': {
@@ -382,6 +402,7 @@ const rootRouteChildren: RootRouteChildren = {
   SavesRoute: SavesRoute,
   ShareRoute: ShareRoute,
   VisitsRoute: VisitsRoute,
+  AdminSurveysRoute: AdminSurveysRoute,
   DevInstagramRoute: DevInstagramRoute,
   DevMailsRoute: DevMailsRoute,
   ImagesKeyRoute: ImagesKeyRoute,

@@ -47,3 +47,13 @@ export const reportClosingSchema = z.object({
 export type ReportClosing = z.infer<typeof reportClosingSchema>;
 
 export const addStoreSchema = z.object({ url: longText });
+
+/** Which areas can be surveyed is for the usecase to tell. */
+export const surveyAreaSchema = z.object({
+  lat: z.number(),
+  lng: z.number(),
+  radiusMeters: z.number(),
+});
+export type SurveyArea = z.output<typeof surveyAreaSchema>;
+
+export const surveyParamsSchema = z.object({ surveyId: z.string().min(1) });

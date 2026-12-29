@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AddStore } from "@/components/admin/AddStore";
 import { AdminRequired } from "@/components/admin/AdminRequired";
@@ -15,6 +15,16 @@ import { buildHead } from "@/presentation/head";
 import { useReconcile } from "@/presentation/reconcile";
 
 const TITLE = "Listings";
+const TO_SURVEYS = (
+  <Link
+    to="/admin/surveys"
+    className="group flex h-11 w-[122px] shrink-0 items-center rounded-card active:opacity-70"
+  >
+    <span className="flex h-[37px] grow items-center justify-center rounded-card bg-dock text-control text-surface group-hover:bg-selected">
+      自動調査
+    </span>
+  </Link>
+);
 
 export const Route = createFileRoute("/admin/")({
   validateSearch: validateListingsSearch,
@@ -63,7 +73,7 @@ function ListingsPage() {
     <Deferred
       promise={listings}
       fallback={
-        <WorkScreen title={TITLE}>
+        <WorkScreen title={TITLE} action={TO_SURVEYS}>
           {searchField(q)}
           <div className="mt-3">
             <LoadingCards />
@@ -75,7 +85,7 @@ function ListingsPage() {
         result.kind === "Forbidden" ? (
           <AdminRequired title={TITLE} />
         ) : (
-          <WorkScreen title={TITLE}>
+          <WorkScreen title={TITLE} action={TO_SURVEYS}>
             {searchField(result.kind === "Search" ? result.query : null)}
             <div className="mt-3">
               <Listings
@@ -113,7 +123,7 @@ function ListingsPage() {
 function ListingsFailure() {
   const reload = useReconcile();
   return (
-    <WorkScreen title={TITLE}>
+    <WorkScreen title={TITLE} action={TO_SURVEYS}>
       <LoadFailure onRetry={reload} />
     </WorkScreen>
   );

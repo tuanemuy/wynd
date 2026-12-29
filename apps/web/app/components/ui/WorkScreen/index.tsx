@@ -53,12 +53,15 @@ export function WorkScreen({
           {action}
         </header>
       ) : (
-        <h1
-          lang="en"
-          className={`${latin} mt-1.5 mb-3 flex h-11 items-center text-headline font-semibold tracking-headline`}
-        >
-          {title}
-        </h1>
+        <header className="mt-1.5 mb-3 flex h-11 items-center gap-2">
+          <h1
+            lang="en"
+            className={`${latin} grow text-headline font-semibold tracking-headline`}
+          >
+            {title}
+          </h1>
+          {action}
+        </header>
       )}
       {children}
     </main>

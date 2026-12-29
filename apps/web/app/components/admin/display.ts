@@ -76,3 +76,14 @@ export const reportSummary = (kind: ReportKind, date: Date): string =>
 
 export const countOf = (count: number, hasMore = false): string =>
   `${count}件${hasMore ? "以上" : ""}`;
+
+/** "35.009, 135.766", to about 100 m. Nothing tells the name of a point. */
+export const displayPoint = ({
+  lat,
+  lng,
+}: Readonly<{ lat: number; lng: number }>): string =>
+  `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
+
+/** "500 m" or "1 km" */
+export const displayRadius = (meters: number): string =>
+  meters < 1000 ? `${meters} m` : `${meters / 1000} km`;

@@ -31,9 +31,12 @@ const clampLat = (lat: number) => Math.min(90, Math.max(-90, lat));
 const wrapLng = (lng: number) =>
   lng < -180 || lng > 180 ? ((((lng + 180) % 360) + 360) % 360) - 180 : lng;
 
-/** The square that holds the circle of the default radius around a point. */
-export function rangeAround({ lat, lng }: Location): Range {
-  const latSpan = DEFAULT_RADIUS_METERS / METERS_PER_DEGREE;
+/** The square that holds the circle around a point. */
+export function rangeAround(
+  { lat, lng }: Location,
+  radiusMeters = DEFAULT_RADIUS_METERS,
+): Range {
+  const latSpan = radiusMeters / METERS_PER_DEGREE;
   const lngSpan = latSpan / Math.cos((lat * Math.PI) / 180);
   const everyLng = !(lngSpan < 180);
   return {

@@ -14,10 +14,13 @@ import type { LinkKey } from "@repo/core/domain/store/valueObject";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addStore,
+  beginSurvey,
   closeReport,
   loadListing,
   loadListings,
+  loadSurveys,
   manageStore,
+  stopSurvey,
 } from "../admin";
 import { sendReport } from "../storeReport";
 import { withNewUser } from "../viewer";
@@ -89,7 +92,14 @@ async function addReportedStore() {
   return { store: listing.store, report };
 }
 
-const everyEntry = (storeId: string, version: number, reportId: string) => {
+const AREA = { lat: 35, lng: 135, radiusMeters: 500 };
+
+const everyEntry = (
+  storeId: string,
+  version: number,
+  reportId: string,
+  surveyId: string,
+) => {
   const opened = { storeId, version };
   return [
     () => loadListings(container, { query: null, pages: 1 }),
@@ -114,6 +124,9 @@ const everyEntry = (storeId: string, version: number, reportId: string) => {
         targetId: "store-x",
         targetVersion: 1,
       }),
+    () => loadSurveys(container),
+    () => beginSurvey(container, AREA),
+    () => stopSurvey(container, surveyId),
   ];
 };
 
@@ -130,12 +143,19 @@ describe("the work of admins", () => {
   ])("is refused to %s at every entry, and nothing changes", async (_, enter) => {
     await logInAs("admin");
     const { store, report } = await addReportedStore();
+    const started = await beginSurvey(container, AREA);
+    if (started.kind !== "Started") throw new Error(started.kind);
     const before = await repositories.stores.findById(store.id);
     const admin = cookies.get("__Host-wynd-user") ?? "";
     if (_ !== "a member") cookies.clear();
     await enter();
 
-    for (const enterBy of everyEntry(store.id, store.version, report.id)) {
+    for (const enterBy of everyEntry(
+      store.id,
+      store.version,
+      report.id,
+      started.surveyId,
+    )) {
       expect(await enterBy()).toEqual({ kind: "Forbidden" });
     }
 
@@ -151,6 +171,35 @@ describe("the work of admins", () => {
     cookies.set("__Host-wynd-user", admin);
     expect(await loadListing(container, store.id)).toMatchObject({
       reports: [{ id: report.id }],
+    });
+    expect(await loadSurveys(container)).toMatchObject({
+      surveys: [{ id: started.surveyId, status: "running" }],
+    });
+  });
+
+  it("starts a survey in an area that is allowed, and stops it once", async () => {
+    await logInAs("admin");
+    expect(await beginSurvey(container, { ...AREA, radiusMeters: 99 })).toEqual(
+      { kind: "InvalidArea" },
+    );
+    const started = await beginSurvey(container, AREA);
+    if (started.kind !== "Started") throw new Error(started.kind);
+    const { surveyId } = started;
+    expect(await stopSurvey(container, surveyId)).toEqual({
+      kind: "Cancelled",
+    });
+    expect(await stopSurvey(container, surveyId)).toEqual({
+      kind: "NotRunning",
+    });
+    expect(await loadSurveys(container)).toMatchObject({
+      kind: "Surveys",
+      surveys: [
+        {
+          id: surveyId,
+          area: { center: { lat: 35, lng: 135 }, radiusMeters: 500 },
+          status: "cancelled",
+        },
+      ],
     });
   });
 

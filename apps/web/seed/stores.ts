@@ -469,6 +469,38 @@ export const REPORTS = [
   },
 ] as const;
 
+/** The surveys an admin sees. No place is known in the area of the running one. */
+export const SURVEYS = [
+  {
+    id: "seed-survey-running",
+    center: HARBOR,
+    radiusMeters: 500,
+    startedAt: new Date("2026-12-12T00:40:00.000Z"),
+    status: { kind: "running", pageToken: null },
+  },
+  {
+    id: "seed-survey-completed",
+    center: TOWN,
+    radiusMeters: 250,
+    startedAt: new Date("2026-12-11T07:00:00.000Z"),
+    status: { kind: "completed" },
+  },
+  {
+    id: "seed-survey-cancelled",
+    center: TOWN,
+    radiusMeters: 1000,
+    startedAt: new Date("2026-12-10T03:15:00.000Z"),
+    status: { kind: "cancelled" },
+  },
+  {
+    id: "seed-survey-failed",
+    center: TOWN_WITHOUT_PHOTOS,
+    radiusMeters: 1000,
+    startedAt: new Date("2026-12-09T03:15:00.000Z"),
+    status: { kind: "failed" },
+  },
+] as const;
+
 /**
  * An admin. The cookie works as for `SAMPLE_USERS`, and so does a login with
  * the email.

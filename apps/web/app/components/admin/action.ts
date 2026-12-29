@@ -8,6 +8,8 @@ import {
   listingsSchema,
   reportClosingSchema,
   storeCommandSchema,
+  surveyAreaSchema,
+  surveyParamsSchema,
 } from "./schema";
 
 // Whether the device belongs to an admin is checked in `presentation/admin`.
@@ -60,6 +62,35 @@ export const addStoreFn = createServerFn({ method: "POST" })
       () => import("@/presentation/admin"),
     );
     return module.addStore(container, data.url);
+  });
+
+export const loadSurveysFn = createServerFn({ method: "GET" })
+  .middleware([errorResponseMiddleware])
+  .handler(async () => {
+    const { container, module } = await loadServerDeps(
+      () => import("@/presentation/admin"),
+    );
+    return module.loadSurveys(container);
+  });
+
+export const startSurveyFn = createServerFn({ method: "POST" })
+  .middleware([errorResponseMiddleware])
+  .validator(validateInput(surveyAreaSchema))
+  .handler(async ({ data }) => {
+    const { container, module } = await loadServerDeps(
+      () => import("@/presentation/admin"),
+    );
+    return module.beginSurvey(container, data);
+  });
+
+export const cancelSurveyFn = createServerFn({ method: "POST" })
+  .middleware([errorResponseMiddleware])
+  .validator(validateInput(surveyParamsSchema))
+  .handler(async ({ data }) => {
+    const { container, module } = await loadServerDeps(
+      () => import("@/presentation/admin"),
+    );
+    return module.stopSurvey(container, data.surveyId);
   });
 
 export type Listings = Exclude<

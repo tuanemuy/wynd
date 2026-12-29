@@ -7,7 +7,14 @@ import {
 import { Email } from "@repo/core/domain/account/valueObject";
 import { Memo, VisitId } from "@repo/core/domain/bookmark/valueObject";
 import { Report } from "@repo/core/domain/report/entity";
-import { ReportId, StoreId, UserId } from "@repo/core/domain/shared/id";
+import { Circle, GeoPoint } from "@repo/core/domain/shared/geo";
+import {
+  ReportId,
+  StoreId,
+  SurveyId,
+  UserId,
+} from "@repo/core/domain/shared/id";
+import { Survey } from "@repo/core/domain/survey/entity";
 import {
   COUNTS,
   CROWDED_TOWN,
@@ -16,6 +23,7 @@ import {
   SAMPLE_ADMIN,
   SAMPLE_USERS,
   STORES,
+  SURVEYS,
   TOWN,
   TOWN_WITHOUT_PHOTOS,
 } from "./stores";
@@ -123,6 +131,23 @@ async function saveAdmin(env: ServerEnv): Promise<void> {
   }
 }
 
+async function saveSurveys(env: ServerEnv): Promise<void> {
+  const { surveys } = createContainer(env).repositories;
+  for (const { id, center, radiusMeters, startedAt, status } of SURVEYS) {
+    const point = GeoPoint.create(center);
+    if (!point.ok) throw new Error(`Invalid center of ${id}`);
+    const area = Circle.create({ center: point.value, radiusMeters });
+    if (!area.ok) throw new Error(`Invalid radius of ${id}`);
+    const survey = {
+      ...Survey.start(SurveyId.create(id), area.value, startedAt),
+      status,
+    };
+    const stored = await surveys.findById(survey.id);
+    if (stored) await surveys.save(survey, stored.version);
+    else await surveys.insert(survey);
+  }
+}
+
 /**
  * `PUT /{key}` stores an image, `POST /data` runs the statements that load the
  * locations, the places or the addresses, and `POST /` does everything else.
@@ -149,6 +174,7 @@ export default {
     await saveCounts(env);
     await saveSampleUsers(env);
     await saveAdmin(env);
+    await saveSurveys(env);
     return new Response(`Seeded ${STORES.length} stores`);
   },
 };
