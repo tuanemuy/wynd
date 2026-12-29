@@ -105,38 +105,37 @@ describe("signInOwner", () => {
     expect(await resolve(result.token, at("10:00"))).toEqual(OWNER);
   });
 
-  it.each<[string, OwnerSignInCallback, Awaited<ReturnType<Exchange>>, string]>(
-    [
-      [
-        "TC-account-signInOwner-02 lets no personal account in",
-        C1,
-        ok({ ...TSUKI, professional: false }),
-        "NotEligible",
-      ],
-      [
-        "TC-account-signInOwner-03 tells that the owner stopped",
-        { kind: "error", error: "access_denied" },
-        err({ kind: "SignInDenied" }),
-        "SignInDenied",
-      ],
-      [
-        "TC-account-signInOwner-04 tells that the service is out of reach",
-        C1,
-        err({ kind: "ProviderUnavailable" }),
-        "ProviderUnavailable",
-      ],
-      [
-        "TC-account-signInOwner-09 tells that the service refused the account",
-        { kind: "error", error: "not_professional" },
-        err({ kind: "NotProfessional" }),
-        "NotEligible",
-      ],
-    ],
-  )("%s", async (_, callback, answer, kind) => {
+  const expectRefused = async (
+    callback: OwnerSignInCallback,
+    answer: Awaited<ReturnType<Exchange>>,
+    kind: string,
+  ) => {
     const { container, exchange } = exchanging(answer);
     expect(await signIn(container, callback)).toEqual({ kind });
     expect(exchange).toHaveBeenCalledExactlyOnceWith("instagram", callback);
     expect(await sessionCount()).toBe(0);
+  };
+
+  it("TC-account-signInOwner-02 lets no personal account in", async () => {
+    const personal = { ...TSUKI, professional: false };
+    await expectRefused(C1, ok(personal), "NotEligible");
+  });
+
+  it("TC-account-signInOwner-03 tells that the owner stopped", async () => {
+    const callback = { kind: "error", error: "access_denied" } as const;
+    const answer = err({ kind: "SignInDenied" } as const);
+    await expectRefused(callback, answer, "SignInDenied");
+  });
+
+  it("TC-account-signInOwner-04 tells that the service is out of reach", async () => {
+    const answer = err({ kind: "ProviderUnavailable" } as const);
+    await expectRefused(C1, answer, "ProviderUnavailable");
+  });
+
+  it("TC-account-signInOwner-09 tells that the service refused the account", async () => {
+    const callback = { kind: "error", error: "not_professional" } as const;
+    const answer = err({ kind: "NotProfessional" } as const);
+    await expectRefused(callback, answer, "NotEligible");
   });
 
   it("TC-account-signInOwner-06 ignores a sign-in that the device did not start", async () => {
