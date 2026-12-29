@@ -25,6 +25,13 @@ const save = (page: Page) =>
     button(page, "保存する").click(),
   ]);
 
+/** Confirms a change, which the screen shows before the server has made it. */
+const confirm = (page: Page, name: string) =>
+  Promise.all([
+    page.waitForResponse(SERVER_FUNCTIONS),
+    answer(page, name).click(),
+  ]);
+
 let count = 0;
 /** An account that no other test and no earlier run uses. */
 const newHandle = () =>
@@ -251,7 +258,10 @@ test("an owner chooses the photo, replaces it and takes it away", async ({
   await choose("second.png", await picture(page, "tomato"));
   await expect(photo).not.toHaveAttribute("src", first ?? "");
   await expect(photo).toHaveAttribute("src", /^\/images\//);
-  await button(page, "写真を外す").click();
+  await Promise.all([
+    page.waitForResponse(SERVER_FUNCTIONS),
+    button(page, "写真を外す").click(),
+  ]);
   await expect(photo).toHaveCount(0);
   await expect(button(page, "写真を選ぶ")).not.toHaveAttribute(
     "aria-busy",
@@ -277,14 +287,14 @@ test("an owner closes, withdraws and releases the store", async ({
   await expect(page.getByText("掲載中 · 公式確認済み")).toBeVisible();
   await openStates(page);
   await answer(page, "閉店にする").click();
-  await answer(page, "閉店にする").click();
+  await confirm(page, "閉店にする");
   await expect(page.getByText("閉店 · 公式確認済み")).toBeVisible();
   await visitor.goto(path);
   await expect(visitor.getByText("このお店は閉店しました。")).toBeVisible();
 
   await openStates(page);
   await answer(page, "掲載をやめる").click();
-  await answer(page, "掲載をやめる").click();
+  await confirm(page, "掲載をやめる");
   await expect(page.getByText("掲載をやめた · 公式確認済み")).toBeVisible();
   await expect(link(page, "ページを見る")).toHaveCount(0);
   expect((await visitor.goto(path))?.status()).toBe(404);
@@ -298,7 +308,7 @@ test("an owner closes, withdraws and releases the store", async ({
 
   await openStates(page);
   await answer(page, "掲載をやめる").click();
-  await answer(page, "掲載をやめる").click();
+  await confirm(page, "掲載をやめる");
   await openStates(page);
   await answer(page, "本人確認を解除").click();
   await answer(page, "解除する").click();
