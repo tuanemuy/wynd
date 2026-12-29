@@ -202,10 +202,11 @@ const expectSameView = async (
       if (range !== before.range) return `the range is ${range}`;
       if (scale !== before.scale) return `the scale is ${scale}`;
       if (boxes.length !== before.boxes.length) return `${boxes.length} pins`;
-      const off = boxes.map(([name, x, y], index) => {
-        const [other, left, top] = before.boxes[index] ?? [null, 0, 0];
-        return name === other
-          ? Math.hypot(x - left, y - top)
+      // By name: the order of the elements follows when each pin was drawn.
+      const off = boxes.map(([name, x, y]) => {
+        const old = before.boxes.find(([other]) => other === name);
+        return old
+          ? Math.hypot(x - old[1], y - old[2])
           : Number.POSITIVE_INFINITY;
       });
       return Math.max(...off) < 1.5 ? "same" : `off by ${Math.max(...off)}`;
