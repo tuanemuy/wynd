@@ -1,3 +1,4 @@
+import { municipalityParts } from "@repo/core/area";
 import { toSearchText } from "@repo/core/lib/searchText";
 
 const withoutSpaces = (text: string) => toSearchText(text).replace(/\s/g, "");
@@ -5,7 +6,10 @@ const withoutSpaces = (text: string) => toSearchText(text).replace(/\s/g, "");
 /** Two names with the same key are the same name. */
 export const nameKey = withoutSpaces;
 
-const PREFECTURE = /^(?:東京都|北海道|京都府|大阪府|[^\d市区町村]{2,3}県)/;
+const PREFECTURES =
+  "北海道|(?:青森|岩手|宮城|秋田|山形|福島|茨城|栃木|群馬|埼玉|千葉|神奈川|新潟|富山|石川|福井|山梨|長野|岐阜|静岡|愛知|三重|滋賀|兵庫|奈良|和歌山|鳥取|島根|岡山|広島|山口|徳島|香川|愛媛|高知|福岡|佐賀|長崎|熊本|大分|宮崎|鹿児島|沖縄)県|東京都|京都府|大阪府";
+const PREFECTURE = new RegExp(`^(?:${PREFECTURES})`);
+const PREFECTURE_AT_END = new RegExp(`(?:${PREFECTURES})$`);
 const KANJI_BLOCK =
   /(?:[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九])(?=丁目)/g;
 const KANJI_DIGITS = "〇一二三四五六七八九";
@@ -21,16 +25,20 @@ function fromKanji(numeral: string): string {
 }
 
 /** Up to the block. "南1条西2-3" has a number in the name of its town. */
-const BLOCK = /^(?:\D*\d+(?:条|線|地割|区|町))*\D*\d+(?:-\d+)*/;
+const BLOCK =
+  /^(?:\D*\d+(?:条|線|地割|区|町))*\D*\d+(?:-\d+)*(?!-?\d|条|線|地割|区|町)/;
 
 /** Writes the numbers of a block as "1-2-3". */
 const withPlainBlocks = (text: string) =>
-  withoutSpaces(text)
+  text
     .replace(KANJI_BLOCK, fromKanji)
     .replace(/(\d)(?:丁目|番地の|番地|番|号|[‐‑–—−ーの])(?=\d)/g, "$1-");
 
 const withoutPostalCode = (address: string) =>
-  withPlainBlocks(address).replace(/^〒?\d{3}[-‐‑–—−ー]\d{4}/, "");
+  withPlainBlocks(withoutSpaces(address)).replace(
+    /^〒?\d{3}[-‐‑–—−ー]\d{4}/,
+    "",
+  );
 
 /**
  * Two addresses with the same key are the same block. The prefecture, the
@@ -45,17 +53,6 @@ export function addressKey(address: string): string {
 export const prefectureOf = (address: string): string | null =>
   PREFECTURE.exec(withoutPostalCode(address))?.[0] ?? null;
 
-/** Whether a typed address names another prefecture than the full one. */
-export function isElsewhere(typed: string, full: string): boolean {
-  const prefecture = prefectureOf(typed);
-  if (prefecture === null) return false;
-  const other = prefectureOf(full);
-  // What follows a prefecture is where the rest of an address starts.
-  return other === null
-    ? !addressKey(full).startsWith(addressKey(typed))
-    : other !== prefecture;
-}
-
 /** The key, then those of the larger blocks that the block is a part of. */
 export function enclosingKeys(key: string): string[] {
   const keys = [key];
@@ -67,26 +64,52 @@ export function enclosingKeys(key: string): string[] {
 }
 
 /**
- * Whether a typed address leaves out a part of the other one: the end, such as
- * the block, or the municipality before the town. A block that is there has to
- * be whole. Both are keys.
+ * Whether a typed address may be the other one, and only leaves out a part of
+ * it: the end, such as the block, or what stands before the ward or the town.
+ * What is there has to be whole: "津市" is no part of "大津市".
  */
 export function isPartOfAddress(typed: string, full: string): boolean {
-  const start = full.indexOf(typed);
-  const before = full.slice(0, start);
-  const after = full.slice(start + typed.length);
-  return (
-    start >= 0 &&
-    !(/\d-?$/.test(before) && /^\d/.test(typed)) &&
-    !(/\d$/.test(typed) && /^\d/.test(after))
-  );
+  const [prefecture, other] = [prefectureOf(typed), prefectureOf(full)];
+  if (prefecture && other && prefecture !== other) return false;
+  const key = addressKey(typed);
+  if (key === "") return prefecture === other;
+
+  const municipality = municipalityParts(addressKey(full));
+  const local = addressKey(full).slice(municipality.join("").length);
+  const [, town = "", block = ""] = /^(.*?)(\d+(?:-\d+)*)?$/.exec(local) ?? [];
+  const parts = [...municipality, town, ...block.split(/(?=-)/)];
+  // What follows a prefecture is where the rest of an address starts.
+  const latest = prefecture && !other ? 0 : municipality.length;
+  return parts.some((_, start) => {
+    if (start > latest || (start > 0 && !parts[start])) return false;
+    return parts.some(
+      (_, last) => parts.slice(start, last + 1).join("") === key,
+    );
+  });
 }
 
 /** Whether a text, such as the bio of an account, contains the address. */
 export function mentionsAddress(text: string, address: string): boolean {
-  const key = addressKey(address);
-  const written = withPlainBlocks(text);
-  const start = written.indexOf(key);
+  const written = withPlainBlocks(
+    toSearchText(text)
+      .replace(/\s+/g, " ")
+      // Those in a block. The others may stand before an address.
+      .replace(/(?<=\d|丁目|番地|番|号) | (?=[\d丁番号の‐‑–—−ー-])/g, ""),
+  );
+  const key = [...addressKey(address)]
+    .map((char) => char.replace(/[\\^$.*+?()[\]{}|/]/, "\\$&"))
+    .join(" ?");
+  if (key === "") return false;
   // "1-1" is not the start of "1-12" or of "1-1-3".
-  return start >= 0 && !/^-?\d/.test(written.slice(start + key.length));
+  return [...written.matchAll(new RegExp(`${key}(?!-?\\d)`, "g"))].some(
+    ({ index }) => {
+      const before = written.slice(0, index);
+      const [prefecture] =
+        PREFECTURE_AT_END.exec(before.replaceAll(" ", "")) ?? [];
+      return prefecture === undefined
+        ? // "津市" is not in "大津市".
+          !/\p{Script=Han}$/u.test(before)
+        : [null, prefecture].includes(prefectureOf(address));
+    },
+  );
 }

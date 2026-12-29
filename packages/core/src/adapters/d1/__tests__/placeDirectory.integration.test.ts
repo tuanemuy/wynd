@@ -234,6 +234,9 @@ describe("lookup of createD1PlaceDirectory", () => {
     ["東京都港区", "名古屋市港区1-1"],
     ["東京都", "大阪府大阪市北区梅田3-1"],
     ["東京都中央区1-1", "大阪府中央区1-1"],
+    ["津市", "滋賀県大津市浜大津1-1-1"],
+    ["東区", "東京都台東区谷中1-1"],
+    ["大阪府東区", "大阪府大阪市城東区中央1-1"],
   ])("does not take the address %j for %j", async (typed, address) => {
     await loadPlaces([place("a", { address })]);
     const name = "カフェルナ";
@@ -279,6 +282,15 @@ describe("lookup of createD1PlaceDirectory", () => {
     await loadPlaces([place("a"), branch]);
     const text = "渋谷区神南1丁目1-1で営業中";
     expect(await found({ name: "カフェルナ", text, near: OSAKA })).toBe("a");
+  });
+
+  it("does not take the text for a branch in a city whose name ends alike", async () => {
+    await loadPlaces([
+      place("tsu", { address: "三重県津市丸之内1-1" }),
+      place("other", { address: "滋賀県草津市大路1-1", ...OSAKA }),
+    ]);
+    const text = "滋賀県大津市丸之内1-1";
+    expect(await found({ name: "カフェルナ", text })).toBeUndefined();
   });
 
   it("finds a place wherever the user looks when its name is its own", async () => {

@@ -37,7 +37,6 @@ import { categoryOf } from "./placeCategory";
 import {
   addressKey,
   enclosingKeys,
-  isElsewhere,
   isPartOfAddress,
   mentionsAddress,
   nameKey,
@@ -145,14 +144,14 @@ export function createD1PlaceDirectory(
       // Those of the whole address are among the ones that are read.
       .orderBy(desc(eq(places.addressKey, address)), asc(places.id))
       .limit(MAX_MATCHES + 1);
-    const possible = rows.filter((row) => !isElsewhere(typed, row.address));
+    const possible = rows.filter(
+      (row) => !typed || isPartOfAddress(typed, row.address),
+    );
     const same = possible.filter((row) => row.addressKey === address);
     if (address && same.length > 0) return same.map(toMatch);
     if (rows.length > MAX_MATCHES) return [];
     // The name has to be the same, so the address may be incomplete.
-    return possible
-      .filter((row) => isPartOfAddress(address, row.addressKey))
-      .map(toMatch);
+    return possible.map(toMatch);
   };
 
   const locate = async (address: string): Promise<GeoPoint | null> => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { areaOf, placeNameOf } from "../area";
+import { areaOf, municipalityParts, placeNameOf } from "../area";
+import { MUNICIPALITIES } from "./municipalities";
 
 describe("areaOf", () => {
   it.each([
@@ -42,4 +43,24 @@ describe("placeNameOf", () => {
   ])("shows %s as %s", (address, name) => {
     expect(placeNameOf(address)).toBe(name);
   });
+});
+
+it("reads each municipality of Japan, whatever its town is called", () => {
+  const NAME = /^(?:(.+市)(.+区)|((?:高市|余市|[^市]+?)郡)(.+[町村])|(.+))$/;
+  const towns =
+    " 本町1 市場町1 町1 区画1 上村1 市1 村松1 神南1 郡町2 中区1 1".split(" ");
+  const wrong: string[] = [];
+  for (const name of Object.values(MUNICIPALITIES).join(" ").split(" ")) {
+    const parts = (NAME.exec(name) ?? []).slice(1).filter(Boolean);
+    // Also without its city or its district.
+    for (const written of [parts, parts.slice(-1)]) {
+      for (const town of towns) {
+        const read = municipalityParts(written.join("") + town);
+        if (read.join("|") !== written.join("|")) {
+          wrong.push(`${written.join("")}${town}: ${read.join("|")}`);
+        }
+      }
+    }
+  }
+  expect(wrong).toEqual([]);
 });
