@@ -33,6 +33,9 @@ test("the manifest names icons that are there and the way to share", async ({
     page.getByRole("textbox", { name: "お店のSNS・サイトのURL" }),
   ).toHaveValue("https://instagram.com/shared.example?igsh=a");
 
+  // React drops a click while it commits a view transition, as it does for the
+  // stores that arrive.
+  await expect(page.getByRole("button", { name: "喫茶 水音" })).toBeAttached();
   // Closing it leaves the nearby screen, without the shared URL.
   await page.getByRole("button", { name: "閉じる" }).click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
