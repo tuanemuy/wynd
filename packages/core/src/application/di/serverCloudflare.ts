@@ -218,7 +218,7 @@ export function createContainer(env: ServerEnv): Container {
     mapArchive,
     previewRenderer: createPreviewRenderer(
       mapArchive,
-      createAssetReader(env.ASSETS, PREVIEW_FONTS_PATH),
+      createAssetReader(env.ASSETS, new URL(PREVIEW_FONTS_PATH, env.APP_URL)),
       { resvg, webpDecoder },
     ),
     repositories: createD1Repositories(env.DB),

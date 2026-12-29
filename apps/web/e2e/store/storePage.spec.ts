@@ -101,6 +101,7 @@ for (const storeId of ["seed-withdrawn", "seed-draft", "no-such-store"]) {
     await expect(
       page.getByText("掲載が終了したか、リンクが無効です。"),
     ).toBeVisible();
+    await expect(page.locator("canvas")).toBeVisible();
 
     await page.getByRole("link", { name: "周辺のお店を探す" }).click();
     await expect(

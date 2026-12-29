@@ -72,7 +72,7 @@ export function StoreReport({
       className="mt-4"
     >
       <fieldset aria-describedby={message === null ? undefined : errorId}>
-        <legend className="text-meta font-normal text-muted [overflow-wrap:anywhere]">
+        <legend className="text-meta font-normal text-muted [overflow-wrap:anywhere] [word-spacing:2.5px]">
           {name} · 該当するものを1つ選んでください。
         </legend>
         <div className="mt-4 rounded-20 bg-surface px-3 py-3">

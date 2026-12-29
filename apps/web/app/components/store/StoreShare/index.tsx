@@ -129,7 +129,7 @@ function SharedStoreCard({
   photoUrl: string;
 }) {
   return (
-    <div className="mt-5 flex items-center gap-3 rounded-20 bg-surface p-3">
+    <div className="mt-5 flex items-center gap-3 rounded-16 bg-surface p-3">
       <img
         src={photoUrl}
         alt=""
@@ -139,10 +139,10 @@ function SharedStoreCard({
         <p className="text-caption text-muted">
           {store.closed ? "閉店" : "掲載中"}
         </p>
-        <p className="line-clamp-2 text-card [overflow-wrap:anywhere]">
+        <p className="mt-1 line-clamp-2 text-section [overflow-wrap:anywhere]">
           {store.name}
         </p>
-        <p className="mt-0.5 truncate text-meta font-normal text-muted">
+        <p className="mt-1 truncate text-control text-muted [word-spacing:2.5px]">
           {summaryOf(store.category, areaOf(store.address))}
         </p>
       </div>

@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { renderServerComponent } from "@tanstack/react-start/rsc";
 import {
@@ -11,11 +11,10 @@ import { MovedStore } from "@/components/store/MovedStore";
 import { StoreMenu } from "@/components/store/StoreMenu";
 import { StorePageFrame } from "@/components/store/StorePageFrame";
 import { type SharedStore, StoreShare } from "@/components/store/StoreShare";
+import { StoreUnavailable } from "@/components/store/StoreUnavailable";
 import { storeParamsSchema } from "@/components/store/schema";
-import { buttonClass } from "@/components/ui/Button";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { LoadingCards } from "@/components/ui/LoadingCard";
-import { ResultCard } from "@/components/ui/ResultCard";
 import { errorResponseMiddleware } from "@/presentation/errorResponseMiddleware";
 import { buildHead } from "@/presentation/head";
 import { useReconcile } from "@/presentation/reconcile";
@@ -114,7 +113,7 @@ export const Route = createFileRoute("/stores/$storeId")({
       <LoadingCards />
     </StorePageFrame>
   ),
-  notFoundComponent: StoreUnavailable,
+  notFoundComponent: StoreNotFound,
   errorComponent: StoreFailure,
 });
 
@@ -154,19 +153,10 @@ function StorePage() {
   );
 }
 
-function StoreUnavailable() {
+function StoreNotFound() {
   return (
     <StorePageFrame>
-      <ResultCard
-        title="No places found"
-        action={
-          <Link to="/" className={buttonClass("primary")}>
-            周辺のお店を探す
-          </Link>
-        }
-      >
-        掲載が終了したか、リンクが無効です。
-      </ResultCard>
+      <StoreUnavailable />
     </StorePageFrame>
   );
 }
