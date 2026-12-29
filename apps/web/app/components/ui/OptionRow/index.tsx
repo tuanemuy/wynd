@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChevronIcon, type Icon } from "@/components/ui/icons";
 
 /** In the design, a large icon stands a little off the center of its tile. */
@@ -22,44 +23,89 @@ const LOOKS = {
     iconClass: LOW_ICON,
   },
 } as const;
+type Look = keyof typeof LOOKS;
 
-/** One of several places to go to. */
-export function OptionRow({
-  icon: RowIcon,
-  title,
-  caption,
-  onSelect,
-  look = "place",
+/** The look of a row, for a `<button>` or a link around `OptionRowContent`. */
+export const optionRowClass = (look: Look) =>
+  `flex w-full items-center gap-3.5 rounded-control bg-surface pr-[19px] pl-[13px] text-left hover:bg-pale active:opacity-70 ${LOOKS[look].row}`;
+
+/** Holds the icon or the picture at the start of a row. */
+export function RowTile({
+  plain = false,
+  children,
 }: {
-  icon: Icon;
-  title: string;
-  caption?: string;
-  onSelect: () => void;
-  look?: keyof typeof LOOKS;
+  /** For what has a background of its own. */
+  plain?: boolean;
+  children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className={`flex w-full items-center gap-3.5 rounded-control bg-surface pr-[19px] pl-[13px] text-left hover:bg-pale active:opacity-70 ${LOOKS[look].row}`}
+    <span
+      className={`flex size-[42px] shrink-0 items-center justify-center overflow-hidden rounded-12 ${plain ? "" : "bg-canvas"}`}
     >
-      <span className="flex size-[42px] shrink-0 items-center justify-center rounded-12 bg-canvas">
-        <RowIcon
-          size={LOOKS[look].iconSize}
-          className={LOOKS[look].iconClass}
-        />
-      </span>
+      {children}
+    </span>
+  );
+}
+
+export function OptionRowContent({
+  leading,
+  title,
+  caption,
+  dense = false,
+}: {
+  /** A `RowTile`. */
+  leading: ReactNode;
+  title: string;
+  caption?: string | undefined;
+  /** Brings the caption close to the title. */
+  dense?: boolean;
+}) {
+  return (
+    <>
+      {leading}
       <span className="min-w-0 grow">
         <span className="line-clamp-2 text-body-strong [overflow-wrap:anywhere]">
           {title}
         </span>
         {caption === undefined ? null : (
-          <span className="mt-[8.43px] block truncate text-caption text-muted">
+          <span
+            className={`block truncate text-caption text-muted ${dense ? "" : "mt-[8.43px]"}`}
+          >
             {caption}
           </span>
         )}
       </span>
       <ChevronIcon className="text-muted" />
+    </>
+  );
+}
+
+/** One of several places to go to. */
+export function OptionRow({
+  icon: RowIcon,
+  onSelect,
+  look = "place",
+  ...content
+}: {
+  icon: Icon;
+  title: string;
+  caption?: string;
+  onSelect: () => void;
+  look?: Look;
+}) {
+  return (
+    <button type="button" onClick={onSelect} className={optionRowClass(look)}>
+      <OptionRowContent
+        {...content}
+        leading={
+          <RowTile>
+            <RowIcon
+              size={LOOKS[look].iconSize}
+              className={LOOKS[look].iconClass}
+            />
+          </RowTile>
+        }
+      />
     </button>
   );
 }

@@ -13,6 +13,7 @@ declare global {
       INTAKE_LIMITER: RateLimit;
       LOGIN_LIMITER: RateLimit;
       LOGIN_EMAIL_LIMITER: RateLimit;
+      REPORT_LIMITER: RateLimit;
       EMAIL: SendEmail;
       APP_URL: string;
       LINK_PROFILE_SOURCE: string;

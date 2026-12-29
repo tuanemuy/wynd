@@ -69,6 +69,8 @@ export type Container = Readonly<{
   loginLimiter: RateLimiter;
   /** For the same mails, by the email they go to. */
   loginEmailLimiter: RateLimiter;
+  /** For the reports of errors, by the address they come from. */
+  reportLimiter: RateLimiter;
   mailer: Mailer;
   /** What the made-up mailer kept. `null` with the real one. */
   mailbox: Mailbox | null;

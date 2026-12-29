@@ -1,11 +1,19 @@
 "use client";
 
 import { useRouter } from "@tanstack/react-router";
-import { createContext, type ReactNode, use, useEffect, useState } from "react";
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useState,
+} from "react";
 import { NoticeToast } from "../NoticeToast";
 import type { Notice } from "../notice";
 
-type ShowNotice = (notice: Notice | null) => void;
+type Place = ComponentProps<typeof NoticeToast>["place"];
+type ShowNotice = (notice: Notice | null, place?: Place) => void;
 
 const NoticeBoardContext = createContext<ShowNotice | null>(null);
 
@@ -16,6 +24,11 @@ const NoticeBoardContext = createContext<ShowNotice | null>(null);
 export function NoticeBoard({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [place, setPlace] = useState<Place>();
+  const show: ShowNotice = (next, at = "overCards") => {
+    setNotice(next);
+    setPlace(at);
+  };
 
   useEffect(
     () =>
@@ -26,12 +39,12 @@ export function NoticeBoard({ children }: { children: ReactNode }) {
   );
 
   return (
-    <NoticeBoardContext value={setNotice}>
+    <NoticeBoardContext value={show}>
       {children}
       <NoticeToast
         notice={notice}
         onDone={() => setNotice(null)}
-        place="overCards"
+        place={place}
       />
     </NoticeBoardContext>
   );

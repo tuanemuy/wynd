@@ -12,6 +12,7 @@ const LABELS: Readonly<Record<Notice["action"], string>> = {
   visits: "履歴を見る",
   saves: "保存を見る",
   retry: "再試行",
+  choose: "選び直す",
 };
 
 /** A notice that only leads elsewhere has no other way to go away. */
@@ -48,6 +49,7 @@ export function NoticeToast({
       case "saves":
         return navigate({ to: "/saves" });
       case "retry":
+      case "choose":
         return notice.retry?.();
     }
   };

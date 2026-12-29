@@ -14,6 +14,7 @@ import {
 } from "@repo/core/application/account/startGuest";
 import type { Container } from "@repo/core/application/di/types";
 import type { Email } from "@repo/core/domain/account/valueObject";
+import type { AdminActor } from "@repo/core/domain/shared/actor";
 import type { UserId } from "@repo/core/domain/shared/id";
 import {
   getCookie,
@@ -76,6 +77,27 @@ export async function allowsLoginMail(
     (await container.loginLimiter.allows(addressOfDevice())) &&
     (await container.loginEmailLimiter.allows(email))
   );
+}
+
+/** Counts a report of an error. `false` when the address has sent too many. */
+export function allowsReport(container: Container): Promise<boolean> {
+  return container.reportLimiter.allows(addressOfDevice());
+}
+
+export type NotAdmin = Readonly<{ kind: "Forbidden" }>;
+
+/**
+ * Runs `work` for the admin of the device. Every request for the work of admins
+ * goes through here, whatever the screen showed.
+ */
+export async function withAdmin<T>(
+  container: Container,
+  work: (admin: AdminActor) => Promise<T>,
+): Promise<T | NotAdmin> {
+  const viewer = await currentViewer(container);
+  return viewer.kind === "member" && viewer.admin !== null
+    ? work(viewer.admin)
+    : { kind: "Forbidden" };
 }
 
 /** Logs the device in. The token of the session stays on the server's side. */

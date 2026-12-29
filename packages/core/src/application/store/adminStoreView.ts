@@ -22,6 +22,7 @@ export type StoreSummary = Readonly<{
   category: Category;
   address: string | null;
   iconUrl: string | null;
+  photoUrl: string | null;
   /** That of the first link. The website has no handle. */
   handle: string | null;
   url: string;
@@ -31,9 +32,10 @@ export type StoreSummary = Readonly<{
 export type AdminStoreView = StoreSummary &
   Readonly<{
     location: Readonly<{ lat: number; lng: number }> | null;
-    photoUrl: string | null;
     bio: string | null;
     links: readonly StoreLink[];
+    /** Whether an admin may reject it, or merge it into another store. */
+    removable: boolean;
   }>;
 
 export function toSummary(
@@ -50,7 +52,7 @@ export function toSummary(
     name: store.name,
     category: store.category,
     address: Store.placeOf(store)?.address ?? null,
-    iconUrl: imageUrls(store, images).iconUrl,
+    ...imageUrls(store, images),
     handle,
     url,
   };
@@ -64,8 +66,8 @@ export function toAdminView(
   return {
     ...toSummary(store, images),
     location: location && { lat: location.lat, lng: location.lng },
-    photoUrl: imageUrls(store, images).photoUrl,
     bio: store.profile?.bio ?? null,
     links: store.links,
+    removable: Store.isAdminRemovable(store),
   };
 }

@@ -14,7 +14,7 @@ import {
   YoutubeIcon,
 } from "@/components/ui/icons";
 
-const LINK_DISPLAY: Readonly<
+export const LINK_DISPLAY: Readonly<
   Record<StoreLink["kind"], Readonly<{ label: string; icon: Icon }>>
 > = {
   instagram: { label: "Instagram", icon: InstagramIcon },

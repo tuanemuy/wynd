@@ -91,6 +91,7 @@ describe("getStoreForAdmin", () => {
         location: { lat: IN_YANAKA.lat, lng: IN_YANAKA.lng },
         iconUrl: null,
         photoUrl: null,
+        removable: true,
         bio: null,
         handle: "minato_coffee",
         url: "https://instagram.com/minato_coffee",
@@ -161,6 +162,20 @@ describe("searchStoresForAdmin", () => {
   it("TC-store-searchStoresForAdmin-03 finds nothing", async () => {
     await addStore(publishedStore(1));
     expect(await search("zzzz")).toEqual([]);
+  });
+
+  it.each([
+    "https://www.instagram.com/Minato_Coffee/?hl=ja",
+    " HTTPS://instagram.com/minato_coffee",
+  ])("finds a store by the URL of its link: %s", async (url) => {
+    await addStore(publishedStore(1, "Sol", { links: [minato] }));
+    await addStore(publishedStore(2, "Luna"));
+    expect((await search(url)).map(({ id }) => id)).toEqual([storeId(1)]);
+  });
+
+  it("finds nothing by a URL that no store can have", async () => {
+    await addStore(publishedStore(1));
+    expect(await search("https://tabelog.com/1")).toEqual([]);
   });
 
   it("finds 20 stores at most", async () => {

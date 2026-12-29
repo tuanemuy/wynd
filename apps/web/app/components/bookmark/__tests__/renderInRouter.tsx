@@ -14,9 +14,15 @@ export async function renderInRouter(content: ReactNode) {
   const root = createRootRoute({
     component: () => <NoticeBoard>{content}</NoticeBoard>,
   });
-  const pages = ["/", "/saves", "/visits", "/account", "/stores/$storeId"].map(
-    (path) => createRoute({ getParentRoute: () => root, path }),
-  );
+  const pages = [
+    "/",
+    "/saves",
+    "/visits",
+    "/account",
+    "/stores/$storeId",
+    "/admin",
+    "/admin/stores/$storeId",
+  ].map((path) => createRoute({ getParentRoute: () => root, path }));
   const router = createRouter({
     routeTree: root.addChildren(pages),
     history: createMemoryHistory({ initialEntries: ["/"] }),

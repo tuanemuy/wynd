@@ -15,7 +15,7 @@ import {
   type SavedStore,
   titleOf,
 } from "@/components/saves/display";
-import { StoreIcon } from "@/components/store/StoreIcon";
+import { StoreThumbnail } from "@/components/store/StoreThumbnail";
 import { buttonClass } from "@/components/ui/Button";
 import { ClockIcon } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/Sheet";
@@ -273,23 +273,14 @@ function Outcome({
   action: string;
   onAction: () => void;
 }): ReactNode {
-  const photoUrl = store?.photoUrl ?? null;
   return (
     <div className="mt-4 space-y-4">
       <div className="flex min-h-[104px] items-center gap-3 rounded-16 bg-surface p-3">
-        {photoUrl === null ? (
-          <StoreIcon
-            category={store?.category ?? "other"}
-            iconUrl={store?.iconUrl ?? null}
-            size="large"
-          />
-        ) : (
-          <img
-            src={photoUrl}
-            alt=""
-            className="size-20 shrink-0 rounded-12 bg-pale object-cover"
-          />
-        )}
+        <StoreThumbnail
+          category={store?.category ?? "other"}
+          iconUrl={store?.iconUrl ?? null}
+          photoUrl={store?.photoUrl ?? null}
+        />
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <p className="text-caption text-muted">{label}</p>
           <p className="mt-1 line-clamp-2 text-section">{name}</p>

@@ -46,6 +46,7 @@ describe.each([
       ["INTAKE_LIMITER", `101${stage}`],
       ["LOGIN_LIMITER", `102${stage}`],
       ["LOGIN_EMAIL_LIMITER", `103${stage}`],
+      ["REPORT_LIMITER", `104${stage}`],
     ]);
   });
 

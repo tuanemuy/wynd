@@ -175,7 +175,7 @@ pnpm db:execute:staging --file=/tmp/places.sql
 
 ## Rate limits
 
-`GUEST_LIMITER` limits how many guests one IP address starts, and `INTAKE_LIMITER` how many stores it saves by URL. `LOGIN_LIMITER` limits how many login links it asks for, and `LOGIN_EMAIL_LIMITER` how many one email gets. They are set by the `[[ratelimits]]` of each config. Cloudflare counts per location, so it holds back a flood and is no exact limit. A `namespace_id` is shared by the Workers of an account: give each stage its own.
+`GUEST_LIMITER` limits how many guests one IP address starts, and `INTAKE_LIMITER` how many stores it saves by URL. `LOGIN_LIMITER` limits how many login links it asks for, and `LOGIN_EMAIL_LIMITER` how many one email gets. `REPORT_LIMITER` limits how many errors of stores one IP address reports. They are set by the `[[ratelimits]]` of each config. Cloudflare counts per location, so it holds back a flood and is no exact limit. A `namespace_id` is shared by the Workers of an account: give each stage its own.
 
 ## Scheduled jobs
 

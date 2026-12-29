@@ -9,6 +9,7 @@ import { areaOf } from "@/components/store/area";
 import { summaryOf } from "@/components/store/category";
 import { MovedStore } from "@/components/store/MovedStore";
 import { StorePageFrame } from "@/components/store/StorePageFrame";
+import { StoreReport } from "@/components/store/StoreReport";
 import { type SharedStore, StoreShare } from "@/components/store/StoreShare";
 import { storeParamsSchema } from "@/components/store/schema";
 import { buttonClass } from "@/components/ui/Button";
@@ -122,10 +123,17 @@ function StorePage() {
   return (
     <StorePageFrame
       actions={
-        <StoreShare
-          store={page.shared}
-          url={new URL(pathOf(storeId), config.appUrl).href}
-        />
+        <div className="flex gap-1.5">
+          <StoreShare
+            store={page.shared}
+            url={new URL(pathOf(storeId), config.appUrl).href}
+          />
+          <StoreReport
+            key={storeId}
+            storeId={storeId}
+            name={page.shared.name}
+          />
+        </div>
       }
     >
       <StoreRecords

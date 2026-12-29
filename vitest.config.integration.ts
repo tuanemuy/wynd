@@ -41,6 +41,10 @@ export default defineConfig({
             namespace_id: "4",
             simple: { limit: 2, period: 60 },
           },
+          REPORT_LIMITER: {
+            namespace_id: "5",
+            simple: { limit: 2, period: 60 },
+          },
         },
         email: { send_email: [{ name: "EMAIL" }] },
         bindings: {

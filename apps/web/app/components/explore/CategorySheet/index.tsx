@@ -2,13 +2,13 @@
 
 import type { Category } from "@repo/core/domain/store/valueObject";
 import { useEffect, useEffectEvent, useState } from "react";
-import { CATEGORY_DISPLAY, isCategory } from "@/components/store/category";
+import {
+  CategoryRow,
+  DISPLAYED_CATEGORIES,
+} from "@/components/store/CategoryRow";
 import { buttonClass } from "@/components/ui/Button";
-import { CheckIcon } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/Sheet";
 import { formatCategories } from "../search";
-
-const DISPLAYED = Object.keys(CATEGORY_DISPLAY).filter(isCategory);
 
 type Preview = Readonly<{
   count: number;
@@ -50,41 +50,22 @@ function Choice({ chosen, preview, onApply }: Props) {
         複数選べます
       </p>
       <ul className="mt-[17.6px] rounded-20 bg-surface">
-        {DISPLAYED.map((category, index) => {
-          const { label, icon: CategoryIcon } = CATEGORY_DISPLAY[category];
-          return (
-            <li key={category}>
-              <label className="flex h-[54px] cursor-pointer items-center gap-3 rounded-20 pr-4 pl-3 hover:bg-pale has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-dock">
-                <span className="flex size-[38px] shrink-0 items-center justify-center rounded-12 bg-pale">
-                  <CategoryIcon size={20} />
-                </span>
-                <span
-                  className={`flex h-full grow items-center justify-between text-body-strong ${index === DISPLAYED.length - 1 ? "" : "border-b border-line"}`}
-                >
-                  {label}
-                  <span className="relative flex size-[22px] items-center justify-center">
-                    <input
-                      type="checkbox"
-                      checked={draft.includes(category)}
-                      onChange={(event) =>
-                        setDraft(
-                          event.target.checked
-                            ? [...draft, category]
-                            : draft.filter((other) => other !== category),
-                        )
-                      }
-                      className="peer absolute inset-0 cursor-pointer appearance-none rounded-[6px] border-field border-muted outline-none checked:border-done checked:bg-done"
-                    />
-                    <CheckIcon
-                      size={17.17}
-                      className="pointer-events-none relative hidden peer-checked:block"
-                    />
-                  </span>
-                </span>
-              </label>
-            </li>
-          );
-        })}
+        {DISPLAYED_CATEGORIES.map((category) => (
+          <li key={category}>
+            <CategoryRow
+              category={category}
+              type="checkbox"
+              checked={draft.includes(category)}
+              onChange={(checked) =>
+                setDraft(
+                  checked
+                    ? [...draft, category]
+                    : draft.filter((other) => other !== category),
+                )
+              }
+            />
+          </li>
+        ))}
       </ul>
       <div className="mt-4 flex items-center gap-2">
         <button

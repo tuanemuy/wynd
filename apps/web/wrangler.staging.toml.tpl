@@ -77,6 +77,12 @@ name = "LOGIN_EMAIL_LIMITER"
 namespace_id = "1032"
 simple = { limit = 2, period = 60 }
 
+# How many reports one address may send.
+[[ratelimits]]
+name = "REPORT_LIMITER"
+namespace_id = "1042"
+simple = { limit = 10, period = 60 }
+
 # Must list exactly the crons of `SCHEDULE` in app/worker/cloudflare/handlers.ts.
 [triggers]
 crons = []

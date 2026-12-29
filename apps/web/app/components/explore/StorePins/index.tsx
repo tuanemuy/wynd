@@ -1,6 +1,13 @@
 "use client";
 
-import { type Ref, useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { ShopIcon } from "@/components/ui/icons";
 import { OptionRow } from "@/components/ui/OptionRow";
 import { Sheet } from "@/components/ui/Sheet";
@@ -149,6 +156,43 @@ export function StorePins({
   );
 }
 
+/** The look of a pin, whose tip is at the bottom of a box 44px high. */
+export function PinShape({
+  selected = false,
+  children,
+}: {
+  selected?: boolean | undefined;
+  children: ReactNode;
+}) {
+  const color = selected ? "bg-selected" : "bg-surface group-hover:bg-pale";
+  return (
+    <>
+      <span
+        className={`absolute top-[29px] size-3 rotate-45 rounded-[3px] ${color}`}
+      />
+      <span
+        className={`relative flex h-9 items-center justify-center rounded-999 shadow-pin ${color} ${selected ? "min-w-32 px-4 text-surface" : "min-w-[38px] px-1.5 text-selected"}`}
+      >
+        {children}
+      </span>
+    </>
+  );
+}
+
+/** The place of a store in the list, and its name while it is selected. */
+export function PinLabel({ number, name }: { number: number; name?: string }) {
+  return (
+    <>
+      <span className="font-latin font-semibold tracking-latin">
+        {String(number).padStart(2, "0")}
+      </span>
+      {name === undefined ? null : (
+        <span className="ml-1.5 max-w-40 truncate">{name}</span>
+      )}
+    </>
+  );
+}
+
 function StorePin({
   pin: { id, name, number },
   selected,
@@ -167,12 +211,7 @@ function StorePin({
       selected={selected}
       onClick={() => onSelect(id)}
     >
-      <span className="font-latin font-semibold tracking-latin">
-        {String(number).padStart(2, "0")}
-      </span>
-      {selected ? (
-        <span className="ml-1.5 max-w-40 truncate">{name}</span>
-      ) : null}
+      <PinLabel number={number} {...(selected ? { name } : {})} />
     </PinButton>
   );
 }
@@ -188,10 +227,9 @@ function PinButton({
   /** Absent for a pin that is not one store. */
   selected?: boolean;
   onClick: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
   ref?: Ref<HTMLButtonElement> | undefined;
 }) {
-  const color = selected ? "bg-selected" : "bg-surface group-hover:bg-pale";
   return (
     <button
       ref={ref}
@@ -201,14 +239,7 @@ function PinButton({
       onClick={onClick}
       className="group relative flex h-11 min-w-11 justify-center rounded-999 text-pin whitespace-nowrap active:opacity-70"
     >
-      <span
-        className={`absolute top-[29px] size-3 rotate-45 rounded-[3px] ${color}`}
-      />
-      <span
-        className={`relative flex h-9 items-center justify-center rounded-999 shadow-pin ${color} ${selected ? "min-w-32 px-4 text-surface" : "min-w-[38px] px-1.5 text-selected"}`}
-      >
-        {children}
-      </span>
+      <PinShape selected={selected}>{children}</PinShape>
     </button>
   );
 }

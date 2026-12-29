@@ -37,6 +37,7 @@ export type ServerEnv = Readonly<{
   INTAKE_LIMITER: RateLimit;
   LOGIN_LIMITER: RateLimit;
   LOGIN_EMAIL_LIMITER: RateLimit;
+  REPORT_LIMITER: RateLimit;
   APP_URL: string;
   /** "cloudflare", or "sample" to keep the mails on a local machine. */
   MAILER: string;
@@ -125,6 +126,7 @@ export function createContainer(env: ServerEnv): Container {
     intakeLimiter: createRateLimiter(env.INTAKE_LIMITER),
     loginLimiter: createRateLimiter(env.LOGIN_LIMITER),
     loginEmailLimiter: createRateLimiter(env.LOGIN_EMAIL_LIMITER),
+    reportLimiter: createRateLimiter(env.REPORT_LIMITER),
     ...mailOf(env),
     images: createR2ImageStorage(env.IMAGES, ConsoleLogger),
     profiles: linkProfileSourceOf(env),
