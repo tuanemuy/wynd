@@ -27,6 +27,8 @@ wynd データとフォントの出典 / Sources of the data and the fonts
     Available under the Open Database License (ODbL)  https://opendatacommons.org/licenses/odbl/
 
 フォント / Fonts
-  Noto Sans JP: Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+  Noto Sans JP, Noto Sans SC, Noto Sans KR: Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+  Noto Sans: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+  Noto Sans Thai: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai)
   Manrope: Copyright 2018 The Manrope Project Authors (https://github.com/googlefonts/manrope)
   SIL Open Font License 1.1  https://openfontlicense.org
