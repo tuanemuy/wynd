@@ -178,6 +178,130 @@ test("moving the map changes the range only on request", async ({ page }) => {
   await expect(page.getByText("280 m")).toHaveCount(0);
 });
 
+/** Where every pin is, and how far the map reaches. */
+const viewOf = async (page: Page) => {
+  const boxes = await pins(page).evaluateAll((all) =>
+    all.map((one) => {
+      const { x, bottom, width } = one.getBoundingClientRect();
+      return [one.getAttribute("aria-label"), x + width / 2, bottom] as const;
+    }),
+  );
+  return {
+    range: rangeOf(page),
+    scale: await page.locator("p", { hasText: "縮尺" }).textContent(),
+    boxes,
+  };
+};
+const expectSameView = async (
+  page: Page,
+  before: Awaited<ReturnType<typeof viewOf>>,
+) => {
+  await expect
+    .poll(async () => {
+      const { range, scale, boxes } = await viewOf(page);
+      if (range !== before.range) return `the range is ${range}`;
+      if (scale !== before.scale) return `the scale is ${scale}`;
+      if (boxes.length !== before.boxes.length) return `${boxes.length} pins`;
+      const off = boxes.map(([name, x, y], index) => {
+        const [other, left, top] = before.boxes[index] ?? [null, 0, 0];
+        return name === other
+          ? Math.hypot(x - left, y - top)
+          : Number.POSITIVE_INFINITY;
+      });
+      return Math.max(...off) < 1.5 ? "same" : `off by ${Math.max(...off)}`;
+    })
+    .toBe("same");
+};
+
+for (const width of WIDTHS) {
+  test(`a range taken from the map comes back as it was, ${width}px wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: HEIGHT });
+    await standAt(page, TOWN);
+    await page.goto("/");
+    await expect(pins(page)).toHaveCount(5);
+    await page.mouse.move(200, 250);
+    await page.mouse.down();
+    await page.mouse.move(180, 260, { steps: 6 });
+    await page.mouse.up();
+    await here(page).click();
+    await expect(here(page)).toHaveCount(0);
+    await expect(page.getByText("選んだ範囲")).toBeVisible();
+    await expect(pins(page)).toHaveCount(5);
+    await page.waitForTimeout(700);
+    const taken = await viewOf(page);
+
+    for (let round = 0; round < 3; round++) {
+      await page.getByRole("button", { name: "一覧" }).click();
+      await expect(page.getByRole("article")).toHaveCount(5);
+      await page.getByRole("button", { name: "地図", exact: true }).click();
+      await expectSameView(page, taken);
+
+      await pin(page, "喫茶 水音").click();
+      await page.getByRole("article").getByRole("link").click();
+      await expect(mapOf(page)).toHaveCount(0);
+      await page.goBack();
+      await expectSameView(page, taken);
+
+      await page.reload();
+      await expectSameView(page, taken);
+    }
+  });
+}
+
+test("taking the range again and again does not widen it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  const spanOf = () => {
+    const [, , south = 0, west = 0, north = 0, east = 0] = (rangeOf(page) ?? "")
+      .split(",")
+      .map(Number);
+    return [north - south, east - west] as const;
+  };
+  const spans: (readonly [number, number])[] = [];
+  for (const step of [10, -10, 10, -10]) {
+    const before = rangeOf(page);
+    await page.mouse.move(200, 250);
+    await page.mouse.down();
+    await page.mouse.move(200 + step, 250, { steps: 4 });
+    await page.mouse.up();
+    await here(page).click();
+    await expect.poll(() => rangeOf(page)).not.toBe(before);
+    spans.push(spanOf());
+    await page.getByRole("button", { name: "一覧" }).click();
+    await page.getByRole("button", { name: "地図", exact: true }).click();
+    await expect(pins(page)).toHaveCount(5);
+  }
+  const [[height, width] = [0, 0]] = spans;
+  for (const [nextHeight, nextWidth] of spans) {
+    expect(Math.abs(nextHeight / height - 1)).toBeLessThan(0.01);
+    expect(Math.abs(nextWidth / width - 1)).toBeLessThan(0.01);
+  }
+});
+
+test("a filter changes what covers the map, not the range", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: HEIGHT });
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  const range = rangeOf(page);
+  await page.getByRole("button", { name: /カテゴリー/ }).click();
+  const sheet = page.getByRole("dialog", { name: "カテゴリー" });
+  await sheet.getByText("カフェ・スイーツ").click();
+  await sheet.getByRole("button", { name: /表示/ }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  const filtered = await viewOf(page);
+  expect(filtered.range).toBe(range);
+  await page.reload();
+  await expectSameView(page, filtered);
+});
+
 test("the locate button goes back to the location", async ({ page }) => {
   await standAt(page, TOWN);
   await page.goto("/");

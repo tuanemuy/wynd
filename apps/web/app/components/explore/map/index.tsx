@@ -1,5 +1,6 @@
 import {
   addProtocol,
+  LngLatBounds,
   Map as MapLibreMap,
   Marker,
   setWorkerUrl,
@@ -44,15 +45,45 @@ const toBounds = ({
   north,
 ];
 
+/** What covers the map, in pixels from its edges. */
 type Covered = Readonly<{ top: number; side: number; bottom: number }>;
 const NOT_COVERED: Covered = { top: 0, side: 0, bottom: 0 };
 /** Of the height. A low screen gives up some of the room for the pins. */
 const MAX_COVERED = 0.6;
 
+const paddingOf = (map: MapLibreMap, { top, side, bottom }: Covered) => {
+  const { clientHeight } = map.getContainer();
+  const share = Math.min(1, (clientHeight * MAX_COVERED) / (top + bottom));
+  return {
+    top: top * share,
+    bottom: bottom * share,
+    left: side,
+    right: side,
+  };
+};
+
+/**
+ * The range in the part of the map that nothing covers. `fit` puts a range into
+ * that same part, so a range taken from the map comes back as it was seen.
+ */
+function rangeIn(map: MapLibreMap, covered: Covered): Range {
+  const { clientWidth, clientHeight } = map.getContainer();
+  const padding = paddingOf(map, covered);
+  const [left, right] = [padding.left, clientWidth - padding.right];
+  const [top, bottom] = [padding.top, clientHeight - padding.bottom];
+  return rangeShown(
+    map.unproject([(left + right) / 2, (top + bottom) / 2]),
+    new LngLatBounds(
+      map.unproject([left, bottom]),
+      map.unproject([right, top]),
+    ),
+  );
+}
+
 function fit(
   map: MapLibreMap,
   range: Range | null,
-  { top, side, bottom }: Covered,
+  covered: Covered,
   duration: number,
 ): void {
   if (range === null) {
@@ -68,15 +99,8 @@ function fit(
       duration,
     });
   } else if (map.dragPan.isEnabled()) {
-    const { clientHeight } = map.getContainer();
-    const share = Math.min(1, (clientHeight * MAX_COVERED) / (top + bottom));
     map.fitBounds(toBounds(range.bounds), {
-      padding: {
-        top: top * share,
-        bottom: bottom * share,
-        left: side,
-        right: side,
-      },
+      padding: paddingOf(map, covered),
       maxZoom: MAX_ZOOM,
       duration,
     });
@@ -110,14 +134,14 @@ type Props = Readonly<{
   range: Range | null;
   /** Fits the range again when it changes. */
   fitRequest?: number;
-  /** What the range keeps clear of. In pixels from the edges. */
+  /** The range is what the rest of the map shows. */
   covered?: Covered;
   /** Marked with a dot. */
   location: Location | null;
   interactive?: boolean;
   handle: MapHandle | null;
   onHandle: (handle: MapHandle | null) => void;
-  /** What the map shows since the person moved it, until the next fit. */
+  /** The range on the map since the person moved it, until the next fit. */
   onMove?: (shown: Range | null) => void;
   /** The person tapped the map beside the pins. */
   onTap?: () => void;
@@ -184,33 +208,42 @@ export function MapCanvas({
     fit(shown, range, covered, duration),
   );
 
+  const shownRange = useEffectEvent((shown: MapLibreMap) =>
+    rangeIn(shown, covered),
+  );
+
   const fitted = useRef<MapLibreMap>(null);
-  /** The range that the person moved the map to. */
-  const seen = useRef<string>(null);
+  const moved = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new range or request fits the map again
   useEffect(() => {
     if (!map) return;
-    // The map already shows a range that was taken from it.
-    if (fitted.current !== map || seen.current !== rangeKey) {
-      fitRange(map, fitted.current === map ? FIT_MS : 0);
-    }
+    fitRange(map, fitted.current === map ? FIT_MS : 0);
     fitted.current = map;
-    seen.current = null;
+    moved.current = false;
     move(null);
 
-    let moved = false;
     const onMoveEnd = (event: { originalEvent?: unknown; byPerson?: true }) => {
-      moved ||= Boolean(event.originalEvent ?? event.byPerson);
-      if (!moved) return;
-      const shown = rangeShown(map.getCenter(), map.getBounds());
-      seen.current = JSON.stringify(shown);
-      move(shown);
+      moved.current ||= Boolean(event.originalEvent ?? event.byPerson);
+      if (moved.current) move(shownRange(map));
     };
     map.on("moveend", onMoveEnd);
     return () => {
       map.off("moveend", onMoveEnd);
     };
   }, [map, rangeKey, fitRequest]);
+
+  const coveredKey = JSON.stringify(covered);
+  const refit = useEffectEvent((shown: MapLibreMap) => {
+    // What the person moved the map to stays.
+    if (moved.current) move(rangeIn(shown, covered));
+    else fitRange(shown, FIT_MS);
+  });
+  const coveredBy = useRef(coveredKey);
+  useEffect(() => {
+    if (!map || coveredBy.current === coveredKey) return;
+    coveredBy.current = coveredKey;
+    refit(map);
+  }, [map, coveredKey]);
 
   return (
     <>
