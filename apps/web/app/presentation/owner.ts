@@ -21,6 +21,7 @@ import { StoreId } from "@repo/core/domain/shared/id";
 import { getCookie, setCookie } from "@tanstack/react-start/server";
 import type { OwnerCommand, PhotoUpload } from "@/components/owner/schema";
 import type { SignInFailure } from "@/components/owner/search";
+import { withPublicIcon } from "./publicIcon";
 import { allowsIntake, COOKIE } from "./viewer";
 
 const OWNER_COOKIE = "__Host-wynd-owner";
@@ -91,7 +92,8 @@ export async function returnFromSignIn(
 async function publicStoreOf(container: Container, storeId: StoreId) {
   const result = await getPublicStore({ container, input: { storeId } });
   if (result.kind !== "Public") return null;
-  const { name, category, address, location, iconUrl, photoUrl } = result.store;
+  const { name, category, address, location, iconUrl, photoUrl } =
+    withPublicIcon(result.store);
   return { name, category, address, location, iconUrl, photoUrl };
 }
 
@@ -105,8 +107,12 @@ export async function loadOwnerPage(
     const found = await findOwnerStore({ container, input: { owner } });
     switch (found.kind) {
       case "Owned":
-      case "Unregistered":
         return { ...found, handle };
+      case "Unregistered": {
+        // Nobody verified this one yet. See `withPublicIcon`.
+        const registration = { ...found.registration, iconUrl: null };
+        return { ...found, registration, handle };
+      }
       case "NotClaimable": {
         const { storeId } = found;
         return { kind: "NotClaimable" as const, handle, storeId };

@@ -18,6 +18,8 @@ export type MyVisit = Readonly<{
     link: string;
     iconUrl: string | null;
     photoUrl: string | null;
+    /** Whether the owner verified the store. */
+    verified: boolean;
     isPublic: boolean;
   }>;
 }>;

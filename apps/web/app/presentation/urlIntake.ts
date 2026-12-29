@@ -5,6 +5,7 @@ import { saveStoreByUrl } from "@repo/core/application/bookmark/saveStoreByUrl";
 import type { Container } from "@repo/core/application/di/types";
 import { GeoPoint } from "@repo/core/domain/shared/geo";
 import { StoreLink } from "@repo/core/domain/store/valueObject";
+import { withPublicIcon } from "./publicIcon";
 import { allowsIntake, withNewUser } from "./viewer";
 
 /** Saves the store of a URL for the user of the device. */
@@ -45,7 +46,7 @@ export async function saveByUrl(
         const input = { userId, categories: null };
         const saves = await listMySaves({ container, input });
         const save = saves.find(({ storeId }) => storeId === result.storeId);
-        return { ...result, store: save?.store ?? null };
+        return { ...result, store: save ? withPublicIcon(save.store) : null };
       }
       case "NotSavable":
         // Nothing of the store: it is not public. The URL is the user's own.

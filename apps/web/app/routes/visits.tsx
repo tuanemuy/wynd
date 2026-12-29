@@ -20,13 +20,20 @@ const loadMyVisits = createServerFn({ method: "GET" })
       () => import("@repo/core/application/bookmark/listMyVisits"),
     );
     const { withUser } = await import("@/presentation/viewer");
+    const { withPublicIcon } = await import("@/presentation/publicIcon");
     const visits = await withUser<readonly MyVisit[]>(
       container,
       (userId) => module.listMyVisits({ container, input: { userId } }),
       [],
     );
     // The browser may be in another year when it hydrates.
-    return { visits, now: container.clock.now() };
+    return {
+      visits: visits.map((visit) => ({
+        ...visit,
+        store: withPublicIcon(visit.store),
+      })),
+      now: container.clock.now(),
+    };
   });
 
 export const Route = createFileRoute("/visits")({

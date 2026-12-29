@@ -21,6 +21,8 @@ export type NearbyStore = Readonly<{
   category: Category;
   iconUrl: string | null;
   photoUrl: string | null;
+  /** Whether the owner verified the store. */
+  verified: boolean;
   address: string;
   location: Readonly<{ lat: number; lng: number }>;
   /** From the center of the range. */

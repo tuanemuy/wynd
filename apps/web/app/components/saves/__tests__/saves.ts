@@ -20,6 +20,7 @@ export const mySave = (
     location: null,
     iconUrl: null,
     photoUrl: null,
+    verified: false,
     status: "listed",
     ...store,
   },

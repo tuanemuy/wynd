@@ -27,6 +27,7 @@ const loadMySaves = createServerFn({ method: "GET" })
       () => import("@repo/core/application/bookmark/listMySaves"),
     );
     const { withUser } = await import("@/presentation/viewer");
+    const { withPublicIcon } = await import("@/presentation/publicIcon");
     return withUser<ShownSaves>(
       container,
       async (userId) => {
@@ -43,6 +44,7 @@ const loadMySaves = createServerFn({ method: "GET" })
         return {
           saves: chosen.map((save) => ({
             ...save,
+            store: withPublicIcon(save.store),
             number: numbers.get(save.storeId) ?? all.length + 1,
           })),
           locations: all.flatMap(({ store }) => store.location ?? []),

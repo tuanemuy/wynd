@@ -56,7 +56,8 @@ const loadStorePage = createServerFn({ method: "GET" })
     // A store that is not public looks like one that does not exist.
     if (result.kind !== "Public" || counted.kind !== "Counts") throw notFound();
 
-    const { store } = result;
+    const { withPublicIcon } = await import("@/presentation/publicIcon");
+    const store = withPublicIcon(result.store);
     const { StoreDetail } = await import("@/components/store/StoreDetail");
     const shared: SharedStore = {
       name: store.name,

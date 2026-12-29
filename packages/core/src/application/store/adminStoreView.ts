@@ -48,7 +48,6 @@ export function toSummary(
     version: store.version,
     state: store.status.kind,
     awaitingReview: store.kind === "published" && Store.isInReviewQueue(store),
-    verified: store.kind === "published" && store.ownership !== null,
     name: store.name,
     category: store.category,
     address: Store.placeOf(store)?.address ?? null,

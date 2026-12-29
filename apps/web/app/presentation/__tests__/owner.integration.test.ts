@@ -125,6 +125,7 @@ describe("the sign-in of an owner", () => {
     expect(await load()).toMatchObject({
       kind: "Unregistered",
       handle: "a.example",
+      registration: { iconUrl: null },
     });
   });
 

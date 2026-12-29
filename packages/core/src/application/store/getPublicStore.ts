@@ -44,7 +44,6 @@ const toView = (store: PublicStore, images: ImageStorage): PublicStoreView => ({
   bio: store.profile?.bio ?? null,
   links: store.links.map(({ kind, url, handle }) => ({ kind, url, handle })),
   closed: store.status.kind === "closed",
-  verified: store.ownership !== null,
   googleMapsUrl: Store.googleMapsUrl(store),
   previewRevision: Store.preview(store).revision,
 });

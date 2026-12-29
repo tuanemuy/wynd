@@ -32,6 +32,7 @@ const loadNearbyStores = createServerFn({ method: "GET" })
       "@repo/core/application/bookmark/listMySaves"
     );
     const { withUser } = await import("@/presentation/viewer");
+    const { withPublicIcon } = await import("@/presentation/publicIcon");
     const [found, saves] = await Promise.all([
       module.findStoresNearby({
         container,
@@ -48,7 +49,7 @@ const loadNearbyStores = createServerFn({ method: "GET" })
     const savedIds = saves
       .map(({ storeId }) => storeId)
       .filter((id) => shown.has(id));
-    return { ...found, savedIds };
+    return { ...found, stores: found.stores.map(withPublicIcon), savedIds };
   });
 
 const findDestinations = createServerFn({ method: "GET" })

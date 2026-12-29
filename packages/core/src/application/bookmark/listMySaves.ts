@@ -21,6 +21,8 @@ export type MySave = Readonly<{
     location: GeoPoint | null;
     iconUrl: string | null;
     photoUrl: string | null;
+    /** Whether the owner verified the store. */
+    verified: boolean;
     status: SavedStatus;
   }>;
 }>;

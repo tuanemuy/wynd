@@ -90,6 +90,7 @@ describe("listMySaves", () => {
         location: L1,
         iconUrl: container().images.publicUrl(imageKey("K1")),
         photoUrl: null,
+        verified: false,
         status: "listed",
       },
     });

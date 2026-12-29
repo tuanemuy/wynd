@@ -292,6 +292,7 @@ const townWithoutPhotos: readonly Store[] = [
       "大阪府大阪市北区木屋町三条",
     ),
     links: [website("plain-mizune.example")],
+    icon: "seed-icon",
     bio: MIZUNE_BIO,
   }),
   published({
