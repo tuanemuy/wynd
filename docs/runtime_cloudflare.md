@@ -35,7 +35,7 @@ pnpm start                             # wrangler dev over the build output
 
 `dev` and `start` share the local D1 and R2 state under `apps/web/.wrangler/`.
 
-`pnpm db:seed` fills that state with the stores of `apps/web/seed/stores.ts`: listed ones, a closed, a withdrawn, a draft and a merged one around (35.0089, 135.7663), and more than the nearby screen shows around (35.6595, 139.7005). It also puts a made-up map of the streets around those stores and a few locations and places to search for (`seed/locations.csv`, `seed/places.jsonl`). It works on local files only, and can be run again. Set the location of the browser there to see them.
+`pnpm db:seed` fills that state with the stores of `apps/web/seed/stores.ts`: listed ones, a closed, a withdrawn, a draft and a merged one around (35.0089, 135.7663), and more than the nearby screen shows around (35.6595, 139.7005). Around (34.6901, 135.1955) are the stores that wait for an admin, with open reports, and `admin@example.jp` is the admin who can [work on them](#granting-the-admin-role). It also puts a made-up map of the streets around those stores and a few locations, places and addresses to search for (`seed/locations.csv`, `seed/places.jsonl`, `seed/addresses.csv`). It works on local files only, and can be run again. Set the location of the browser there to see them.
 
 The tables check their rows when they are read, so rows from before a migration that adds a column can be invalid. Start over with `rm -rf apps/web/.wrangler/state`, then migrate and seed.
 
@@ -173,6 +173,13 @@ node apps/web/scripts/places.ts data.jsonl > /tmp/places.sql
 pnpm db:execute:staging --file=/tmp/places.sql
 ```
 
+The addresses are what an address that is typed for a store is located by. They are a CSV with the header `address,lat,lng`, where `address` starts with the prefecture and goes down to a block or finer, made from the [Address Base Registry](https://www.digital.go.jp/policies/base_registry_address). An address with a finer end gets the location of the block that it is in. Without this data no address can be located, so neither an admin nor a save can register a store by its address. Loading them replaces all earlier ones:
+
+```bash
+node apps/web/scripts/addresses.ts data.csv > /tmp/addresses.sql
+pnpm db:execute:staging --file=/tmp/addresses.sql
+```
+
 ## Rate limits
 
 `GUEST_LIMITER` limits how many guests one IP address starts, and `INTAKE_LIMITER` how many stores it saves by URL. `LOGIN_LIMITER` limits how many login links it asks for, and `LOGIN_EMAIL_LIMITER` how many one email gets. `REPORT_LIMITER` limits how many errors of stores one IP address reports. They are set by the `[[ratelimits]]` of each config. Cloudflare counts per location, so it holds back a flood and is no exact limit. A `namespace_id` is shared by the Workers of an account: give each stage its own.
@@ -200,4 +207,8 @@ The app has no screen for it. The person signs in once, and then:
 pnpm db:execute:production --command "UPDATE users SET role = 'admin' WHERE email = '<address in lower case>'"
 ```
 
-`role = 'member'` takes the role away.
+`role = 'member'` takes the role away. It applies from the next request, since each one reads the role. `pnpm db:execute:staging` and `pnpm db:execute:local` do the same for the other databases.
+
+An admin works at `/admin`: the listings that wait, the open reports, the search and the adding of a store by its URL. No screen links to it. Everyone else gets "Admin access required" there, and the server refuses their requests.
+
+`pnpm db:seed` makes an admin, `admin@example.jp`. To use it locally, ask for a login link for that address, and open the link at `/dev/mails`.
