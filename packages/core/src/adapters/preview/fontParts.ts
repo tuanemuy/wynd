@@ -8,15 +8,24 @@ import type { FontPart } from "./fontFiles";
 /** Of the texts in the preview images. */
 const WEIGHT = 500;
 
-const directory = path.dirname(
-  createRequire(import.meta.url).resolve(
-    `@fontsource/noto-sans-jp/${WEIGHT}.css`,
-  ),
-);
+/**
+ * The first one that has a character draws it. Noto Sans SC also has the
+ * traditional characters, and Noto Sans the accented and Cyrillic letters that
+ * the ones before lack.
+ */
+const FAMILIES = [
+  "noto-sans-jp",
+  "noto-sans-sc",
+  "noto-sans-kr",
+  "noto-sans-thai",
+  "noto-sans",
+];
 
-/** Lists the parts of Noto Sans JP. For the build and the tests, on Node. */
-export async function listFontParts(): Promise<FontPart[]> {
-  const css = await readFile(path.join(directory, `${WEIGHT}.css`), "utf8");
+const { resolve } = createRequire(import.meta.url);
+const styleOf = (family: string) =>
+  resolve(`@fontsource/${family}/${WEIGHT}.css`);
+
+function readParts(css: string): FontPart[] {
   return css
     .split("@font-face")
     .slice(1)
@@ -37,10 +46,47 @@ export async function listFontParts(): Promise<FontPart[]> {
     });
 }
 
+function toRanges(codes: readonly number[]): [number, number][] {
+  const ranges: [number, number][] = [];
+  for (const code of codes) {
+    const last = ranges.at(-1);
+    if (last?.[1] === code - 1) last[1] = code;
+    else ranges.push([code, code]);
+  }
+  return ranges;
+}
+
+/**
+ * Lists the parts of the fonts, each with what the ones before lack, and leaves
+ * out those that have nothing more. For the build and the tests, on Node.
+ */
+export async function listFontParts(): Promise<FontPart[]> {
+  const styles = await Promise.all(
+    FAMILIES.map((family) => readFile(styleOf(family), "utf8")),
+  );
+  const known = new Set<number>();
+  return styles.flatMap(readParts).flatMap(({ file, ranges }) => {
+    const codes = ranges
+      .flatMap(([first = 0, last = 0]) =>
+        Array.from({ length: last - first + 1 }, (_, i) => first + i),
+      )
+      .filter((code) => !known.has(code));
+    for (const code of codes) known.add(code);
+    return codes.length === 0 ? [] : [{ file, ranges: toRanges(codes) }];
+  });
+}
+
 /** Reads a part out of the compression that only browsers know. */
-export const readFontPart = async (file: string): Promise<Uint8Array> =>
-  decompress(
+export async function readFontPart(file: string): Promise<Uint8Array> {
+  const family = FAMILIES.find((name) => file.startsWith(name));
+  if (!family) throw new Error(`No font has the part ${file}`);
+  return decompress(
     await readFile(
-      path.join(directory, "files", file.replace(/\.ttf$/, ".woff2")),
+      path.join(
+        path.dirname(styleOf(family)),
+        "files",
+        file.replace(/\.ttf$/, ".woff2"),
+      ),
     ),
   );
+}

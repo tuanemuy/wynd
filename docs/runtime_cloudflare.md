@@ -209,7 +209,7 @@ pnpm db:execute:staging --file=/tmp/addresses.sql
 
 `/og/{storeId}/{revision}` draws the image that messengers show for a link to a store (`packages/core/src/adapters/preview/`): an SVG over the streets of `map.pmtiles`, turned into a PNG by resvg. The image is kept for good only under the current revision of the store, and 5 minutes under any other. It fails with 500, and is not kept, when the map or the font cannot be read, or when the map does not cover the store.
 
-- **Font**: `apps/web/vite/previewFonts.ts` writes the parts of Noto Sans JP to `apps/web/public/preview-fonts/` for `dev` and `build`, and they are deployed with the static files. An image reads the parts that its characters need through the `ASSETS` binding.
+- **Font**: `apps/web/vite/previewFonts.ts` writes the parts of the fonts (`FAMILIES` of `fontParts.ts`: Noto Sans for Japanese, Chinese, Korean, Thai, and Latin, Greek and Cyrillic letters) to `apps/web/public/preview-fonts/` for `dev` and `build`, and they are deployed with the static files, about 310 files of 22 MB. An image reads the parts that its characters need through the `ASSETS` binding. A character of another script, such as Arabic, is an empty box. An emoji is left out, or a box where the name has nothing else.
 - **CPU**: an image takes about 200 ms, more than the 10 ms of the Workers Free plan.
 - **Size**: the two WebAssembly modules (resvg, and a decoder for photos in WebP) make up about half of the Worker. `pnpm --filter @repo/web exec wrangler deploy --dry-run` after a build shows the total, which may be 10 MB compressed on the paid plan.
 

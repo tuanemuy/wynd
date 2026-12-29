@@ -157,6 +157,18 @@ importers:
 
   packages/core:
     dependencies:
+      '@fontsource/noto-sans':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/noto-sans-kr':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/noto-sans-sc':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/noto-sans-thai':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@jsquash/webp':
         specifier: ^1.5.0
         version: 1.5.0
@@ -1420,6 +1432,18 @@ packages:
 
   '@fontsource/noto-sans-jp@6.0.1':
     resolution: {integrity: sha512-2Kf8V/t6+38eTzrQL01DO+uYaflpK9EDHuXtMEywiZDXJLqSwI/MXvpBqY9zs/g0fvgF1iakOdz60CGbXPfi0w==}
+
+  '@fontsource/noto-sans-kr@6.0.1':
+    resolution: {integrity: sha512-+nO37ds+QA8KkgSguqqZjEz9JyhRvuaI0USdTsi28AAi+e23RgzNoWk4OUO7SjbVew4JKjNCPxjiSAi56r7R3g==}
+
+  '@fontsource/noto-sans-sc@6.0.1':
+    resolution: {integrity: sha512-MDEIbVEUVNUFjF5cX1UgdPS7vdYVans8DOZl2K44C6WYP6af/u+3bOBKNdrIywq1ovhHo+fQIrnGxHKzHd6nig==}
+
+  '@fontsource/noto-sans-thai@6.0.0':
+    resolution: {integrity: sha512-Ybh9NqnvneGnh85QeBsyDRXNpSJ5FEp7NvDPufaunLIS7GmEcb31jfZ66ywQCZrur1f2VL3m3oR3NCuWLajX8A==}
+
+  '@fontsource/noto-sans@6.0.1':
+    resolution: {integrity: sha512-MuMud34YR/x0j3q3Dq33wpXWpaVkulRICl+RhvGflNs+y8s9+g84YOndv9Tigjwm9LhbqEbjGeJB2d6Ky8++uQ==}
 
   '@gar/promise-retry@1.0.3':
     resolution: {integrity: sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA==}
@@ -5542,6 +5566,14 @@ snapshots:
 
   '@fontsource/noto-sans-jp@6.0.1': {}
 
+  '@fontsource/noto-sans-kr@6.0.1': {}
+
+  '@fontsource/noto-sans-sc@6.0.1': {}
+
+  '@fontsource/noto-sans-thai@6.0.0': {}
+
+  '@fontsource/noto-sans@6.0.1': {}
+
   '@gar/promise-retry@1.0.3': {}
 
   '@grpc/grpc-js@1.14.3':
@@ -8108,7 +8140,7 @@ snapshots:
   rolldown@1.2.9:
     dependencies:
       '@oxc-project/types': 0.150.0
-      '@rolldown/pluginutils': 1.0.1
+      '@rolldown/pluginutils': 1.1.2
     optionalDependencies:
       '@rolldown/binding-android-arm-eabi': 1.2.9
       '@rolldown/binding-android-arm64': 1.2.9

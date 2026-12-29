@@ -1,5 +1,5 @@
 import { SystemError, SystemErrorCode } from "@repo/core/application/errors";
-import { parse } from "opentype.js";
+import { type Font, parse } from "opentype.js";
 import { FONT_PARTS_FILE, type FontPart } from "./fontFiles";
 
 /** Reads a part by its file, or the list of the parts by `FONT_PARTS_FILE`. */
@@ -38,10 +38,31 @@ async function read<T>(
   }
 }
 
+type Glyph = Readonly<{
+  em: number;
+  draw: (x: number, size: number) => string;
+}>;
+
+const BLANK = /\p{Z}/u;
+
+/** Stands for a character that no font has. The parts of a font lack theirs. */
+const BOX: Glyph = {
+  em: 1,
+  draw: (x, size) => {
+    const at = (left: number, bottom: number) =>
+      `${(x + left * size).toFixed(1)} ${(-bottom * size).toFixed(1)}`;
+    const outside = `M${at(0.1, -0.06)}L${at(0.9, -0.06)}L${at(0.9, 0.8)}L${at(0.1, 0.8)}Z`;
+    // The other way around, so that it stays empty.
+    const inside = `M${at(0.17, 0.01)}L${at(0.17, 0.73)}L${at(0.83, 0.73)}L${at(0.83, 0.01)}Z`;
+    return outside + inside;
+  },
+};
+const GAP: Glyph = { em: 0.25, draw: () => "" };
+
 /**
- * Loads what the texts need of Noto Sans JP, which is split in parts of a few
- * characters each. Of what the font lacks, an emoji is left out, and any other
- * character is drawn as an empty box.
+ * Loads what the texts need of the fonts, which are split in parts of a few
+ * characters each. Of what they lack, an emoji is left out next to other
+ * characters, and anything else is drawn as an empty box.
  */
 export async function loadTypeface(
   texts: readonly string[],
@@ -52,53 +73,56 @@ export async function loadTypeface(
     readFont,
     (bytes) => JSON.parse(new TextDecoder().decode(bytes)) as FontPart[],
   );
-  const partOf = (character: string) => {
-    const code = character.codePointAt(0) ?? 0;
-    return parts.find(({ ranges }) =>
-      ranges.some(([first = 0, last = 0]) => first <= code && code <= last),
-    )?.file;
+  const fonts = new Map<string, Promise<Font>>();
+  const load = (file: string) => {
+    const font =
+      fonts.get(file) ?? read(file, readFont, ({ buffer }) => parse(buffer));
+    fonts.set(file, font);
+    return font;
   };
-  const fallback = partOf(" ");
-  const files = new Map(
-    [...new Set(texts.flatMap(charactersOf))].map((character) => [
-      character,
-      partOf(character) ?? fallback ?? "",
-    ]),
-  );
-  const fonts = new Map(
-    await Promise.all(
-      [...new Set(files.values())].map(
-        async (file) =>
-          [
-            file,
-            await read(file, readFont, ({ buffer }) => parse(buffer)),
-          ] as const,
-      ),
+  const glyphs = new Map<string, Glyph | null>();
+  const find = async (character: string): Promise<Glyph | null> => {
+    const code = character.codePointAt(0) ?? 0;
+    const part = parts.find(({ ranges }) =>
+      ranges.some(([first = 0, last = 0]) => first <= code && code <= last),
+    );
+    if (part) {
+      const font = await load(part.file);
+      const glyph = font.charToGlyph(character);
+      return {
+        em: (glyph.advanceWidth ?? 0) / font.unitsPerEm,
+        draw: (x, size) => glyph.getPath(x, 0, size).toPathData(1),
+      };
+    }
+    if (EMOJI.test(character)) return null;
+    return BLANK.test(character) ? GAP : BOX;
+  };
+  await Promise.all(
+    [...new Set(texts.flatMap(charactersOf))].map(async (character) =>
+      glyphs.set(character, await find(character)),
     ),
   );
-  const glyphOf = (character: string) => {
-    const font = fonts.get(files.get(character) ?? "");
-    if (!font) throw new Error(`The text with "${character}" was not loaded`);
-    const glyph = font.charToGlyph(character);
-    if (glyph.index === 0 && EMOJI.test(character)) return null;
-    return { glyph, em: (glyph.advanceWidth ?? 0) / font.unitsPerEm };
-  };
 
+  const glyphsOf = (text: string): Glyph[] => {
+    const found = charactersOf(text).map((character) => {
+      const glyph = glyphs.get(character);
+      if (glyph === undefined)
+        throw new Error(`The text with "${character}" was not loaded`);
+      return glyph;
+    });
+    const known = found.filter((glyph) => glyph !== null);
+    return known.length > 0 ? known : found.map(() => BOX);
+  };
   const measure = (text: string, size: number, tracking = 0) =>
-    charactersOf(text).reduce((width, character) => {
-      const found = glyphOf(character);
-      return found ? width + found.em * size + tracking : width;
-    }, 0);
+    glyphsOf(text).reduce((width, { em }) => width + em * size + tracking, 0);
   return {
     measure,
     line: (text, size, tracking = 0) => {
       let x = 0;
       let path = "";
-      for (const character of charactersOf(text)) {
-        const found = glyphOf(character);
-        if (!found) continue;
-        path += found.glyph.getPath(x, 0, size).toPathData(1);
-        x += found.em * size + tracking;
+      for (const { em, draw } of glyphsOf(text)) {
+        path += draw(x, size);
+        x += em * size + tracking;
       }
       return { path, width: x };
     },

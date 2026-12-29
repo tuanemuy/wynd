@@ -49,7 +49,38 @@ describe("loadTypeface", () => {
   it("leaves out emoji, and marks another unknown character with a box", async () => {
     const typeface = await loadTypeface(["茶🏳️‍🌈👍🏽🍣", UNKNOWN], readFont);
     expect(typeface.line("茶🏳️‍🌈👍🏽🍣", 50)).toEqual(typeface.line("茶", 50));
-    expect(typeface.line(UNKNOWN, 50).width).toBeGreaterThan(0);
+    expect(typeface.line(UNKNOWN, 50)).toEqual({
+      path: expect.stringMatching(/^(M[^Z]+Z){2}$/),
+      width: 50,
+    });
+  });
+
+  it("marks emoji with boxes where there is nothing else", async () => {
+    const typeface = await loadTypeface(["🍣🍺", UNKNOWN], readFont);
+    expect(typeface.line("🍣🍺", 50)).toEqual(
+      typeface.line(UNKNOWN + UNKNOWN, 50),
+    );
+  });
+
+  it.each([
+    ["Hangul", "식당카페달"],
+    ["simplified Chinese", "饺馆汉东"],
+    ["traditional Chinese", "棧臺灣麵"],
+    ["accented Latin", "éüñŻłćŞışőč"],
+    ["Cyrillic", "КафеЇЄі"],
+    ["Greek", "Ελλάδα"],
+    ["Thai", "ร้านอาหาร"],
+  ])("has a shape for %s", async (_, text) => {
+    const typeface = await loadTypeface([text], readFont);
+    const box = await boxOf();
+    for (const character of text) {
+      expect(["", box]).not.toContain(typeface.line(character, 100).path);
+    }
+  });
+
+  it("draws no box for a space that the fonts lack", async () => {
+    const typeface = await loadTypeface(["\u1680"], readFont);
+    expect(typeface.line("\u1680", 100)).toEqual({ path: "", width: 25 });
   });
 
   it("adds the tracking after each character", async () => {
