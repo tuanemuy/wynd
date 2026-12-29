@@ -237,7 +237,10 @@ export function StoreFactsForm({
         look="round"
         onClose={() => setChoosing(false)}
       >
-        <ul className="mt-4 rounded-20 bg-surface">
+        <p className="mt-0.5 ml-px text-meta font-normal text-muted">
+          1つ選んでください
+        </p>
+        <ul className="mt-[17.6px] rounded-20 bg-surface">
           {DISPLAYED_CATEGORIES.map((option) => (
             <li key={option}>
               <CategoryRow

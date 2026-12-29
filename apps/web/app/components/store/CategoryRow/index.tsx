@@ -36,12 +36,14 @@ export function CategoryRow({
             name={name}
             checked={checked}
             onChange={(event) => onChange(event.target.checked)}
-            className={`peer absolute inset-0 cursor-pointer appearance-none border-field border-muted outline-none checked:border-done checked:bg-done ${type === "radio" ? "rounded-999" : "rounded-[6px]"}`}
+            className={`peer absolute inset-0 cursor-pointer appearance-none border-field border-muted outline-none ${type === "radio" ? "rounded-999 checked:border-6 checked:border-ink" : "rounded-[6px] checked:border-done checked:bg-done"}`}
           />
-          <CheckIcon
-            size={17.17}
-            className="pointer-events-none relative hidden peer-checked:block"
-          />
+          {type === "radio" ? null : (
+            <CheckIcon
+              size={17.17}
+              className="pointer-events-none relative hidden peer-checked:block"
+            />
+          )}
         </span>
       </span>
     </label>
