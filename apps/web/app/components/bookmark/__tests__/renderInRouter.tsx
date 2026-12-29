@@ -7,12 +7,16 @@ import {
 } from "@tanstack/react-router";
 import { act, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { useKeptFocus } from "@/components/ui/useKeptFocus";
 import { NoticeBoard } from "../NoticeBoard";
 
 /** Renders inside a router that has the pages the records lead to. */
 export async function renderInRouter(content: ReactNode) {
   const root = createRootRoute({
-    component: () => <NoticeBoard>{content}</NoticeBoard>,
+    component: function App() {
+      useKeptFocus();
+      return <NoticeBoard>{content}</NoticeBoard>;
+    },
   });
   const pages = [
     "/",

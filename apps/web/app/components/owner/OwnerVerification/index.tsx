@@ -18,7 +18,6 @@ import {
   optionRowClass,
   RowTile,
 } from "@/components/ui/OptionRow";
-import { useKeptFocus } from "@/components/ui/useKeptFocus";
 import { WorkScreen } from "@/components/ui/WorkScreen";
 import type { Registration } from "../action";
 
@@ -226,7 +225,6 @@ const TELL_NOTICES: Readonly<Record<string, string>> = {
 export function TellAdmin({ storeId }: { storeId: string }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [sending, startSending] = useTransition();
-  useKeptFocus(`${notice === null}`);
   const tell = () => {
     if (sending) return;
     setNotice(null);

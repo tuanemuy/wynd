@@ -192,6 +192,16 @@ test("a listed store is corrected, closed, reopened and taken away", async ({
   expect((await page.request.get(publicPath)).status()).toBe(200);
 });
 
+test("what a store lacks is told as soon as it can't be registered", async ({
+  browser,
+}) => {
+  const page = await adminPage(browser);
+  await page.goto(`${REVIEW}/seed-atelier`);
+  await button(page, "登録する").click();
+  await expect(heading(page, "Add a place")).toBeVisible();
+  await expect(page.getByRole("alert").first()).toBeVisible();
+});
+
 test("two admins do not undo each other", async ({ browser }) => {
   const [first, second] = [await adminPage(browser), await adminPage(browser)];
   const path = await addStore(first);

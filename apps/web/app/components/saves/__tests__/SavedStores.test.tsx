@@ -1,5 +1,5 @@
 import { act, cleanup, screen } from "@testing-library/react";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderInRouter } from "@/components/bookmark/__tests__/renderInRouter";
 import { recordVisitFn, unsaveStoreFn } from "@/components/bookmark/action";
@@ -144,4 +144,43 @@ it("says that nothing is saved, or nothing of the chosen categories", async () =
   expect(notices()).toContain("No matching places");
   await tap("絞り込みを外す");
   expect(onClearFilter).toHaveBeenCalledTimes(1);
+});
+
+it("leads to the linked store once, and again from another link", async () => {
+  const scrolled = vi.fn();
+  Element.prototype.scrollIntoView = function scroll() {
+    scrolled(this.id);
+  };
+  const store = mySave("水音");
+  let load = (_: readonly NumberedSave[]) => {};
+  function Screen() {
+    const [saves, setSaves] = useState<readonly NumberedSave[]>([]);
+    load = setSaves;
+    return (
+      <SavedStores
+        saves={saves}
+        locations={[]}
+        view="list"
+        filtered={false}
+        heading={createRef()}
+        onClearFilter={onClearFilter}
+        onMapFail={() => {}}
+      />
+    );
+  }
+  const router = await renderInRouter(<Screen />);
+  const follow = () =>
+    act(() => router.navigate({ to: "/", hash: store.storeId } as never));
+  await follow();
+  expect(scrolled).not.toHaveBeenCalled();
+  await act(async () => load([store]));
+  expect(scrolled).toHaveBeenCalledWith(store.storeId);
+
+  // Such as after a check-in: the person may have scrolled away.
+  scrolled.mockClear();
+  await act(async () => load([{ ...store, visitCount: 1 }]));
+  expect(scrolled).not.toHaveBeenCalled();
+
+  await follow();
+  expect(scrolled).toHaveBeenCalledWith(store.storeId);
 });

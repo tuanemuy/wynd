@@ -57,6 +57,8 @@ export function Listings({
           ))}
         </Section>
         <button
+          // React would turn it into the one of the list, with its focus.
+          key="close"
           type="button"
           onClick={onCloseSearch}
           className={buttonClass("secondary")}

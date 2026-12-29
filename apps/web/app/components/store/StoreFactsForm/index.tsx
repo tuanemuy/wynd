@@ -80,7 +80,7 @@ export function StoreFactsForm({
   /** Where what is known comes from. */
   source?: string;
   submitLabel: string;
-  /** Tells what is missing from the start, for facts that were not enough. */
+  /** Tells what is missing before anything is sent. */
   checked?: boolean;
   busy: boolean;
   onSubmit: (
@@ -93,9 +93,18 @@ export function StoreFactsForm({
   const [name, setName] = useState(known.name ?? "");
   const [address, setAddress] = useState(known.address ?? "");
   const [category, setCategory] = useState(known.category);
-  const [errors, setErrors] = useState<Errors>(() =>
-    checked ? missingIn({ name, address, category }) : {},
-  );
+  const [found, setFound] = useState<Errors | null>(null);
+  // `checked` can turn true after the form is there.
+  const errors =
+    found ?? (checked ? missingIn({ name, address, category }) : {});
+  const forget = (...fields: readonly (keyof Errors)[]) =>
+    setFound(
+      Object.fromEntries(
+        Object.entries(errors).filter(
+          ([field]) => !fields.includes(field as keyof Errors),
+        ),
+      ),
+    );
   const [choosing, setChoosing] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
   const addressField = useRef<HTMLInputElement>(null);
@@ -103,7 +112,7 @@ export function StoreFactsForm({
   const [categoryId, categoryErrorId] = [useId(), useId()];
 
   const show = (next: Errors) => {
-    setErrors(next);
+    setFound(next);
     const field = next.name
       ? nameField
       : next.address
@@ -155,7 +164,7 @@ export function StoreFactsForm({
         value={name}
         onChange={(value) => {
           setName(value);
-          setErrors(({ name: _, ...rest }) => rest);
+          forget("name");
         }}
         readOnly={busy}
         error={errors.name ?? null}
@@ -168,7 +177,7 @@ export function StoreFactsForm({
         value={address}
         onChange={(value) => {
           setAddress(value);
-          setErrors(({ address: _, retry: __, ...rest }) => rest);
+          forget("address", "retry");
         }}
         readOnly={busy}
         error={errors.address ?? null}
@@ -268,7 +277,7 @@ export function StoreFactsForm({
                 checked={option === category}
                 onChange={() => {
                   setCategory(option);
-                  setErrors(({ category: _, ...rest }) => rest);
+                  forget("category");
                 }}
               />
             </li>

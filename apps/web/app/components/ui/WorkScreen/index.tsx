@@ -37,8 +37,6 @@ export function WorkScreen({
             )}
             <h1
               lang={titleLang}
-              // For `useKeptFocus`.
-              tabIndex={-1}
               className={
                 titleLang === "ja"
                   ? "truncate text-headline outline-none"

@@ -10,7 +10,6 @@ import { type Range, rangeAround } from "@/components/explore/range";
 import { useFirstRange } from "@/components/explore/useFirstRange";
 import { buttonClass } from "@/components/ui/Button";
 import { SectionCount, SectionHeading } from "@/components/ui/SectionHeading";
-import { useKeptFocus } from "@/components/ui/useKeptFocus";
 import { cancelSurveyFn, startSurveyFn } from "../action";
 import { displayRadius, municipalityAt, reportedAt, townOf } from "../display";
 import { SurveyMap } from "../SurveyMap";
@@ -73,9 +72,6 @@ export function Surveys({ surveys }: { surveys: readonly SurveyView[] }) {
   const starting = pending.includes(STARTING);
   useFirstRange(center === null, ({ center: found }) =>
     setRange(rangeAround(found, radius)),
-  );
-  useKeptFocus(
-    [...shown.map(({ id, status }) => id + status), notice === null].join(),
   );
 
   const chooseRadius = (next: number) => {

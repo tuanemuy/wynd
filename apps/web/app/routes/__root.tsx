@@ -16,6 +16,7 @@ import { NoticeBoard } from "@/components/bookmark/NoticeBoard";
 import { buttonClass } from "@/components/ui/Button";
 import { Page } from "@/components/ui/Page";
 import { ServiceWorker } from "@/components/ui/ServiceWorker";
+import { useKeptFocus } from "@/components/ui/useKeptFocus";
 import { sanitizeRouteError } from "@/presentation/errorDisplay";
 import { buildHead } from "@/presentation/head";
 import appCss from "../styles/index.css?url";
@@ -55,12 +56,7 @@ export const Route = createRootRoute({
     return config ? { meta: buildHead(config).meta, links } : { links };
   },
   shellComponent: RootDocument,
-  component: () => (
-    <NoticeBoard>
-      <Outlet />
-      <ServiceWorker />
-    </NoticeBoard>
-  ),
+  component: App,
   errorComponent: RootFailure,
   notFoundComponent: () => (
     <Message title="ページが見つかりません">
@@ -68,6 +64,16 @@ export const Route = createRootRoute({
     </Message>
   ),
 });
+
+function App() {
+  useKeptFocus();
+  return (
+    <NoticeBoard>
+      <Outlet />
+      <ServiceWorker />
+    </NoticeBoard>
+  );
+}
 
 function RootFailure({ error }: ErrorComponentProps) {
   const router = useRouter();

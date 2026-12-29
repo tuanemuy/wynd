@@ -19,10 +19,9 @@ import { circleButtonClass } from "@/components/ui/CircleButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DotsIcon } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/Sheet";
-import { useKeptFocus } from "@/components/ui/useKeptFocus";
 import { WorkScreen } from "@/components/ui/WorkScreen";
 import { closeReportFn, manageStoreFn } from "../action";
-import { nameOf, REPORT_LABELS, stateOf } from "../display";
+import { nameOf, REPORT_LABELS } from "../display";
 import { ListingCard } from "../ListingCard";
 import { LinkList, ListingView, linkNameOf } from "../ListingView";
 import { MergeStore } from "../MergeStore";
@@ -81,10 +80,6 @@ export function Listing({
     (shown, closed: string) => shown.filter(({ id }) => id !== closed),
   );
   const busy = pending.includes(store.id);
-  const { label: state } = stateOf(store);
-  useKeptFocus(
-    [task, state, store.version, shownReports.length, notice === null].join(),
-  );
   const name = nameOf(store);
 
   const openTask = (next: Task) => {
@@ -217,6 +212,8 @@ export function Listing({
     onSelect: () => void,
   ) => (
     <button
+      // Another step is another button, which the focus does not pass to.
+      key={label}
       type="button"
       aria-busy={busy}
       onClick={onSelect}

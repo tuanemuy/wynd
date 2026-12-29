@@ -10,7 +10,6 @@ import {
   type StoreFacts,
   StoreFactsForm,
 } from "@/components/store/StoreFactsForm";
-import { useKeptFocus } from "@/components/ui/useKeptFocus";
 import { WorkScreen } from "@/components/ui/WorkScreen";
 import {
   type OwnedStore,
@@ -77,7 +76,6 @@ export function Owner({
   useEffect(() => {
     if (failed === "conflict") forget();
   }, [failed]);
-  useKeptFocus(page.kind);
 
   if (failed !== null && failed !== "conflict") {
     return (
@@ -131,14 +129,9 @@ export function Owner({
 const TARGET = "store";
 
 /** Sends the commands of an owner, one at a time. */
-function useCommands(
-  onReopen: () => void,
-  /** What the screen shows, besides the notices. */
-  shown = "",
-) {
+function useCommands(onReopen: () => void) {
   const { change, notice, setNotice, pending } = useRecords();
   const showElsewhere = useNoticeBoard();
-  useKeptFocus([shown, notice === null].join());
   const run = <K extends OutcomeKind>({
     onOutcome = () => {},
     ...sending
@@ -227,7 +220,7 @@ function Registering({
   page: Extract<OwnerPage, { kind: "Unregistered" }>;
   task: OwnerTask | null;
 } & Moves) {
-  const { runCommand, busy, notices } = useCommands(onReopen, `${task}`);
+  const { runCommand, busy, notices } = useCommands(onReopen);
   if (task !== "register") {
     return (
       <VerificationScreen handle={handle}>
@@ -300,10 +293,7 @@ function Management({
       ...patch,
     }),
   );
-  const { run, runCommand, busy, setNotice, notices } = useCommands(
-    onReopen,
-    [task, shown.state, store.version, shown.photoUrl].join(),
-  );
+  const { run, runCommand, busy, setNotice, notices } = useCommands(onReopen);
   const opened = { storeId: store.id, version: store.version };
   const openTask = (next: OwnerTask) => {
     setNotice(null);
