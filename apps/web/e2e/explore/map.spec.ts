@@ -251,6 +251,73 @@ for (const width of WIDTHS) {
   });
 }
 
+/** Pushes the map without the slide that follows a quick push. */
+const pushMap = async (page: Page, x: number, y: number) => {
+  await page.mouse.move(60, 250);
+  await page.mouse.down();
+  await page.mouse.move(60 + x, 250 + y, { steps: 10 });
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+};
+
+for (const [width, down] of [
+  [390, 215],
+  [1280, 330],
+] as const) {
+  test(`the range is all that the map shows, ${width}px wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: HEIGHT });
+    await standAt(page, TOWN);
+    await page.goto("/");
+    await expect(pins(page)).toHaveCount(5);
+    await page.waitForTimeout(700);
+    // The place that the app went to is clear of the search bar.
+    const search = await page
+      .getByRole("button", { name: /地名・駅名・店名で検索/ })
+      .boundingBox();
+    const opened = await viewOf(page);
+    for (const store of await pins(page).all()) {
+      const box = await store.boundingBox();
+      expect(box?.y).toBeGreaterThan((search?.y ?? 0) + (search?.height ?? 0));
+    }
+
+    // The stores at the edge stay, and so does the map.
+    await pushMap(page, 0, down);
+    const pushed = await viewOf(page);
+    const lowest = Math.max(...pushed.boxes.map(([, , bottom]) => bottom));
+    expect(lowest).toBeGreaterThan(HEIGHT - 184);
+    await here(page).click();
+    await expect(page.getByText("選んだ範囲")).toBeVisible();
+    await expect(here(page)).toHaveCount(0);
+    await expect(pins(page)).toHaveCount(5);
+    await page.waitForTimeout(700);
+    const taken = await viewOf(page);
+    await expectSameView(page, { ...pushed, range: taken.range });
+
+    // It neither shrinks nor widens with every time.
+    for (const step of [8, -8, 8, -8]) {
+      const before = rangeOf(page);
+      await pushMap(page, step, 0);
+      await here(page).click();
+      await expect.poll(() => rangeOf(page)).not.toBe(before);
+      await page.getByRole("button", { name: "一覧" }).click();
+      await expect(page.getByRole("article")).toHaveCount(5);
+      await page.getByRole("button", { name: "地図", exact: true }).click();
+      await expect(pins(page)).toHaveCount(5);
+    }
+    await expectSameView(page, { ...taken, range: rangeOf(page) });
+
+    // The same place leads back to the same map.
+    await page.getByRole("button", { name: "現在地に戻る" }).click();
+    await expectSameView(page, opened);
+    await pushMap(page, 0, down);
+    await expect(here(page)).toBeVisible();
+    await page.getByRole("button", { name: "現在地に戻る" }).click();
+    await expectSameView(page, opened);
+  });
+}
+
 test("taking the range again and again does not widen it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: HEIGHT });
   await standAt(page, TOWN);

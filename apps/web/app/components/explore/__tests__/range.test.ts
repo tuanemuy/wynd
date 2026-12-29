@@ -68,6 +68,14 @@ describe("parseRange", () => {
     expect(parseRange(formatRange(range))).toEqual(range);
   });
 
+  it("reads back the zoom of a map, and does without it", () => {
+    const range = { ...rangeAround(TOKYO), zoom: 14.123 };
+    expect(parseRange(formatRange(range))).toEqual(range);
+    expect(parseRange("1,2,1,2,1,2")).not.toHaveProperty("zoom");
+    expect(parseRange("1,2,1,2,1,2,0")?.zoom).toBe(0);
+    expect(parseRange("1,2,1,2,1,2,24")?.zoom).toBe(24);
+  });
+
   it("accepts the edges of the world", () => {
     expect(parseRange("90,180,-90,-180,90,180")).not.toBeNull();
     expect(parseRange("1,2,1,2,1,2")).not.toBeNull();
@@ -79,7 +87,11 @@ describe("parseRange", () => {
     [35],
     [""],
     ["1,2,3,4,5"],
-    ["1,2,3,4,5,6,7"],
+    ["1,2,1,2,1,2,3,4"],
+    ["1,2,1,2,1,2,"],
+    ["1,2,1,2,1,2,x"],
+    ["1,2,1,2,1,2,-0.1"],
+    ["1,2,1,2,1,2,24.1"],
     ["1,2,,4,5,6"],
     ["1,2, ,4,5,6"],
     ["1,2,x,4,5,6"],
@@ -106,10 +118,15 @@ describe("rangeShown", () => {
 
   it("takes what the map shows", () => {
     expect(
-      rangeShown({ lat: 35.123456, lng: 139 }, edges(35, 138, 36, 140)),
+      rangeShown(
+        { lat: 35.123456, lng: 139 },
+        edges(35, 138, 36, 140),
+        14.12345,
+      ),
     ).toEqual({
       center: { lat: 35.12346, lng: 139 },
       bounds: { south: 35, west: 138, north: 36, east: 140 },
+      zoom: 14.123,
     });
   });
 
@@ -118,7 +135,7 @@ describe("rangeShown", () => {
     [-181, -183, -179, { center: 179, west: 177, east: -179 }],
     [540, 539, 541, { center: -180, west: 179, east: -179 }],
   ])("wraps the longitude %d", (lng, west, east, expected) => {
-    const range = rangeShown({ lat: 0, lng }, edges(-1, west, 1, east));
+    const range = rangeShown({ lat: 0, lng }, edges(-1, west, 1, east), 9);
     expect(range.center.lng).toBe(expected.center);
     expect(range.bounds).toMatchObject({
       west: expected.west,
@@ -129,10 +146,10 @@ describe("rangeShown", () => {
 
   it("holds every longitude when the map shows the whole world", () => {
     expect(
-      rangeShown({ lat: 0, lng: 10 }, edges(-85, -200, 85, 200)).bounds,
+      rangeShown({ lat: 0, lng: 10 }, edges(-85, -200, 85, 200), 1).bounds,
     ).toMatchObject({ west: -180, east: 180 });
     expect(
-      rangeShown({ lat: 0, lng: 10 }, edges(-85, -170, 85, 190)).bounds,
+      rangeShown({ lat: 0, lng: 10 }, edges(-85, -170, 85, 190), 1).bounds,
     ).toMatchObject({ west: -180, east: 180 });
   });
 });

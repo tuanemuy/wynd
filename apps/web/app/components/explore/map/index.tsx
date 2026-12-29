@@ -1,6 +1,5 @@
 import {
   addProtocol,
-  LngLatBounds,
   Map as MapLibreMap,
   Marker,
   setWorkerUrl,
@@ -12,7 +11,7 @@ import { PMTiles, Protocol, ResolvedValueCache } from "pmtiles";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { MapMarker } from "../MapMarker";
 import { MapContext, type MapHandle } from "../mapHandle";
-import { type Location, type Range, rangeShown } from "../range";
+import { formatRange, type Location, type Range, rangeShown } from "../range";
 import { mapStyle, TILES_SOURCE } from "./style";
 
 setWorkerUrl(workerUrl);
@@ -62,23 +61,9 @@ const paddingOf = (map: MapLibreMap, { top, side, bottom }: Covered) => {
   };
 };
 
-/**
- * The range in the part of the map that nothing covers. `fit` puts a range into
- * that same part, so a range taken from the map comes back as it was seen.
- */
-function rangeIn(map: MapLibreMap, covered: Covered): Range {
-  const { clientWidth, clientHeight } = map.getContainer();
-  const padding = paddingOf(map, covered);
-  const [left, right] = [padding.left, clientWidth - padding.right];
-  const [top, bottom] = [padding.top, clientHeight - padding.bottom];
-  return rangeShown(
-    map.unproject([(left + right) / 2, (top + bottom) / 2]),
-    new LngLatBounds(
-      map.unproject([left, bottom]),
-      map.unproject([right, top]),
-    ),
-  );
-}
+/** All that the map shows, whatever covers it. */
+const rangeOn = (map: MapLibreMap): Range =>
+  rangeShown(map.getCenter(), map.getBounds(), map.getZoom());
 
 function fit(
   map: MapLibreMap,
@@ -98,14 +83,18 @@ function fit(
       },
       duration,
     });
-  } else if (map.dragPan.isEnabled()) {
+  } else if (!map.dragPan.isEnabled()) {
+    map.jumpTo({ center: range.center, zoom: PREVIEW_ZOOM });
+  } else if (range.zoom !== undefined) {
+    // A range that was just taken is where the map is. Rounding would shift it.
+    if (formatRange(rangeOn(map)) === formatRange(range)) return;
+    map.easeTo({ center: range.center, zoom: range.zoom, duration });
+  } else {
     map.fitBounds(toBounds(range.bounds), {
       padding: paddingOf(map, covered),
       maxZoom: MAX_ZOOM,
       duration,
     });
-  } else {
-    map.jumpTo({ center: range.center, zoom: PREVIEW_ZOOM });
   }
 }
 
@@ -130,11 +119,13 @@ function createMap(container: HTMLElement, interactive: boolean): MapLibreMap {
 }
 
 type Props = Readonly<{
-  /** Fitted into the map when it changes. `null` stands for all of Japan. */
+  /**
+   * Shown when it changes: at its zoom, or else fitted into the part that
+   * nothing covers. `null` stands for all of Japan.
+   */
   range: Range | null;
   /** Fits the range again when it changes. */
   fitRequest?: number;
-  /** The range is what the rest of the map shows. */
   covered?: Covered;
   /** Marked with a dot. */
   location: Location | null;
@@ -208,10 +199,6 @@ export function MapCanvas({
     fit(shown, range, covered, duration),
   );
 
-  const shownRange = useEffectEvent((shown: MapLibreMap) =>
-    rangeIn(shown, covered),
-  );
-
   const fitted = useRef<MapLibreMap>(null);
   const moved = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new range or request fits the map again
@@ -224,7 +211,7 @@ export function MapCanvas({
 
     const onMoveEnd = (event: { originalEvent?: unknown; byPerson?: true }) => {
       moved.current ||= Boolean(event.originalEvent ?? event.byPerson);
-      if (moved.current) move(shownRange(map));
+      if (moved.current) move(rangeOn(map));
     };
     map.on("moveend", onMoveEnd);
     return () => {
@@ -235,8 +222,7 @@ export function MapCanvas({
   const coveredKey = JSON.stringify(covered);
   const refit = useEffectEvent((shown: MapLibreMap) => {
     // What the person moved the map to stays.
-    if (moved.current) move(rangeIn(shown, covered));
-    else fitRange(shown, FIT_MS);
+    if (!moved.current) fitRange(shown, FIT_MS);
   });
   const coveredBy = useRef(coveredKey);
   useEffect(() => {

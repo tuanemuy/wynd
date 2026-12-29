@@ -10,6 +10,11 @@ export type Range = Readonly<{
     north: number;
     east: number;
   }>;
+  /**
+   * Of the map that the range was taken from, which shows it again with its
+   * center. A range that was not taken from a map has none, and is fitted.
+   */
+  zoom?: number;
 }>;
 
 const DEFAULT_RADIUS_METERS = 1000;
@@ -18,6 +23,8 @@ const METERS_PER_DEGREE = 111_195;
 
 /** About a meter. */
 const DECIMALS = 5;
+const ZOOM_DECIMALS = 3;
+const MAX_ZOOM = 24;
 
 const round = (value: number) => Number(value.toFixed(DECIMALS));
 const clampLat = (lat: number) => Math.min(90, Math.max(-90, lat));
@@ -84,7 +91,7 @@ export function rangeOver(
   };
 }
 
-export const formatRange = ({ center, bounds }: Range): string =>
+export const formatRange = ({ center, bounds, zoom }: Range): string =>
   [
     center.lat,
     center.lng,
@@ -92,6 +99,7 @@ export const formatRange = ({ center, bounds }: Range): string =>
     bounds.west,
     bounds.north,
     bounds.east,
+    ...(zoom === undefined ? [] : [zoom]),
   ].join(",");
 
 const isWithin = (value: number, limit: number) => Math.abs(value) <= limit;
@@ -100,24 +108,29 @@ const isWithin = (value: number, limit: number) => Math.abs(value) <= limit;
 export function parseRange(raw: unknown): Range | null {
   if (typeof raw !== "string") return null;
   const parts = raw.split(",");
-  if (parts.length !== 6 || parts.some((part) => part.trim() === "")) {
+  if (
+    (parts.length !== 6 && parts.length !== 7) ||
+    parts.some((part) => part.trim() === "")
+  ) {
     return null;
   }
-  const [lat, lng, south, west, north, east] = parts.map(Number) as [
+  const [lat, lng, south, west, north, east, zoom] = parts.map(Number) as [
     number,
     number,
     number,
     number,
     number,
     number,
+    number | undefined,
   ];
   const valid =
     [lat, south, north].every((value) => isWithin(value, 90)) &&
     [lng, west, east].every((value) => isWithin(value, 180)) &&
-    south <= north;
-  return valid
-    ? { center: { lat, lng }, bounds: { south, west, north, east } }
-    : null;
+    south <= north &&
+    (zoom === undefined || (zoom >= 0 && zoom <= MAX_ZOOM));
+  if (!valid) return null;
+  const range = { center: { lat, lng }, bounds: { south, west, north, east } };
+  return zoom === undefined ? range : { ...range, zoom };
 }
 
 /** The range that a map shows, whose longitudes go on past 180. */
@@ -129,6 +142,7 @@ export function rangeShown(
     getNorth(): number;
     getEast(): number;
   }>,
+  zoom: number,
 ): Range {
   const [west, east] = [bounds.getWest(), bounds.getEast()];
   const everyLng = east - west >= 360;
@@ -140,5 +154,6 @@ export function rangeShown(
       north: round(clampLat(bounds.getNorth())),
       east: everyLng ? 180 : round(wrapLng(east)),
     },
+    zoom: Number(zoom.toFixed(ZOOM_DECIMALS)),
   };
 }
