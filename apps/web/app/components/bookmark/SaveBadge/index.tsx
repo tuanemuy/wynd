@@ -25,7 +25,10 @@ export function SaveBadge({
       onClick={onSelect}
       className={`group absolute right-2 z-1 flex size-11 items-center justify-center rounded-12 active:opacity-70 ${saved ? "text-new" : "text-muted"} ${className}`}
     >
-      <MarkIcon />
+      {/* Not a part of the icon: only a CSS border keeps to whole pixels. */}
+      <span className="flex size-[30.66px] items-center justify-center rounded-mark border border-current bg-surface group-hover:bg-pale">
+        <MarkIcon />
+      </span>
     </button>
   );
 }

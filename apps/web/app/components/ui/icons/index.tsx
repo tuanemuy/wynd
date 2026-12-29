@@ -205,25 +205,14 @@ export const SaveFilledIcon = drawIcon(
   />,
 );
 
-/** The mark on a card, with the tile that it stands on. */
+/** The mark on a card. `SaveBadge` draws the tile that it stands on. */
 const drawSaveMark = (fill: "currentColor" | "none"): Icon =>
   drawIcon(
     { box: 30.66, stroke: 1.15 },
-    <>
-      <rect
-        x="0.491"
-        y="0.491"
-        width="29.679"
-        height="29.679"
-        rx="8.094"
-        strokeWidth={0.981}
-        className="fill-surface group-hover:fill-pale"
-      />
-      <path
-        d="M9.965 8.432H20.696V22.229L15.33 18.396L9.965 22.229V8.432Z"
-        fill={fill}
-      />
-    </>,
+    <path
+      d="M9.965 8.432H20.696V22.229L15.33 18.396L9.965 22.229V8.432Z"
+      fill={fill}
+    />,
   );
 export const SavedMarkIcon = drawSaveMark("currentColor");
 export const UnsavedMarkIcon = drawSaveMark("none");

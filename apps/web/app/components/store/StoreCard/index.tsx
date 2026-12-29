@@ -23,11 +23,7 @@ type Props = Readonly<{
  */
 export function StoreCard({ store, look = "compact", save }: Props) {
   const large = store.photoUrl !== null && look !== "compact";
-  const shape = large
-    ? "rounded-card shadow-card"
-    : look === "featured"
-      ? "rounded-20 shadow-card"
-      : "rounded-20";
+  const shape = `${large ? "rounded-card" : "rounded-20"} ${look === "featured" ? "shadow-card" : ""}`;
   return (
     <article className={`${linkedCardClass} ${shape}`}>
       {store.photoUrl === null ? (
