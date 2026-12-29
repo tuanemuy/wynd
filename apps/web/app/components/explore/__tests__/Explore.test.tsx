@@ -65,6 +65,23 @@ it.each([
   expect(noticeText()).toBe(message);
 });
 
+it.each([
+  ["NotSavable", 0],
+  ["NotFound", 0],
+  ["Conflict", 1],
+  ["Saved", 1],
+])("after %s, the stores load again %d times by themselves", async (kind, times) => {
+  vi.mocked(saveStoreFn).mockResolvedValue({ kind } as never);
+  const router = await show();
+  const reload = vi.spyOn(router, "invalidate");
+  await tap("水音を保存する");
+  expect(reload).toHaveBeenCalledTimes(times);
+  if (times === 0) {
+    await tap("再読み込み");
+    expect(reload).toHaveBeenCalledTimes(1);
+  }
+});
+
 it("takes the mark back when the save does not arrive", async () => {
   let fail = (_: Error) => {};
   vi.mocked(saveStoreFn).mockReturnValue(

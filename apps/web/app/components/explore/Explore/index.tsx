@@ -150,6 +150,8 @@ export function Explore({
             return NOT_KEPT;
         }
       },
+      // The store would vanish before it is read why.
+      keepsScreen: ({ kind }) => kind === "NotSavable" || kind === "NotFound",
     });
   const toast = (
     <NoticeToast

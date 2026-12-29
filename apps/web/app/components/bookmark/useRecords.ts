@@ -42,6 +42,7 @@ export function useRecords() {
     optimistic = () => {},
     send,
     outcome,
+    keepsScreen = () => false,
     onSettled = () => {},
   }: {
     target: string;
@@ -50,6 +51,8 @@ export function useRecords() {
     send: () => Promise<T>;
     /** `null` stands for a failure on the way. */
     outcome: (result: T | null) => Notice | null;
+    /** The screen stays as it is until the person reloads it. */
+    keepsScreen?: (result: T) => boolean;
     onSettled?: () => void;
   }) => {
     if (changing.current.has(target)) return;
@@ -62,7 +65,7 @@ export function useRecords() {
         console.error(error);
         return null;
       });
-      if (result !== null) await reconcile();
+      if (result !== null && !keepsScreen(result)) await reconcile();
       changing.current.delete(target);
       startTransition(() => {
         showNotice(outcome(result));
