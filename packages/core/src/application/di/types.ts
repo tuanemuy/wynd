@@ -18,6 +18,7 @@ import type { SurveyRepository } from "@repo/core/domain/survey/ports/surveyRepo
 import type { SurveyTx } from "@repo/core/domain/survey/transaction";
 import type { Logger } from "../ports/logger";
 import type { MapArchive } from "../ports/mapArchive";
+import type { RateLimiter } from "../ports/rateLimiter";
 
 export type AppConfig = Readonly<{
   appUrl: string;
@@ -53,6 +54,8 @@ export type Container = Readonly<{
   idGenerator: IdGenerator;
   tokenGenerator: TokenGenerator;
   logger: Logger;
+  /** For the start of guests, by the address they come from. */
+  guestLimiter: RateLimiter;
   images: ImageStorage;
   places: PlaceDirectory;
   mapArchive: MapArchive;

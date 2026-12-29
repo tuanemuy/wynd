@@ -177,6 +177,7 @@ describe("Store", () => {
         draft,
         rejected(place(35, 139)),
         { ...waiting, name: null },
+        { ...draft, name: name("港") },
       ]) {
         expect(Store.reconsider(store, 9)).toBe(store);
       }

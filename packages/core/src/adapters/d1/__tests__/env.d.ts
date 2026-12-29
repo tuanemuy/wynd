@@ -9,6 +9,7 @@ declare global {
       DB: D1Database;
       IMAGES: R2Bucket;
       MAP: R2Bucket;
+      GUEST_LIMITER: RateLimit;
       APP_URL: string;
       MIGRATIONS: D1Migration[];
     }

@@ -24,6 +24,12 @@ export default defineConfig({
         compatibilityFlags: ["nodejs_compat"],
         d1Databases: ["DB"],
         r2Buckets: ["IMAGES", "MAP"],
+        ratelimits: {
+          GUEST_LIMITER: {
+            namespace_id: "1",
+            simple: { limit: 2, period: 60 },
+          },
+        },
         bindings: {
           MIGRATIONS: migrations,
           APP_URL: "http://localhost:3000",
@@ -34,6 +40,7 @@ export default defineConfig({
   test: {
     include: [
       "apps/web/app/worker/cloudflare/**/*.integration.test.ts",
+      "apps/web/app/presentation/**/*.integration.test.ts",
       "packages/core/src/adapters/**/*.integration.test.ts",
       "packages/core/src/application/**/*.integration.test.ts",
     ],

@@ -1,4 +1,9 @@
-import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
+import type {
+  D1Database,
+  R2Bucket,
+  RateLimit,
+} from "@cloudflare/workers-types";
+import { createRateLimiter } from "@repo/core/adapters/cloudflare/rateLimiter";
 import {
   createD1Repositories,
   createD1UnitsOfWork,
@@ -18,6 +23,7 @@ export type ServerEnv = Readonly<{
   DB: D1Database;
   IMAGES: R2Bucket;
   MAP: R2Bucket;
+  GUEST_LIMITER: RateLimit;
   APP_URL: string;
 }>;
 
@@ -28,6 +34,7 @@ export function createContainer(env: ServerEnv): Container {
     idGenerator: UuidV7Generator,
     tokenGenerator: RandomTokenGenerator,
     logger: ConsoleLogger,
+    guestLimiter: createRateLimiter(env.GUEST_LIMITER),
     images: createR2ImageStorage(env.IMAGES),
     places: createD1PlaceDirectory(env.DB, ConsoleLogger),
     mapArchive: createR2MapArchive(env.MAP),

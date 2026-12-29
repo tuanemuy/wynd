@@ -133,6 +133,10 @@ node apps/web/scripts/locations.ts data.csv > /tmp/locations.sql
 pnpm db:execute:staging --file=/tmp/locations.sql
 ```
 
+## Rate limits
+
+`GUEST_LIMITER` limits how many guests one IP address starts, by the `[[ratelimits]]` of each config. Cloudflare counts per location, so it holds back a flood and is no exact limit. A `namespace_id` is shared by the Workers of an account: give each stage its own.
+
 ## Scheduled jobs
 
 A job is an entry of `SCHEDULE` in `apps/web/app/worker/cloudflare/handlers.ts`, under its cron expression. There is none yet. To add one:

@@ -40,6 +40,13 @@ bucket_name = "wynd-images"
 binding = "MAP"
 bucket_name = "wynd-map"
 
+# How many guests one address may start, so that no one fills the database.
+# High enough for the E2E tests, which all come from one address.
+[[ratelimits]]
+name = "GUEST_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10000, period = 60 }
+
 # Must list exactly the crons of `SCHEDULE` in app/worker/cloudflare/handlers.ts.
 [triggers]
 crons = []

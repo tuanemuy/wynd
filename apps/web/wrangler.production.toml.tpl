@@ -42,6 +42,12 @@ bucket_name = "${R2_IMAGES_BUCKET_NAME}"
 binding = "MAP"
 bucket_name = "${R2_MAP_BUCKET_NAME}"
 
+# How many guests one address may start, so that no one fills the database.
+[[ratelimits]]
+name = "GUEST_LIMITER"
+namespace_id = "1003"
+simple = { limit = 30, period = 60 }
+
 # Must list exactly the crons of `SCHEDULE` in app/worker/cloudflare/handlers.ts.
 [triggers]
 crons = []

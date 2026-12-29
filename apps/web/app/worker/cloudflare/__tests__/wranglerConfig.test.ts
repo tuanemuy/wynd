@@ -33,6 +33,17 @@ describe.each([
     expect(new Set(buckets.map(([, , name]) => name)).size).toBe(2);
   });
 
+  it("limits the start of guests, in a namespace of its own", () => {
+    const [, namespace] =
+      /^\[\[ratelimits\]\]\nname = "GUEST_LIMITER"\nnamespace_id = "(\d+)"\nsimple = \{ limit = \d+, period = 60 \}/m.exec(
+        toml,
+      ) ?? [];
+    expect(namespace).toBe(
+      { "wrangler.toml": "1001", "wrangler.staging.toml.tpl": "1002" }[file] ??
+        "1003",
+    );
+  });
+
   it("declares a single Worker", () => {
     expect(toml).not.toMatch(/^\[\[?(env|services)\b/m);
   });
