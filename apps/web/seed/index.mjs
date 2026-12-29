@@ -29,17 +29,21 @@ const buckets = Object.fromEntries(
     { type: "r2_bucket", bucket_name },
   ]),
 );
+const vars = Object.fromEntries(
+  Object.entries(config.vars).map(([name, value]) => [
+    name,
+    { type: "plain_text", value },
+  ]),
+);
 
 const worker = await unstable_startWorker({
-  name: "wynd-seed",
-  entrypoint: path.join(directory, "worker.ts"),
+  config: path.join(directory, "wrangler.toml"),
   compatibilityDate: config.compatibility_date,
   compatibilityFlags: config.compatibility_flags,
   bindings: {
     DB: { type: "d1", database_id: database.database_id },
     ...buckets,
-    APP_URL: { type: "plain_text", value: "http://localhost" },
-    LINK_PROFILE_SOURCE: { type: "plain_text", value: "sample" },
+    ...vars,
   },
   build: { bundle: true },
   dev: {
