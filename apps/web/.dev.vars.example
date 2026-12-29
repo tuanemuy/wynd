@@ -16,3 +16,9 @@
 # LINK_PROFILE_SOURCE="instagram"
 # INSTAGRAM_USER_ID="replace-me"
 # INSTAGRAM_ACCESS_TOKEN="replace-me"
+#
+# To sign owners in with the real Instagram (docs/meta_app.md):
+# OWNER_IDENTITY_PROVIDER="instagram"
+# META_APP_ID="replace-me"
+# META_APP_SECRET="replace-me"
+# META_LOGIN_CONFIG_ID="replace-me"

@@ -9,6 +9,7 @@
 - [Wrangler config layout](#wrangler-config-layout)
 - [One-time Cloudflare resource creation](#one-time-cloudflare-resource-creation)
 - [Secrets and vars](#secrets-and-vars)
+- [Sign-in of store owners](#sign-in-of-store-owners)
 - [Login mails](#login-mails)
 - [Deployment](#deployment)
 - [D1 migrations](#d1-migrations)
@@ -105,6 +106,22 @@ INSTAGRAM_USER_ID=… INSTAGRAM_ACCESS_TOKEN=… INSTAGRAM_TEST_ACCOUNT=<a profe
   pnpm vitest run --project unit packages/core/src/adapters/instagram
 ```
 
+## Sign-in of store owners
+
+`OWNER_IDENTITY_PROVIDER` says who tells that someone runs the Instagram account of a store.
+
+| `OWNER_IDENTITY_PROVIDER` | How an owner signs in                                                                                                                                                         |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instagram`               | On Instagram, through the [Unified Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started) of our Meta app      |
+| `sample`                  | On `/dev/instagram`, a page that stands in for the one of Instagram and offers every way it can end. Local only                                                               |
+| `none`                    | Nobody can. The screen tells that Instagram is not available. For a deployment before the Meta app exists                                                                      |
+
+`instagram` needs the secrets `META_APP_ID`, `META_APP_SECRET` and `META_LOGIN_CONFIG_ID`, and every request fails without them. [meta_app.md](./meta_app.md) tells how to get them. The service sends the owner back to `/owner/callback` of `APP_URL`, which has to be among the redirect URLs of the app.
+
+The Worker keeps no token of the service. It keeps its own session of the owner for 12 hours, in the cookie `__Host-wynd-owner`. A sign-in that fails is logged as `An owner could not sign in with Instagram`, never with the code, the token or the URL. When an owner shares several accounts at once, nobody is signed in, because the Worker can't tell which one is meant.
+
+A photo reaches the Worker as a body of at most 10 MiB and a little more. Anything larger is answered with 413 before it is read.
+
 ## Login mails
 
 `MAILER` says what sends the login links.
@@ -189,7 +206,7 @@ pnpm db:execute:staging --file=/tmp/addresses.sql
 
 ## Rate limits
 
-`GUEST_LIMITER` limits how many guests one IP address starts, and `INTAKE_LIMITER` how many stores it saves by URL. `LOGIN_LIMITER` limits how many login links it asks for, and `LOGIN_EMAIL_LIMITER` how many one email gets. `REPORT_LIMITER` limits how many errors of stores one IP address reports. They are set by the `[[ratelimits]]` of each config. Cloudflare counts per location, so it holds back a flood and is no exact limit. A `namespace_id` is shared by the Workers of an account: give each stage its own.
+`GUEST_LIMITER` limits how many guests one IP address starts, and `INTAKE_LIMITER` how many stores it saves by URL and how many owners it signs in, together. `LOGIN_LIMITER` limits how many login links it asks for, and `LOGIN_EMAIL_LIMITER` how many one email gets. `REPORT_LIMITER` limits how many errors of stores one IP address reports. They are set by the `[[ratelimits]]` of each config. Cloudflare counts per location, so it holds back a flood and is no exact limit. A `namespace_id` is shared by the Workers of an account: give each stage its own.
 
 ## Scheduled jobs
 
