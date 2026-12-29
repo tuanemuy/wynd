@@ -8,9 +8,7 @@ import {
   ownership,
   place,
   publishedStore,
-  repositories,
   storeId,
-  storeName,
   unwrap,
   WITHDRAWN,
   website,
@@ -18,7 +16,10 @@ import {
 import { Store } from "@repo/core/domain/store/entity";
 import { Address, StoreProfile } from "@repo/core/domain/store/valueObject";
 import { describe, expect, it } from "vitest";
+import { BY_ADMIN } from "../../__tests__/actors";
 import { container } from "../../__tests__/container";
+import { closeStore } from "../closeStore";
+import { editStoreFacts } from "../editStoreFacts";
 import { getPublicStore } from "../getPublicStore";
 
 const get = (n: number) =>
@@ -112,12 +113,25 @@ describe("getPublicStore", () => {
     await addStore(minato);
     const r1 = (await getStore(1)).previewRevision;
 
-    const closed = { ...minato, ...CLOSED };
-    unwrap(await repositories.stores.save(closed, 1));
-    expect((await getStore(1)).previewRevision).toBe(r1);
+    const opened = { manager: BY_ADMIN, storeId: storeId(1) };
+    expect(
+      await closeStore({ container, input: { ...opened, version: 1 } }),
+    ).toEqual({ kind: "Closed" });
+    expect(await getStore(1)).toMatchObject({
+      closed: true,
+      previewRevision: r1,
+    });
 
-    const renamed = { ...closed, name: storeName("港珈琲 本店") };
-    unwrap(await repositories.stores.save(renamed, 2));
+    const input = {
+      ...opened,
+      version: 2,
+      name: "港珈琲 本店",
+      address: minato.place.address,
+      category: minato.category,
+    };
+    expect(await editStoreFacts({ container, input })).toEqual({
+      kind: "Updated",
+    });
     expect((await getStore(1)).previewRevision).not.toBe(r1);
   });
 

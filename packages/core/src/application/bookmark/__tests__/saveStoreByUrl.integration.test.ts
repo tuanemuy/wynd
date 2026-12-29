@@ -29,8 +29,10 @@ import type {
 import { StoreProfile } from "@repo/core/domain/store/valueObject";
 import { ok } from "@repo/core/lib/result";
 import { describe, expect, it } from "vitest";
+import { A1 } from "../../__tests__/actors";
 import { createFakePlaceDirectory } from "../../__tests__/placeDirectory";
 import type { Container } from "../../di/types";
+import { removeStoreLink } from "../../store/removeStoreLink";
 import { saveStoreByUrl } from "../saveStoreByUrl";
 import {
   change,
@@ -407,8 +409,11 @@ describe("saveStoreByUrl", () => {
     await seed([store]);
     await change(store);
     unwrap(await repositories.stores.save(store, 2));
-    const used = beforeScope(world(), () =>
-      repositories.stores.save(listed({ links: [site] }), 3),
+    const input = { admin: A1, storeId: S1, version: 3, key: hinata.key };
+    const used = beforeScope(world(), async () =>
+      expect(await removeStoreLink({ container: world(), input })).toEqual({
+        kind: "Removed",
+      }),
     );
     expect(await run(HINATA, { in: used })).toEqual({ kind: "Conflict" });
     expect(await find()).toBeNull();

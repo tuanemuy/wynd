@@ -20,6 +20,9 @@ import {
 import type { Category } from "@repo/core/domain/store/valueObject";
 import { Address, StoreProfile } from "@repo/core/domain/store/valueObject";
 import { describe, expect, it } from "vitest";
+import { A1, BY_ADMIN } from "../../__tests__/actors";
+import { closeStore } from "../../store/closeStore";
+import { rejectStore } from "../../store/rejectStore";
 import { getMySave } from "../getMySave";
 import { listMySaves } from "../listMySaves";
 import { listMyVisits } from "../listMyVisits";
@@ -98,11 +101,17 @@ describe("listMySaves", () => {
       all.map((n) => publishedStore(n)),
       all.map((n) => save(1, n)),
     );
-    await change(publishedStore(1, "Luna", {}, CLOSED));
+    const input = { manager: BY_ADMIN, storeId: S1, version: 1 };
+    expect(await closeStore({ container: container(), input })).toEqual({
+      kind: "Closed",
+    });
     await change(publishedStore(2, "Luna", {}, WITHDRAWN));
     await change(draftStore(3));
     await change(draftStore(4, { kind: "awaitingAddress" }, { name: null }));
-    await change(draftStore(5, { kind: "rejected", place: place() }));
+    const rejected = { admin: A1, storeId: storeId(5), version: 1 };
+    expect(
+      await rejectStore({ container: container(), input: rejected }),
+    ).toEqual({ kind: "Rejected" });
     const saves = await list();
     expect(ids(saves)).toEqual(all.map(storeId));
     expect(saves.map(({ store }) => store.status)).toEqual([
