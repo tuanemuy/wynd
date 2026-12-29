@@ -1,9 +1,16 @@
-import type { FindStoresNearbyResult } from "@repo/core/application/store/findStoresNearby";
+import type {
+  FindStoresNearbyResult,
+  NearbyStore,
+} from "@repo/core/application/store/findStoresNearby";
 import { createContext, use } from "react";
+import type { WithPublicIcon } from "@/presentation/publicIcon";
 
 /** The stores of a range, with which of them the user has saved. */
-export type NearbyStores = FindStoresNearbyResult &
-  Readonly<{ savedIds: readonly string[] }>;
+export type NearbyStores = Omit<FindStoresNearbyResult, "stores"> &
+  Readonly<{
+    stores: readonly WithPublicIcon<NearbyStore>[];
+    savedIds: readonly string[];
+  }>;
 
 /** What the nearby screen does with saves, for the cards inside it. */
 export const NearbySavesContext = createContext<Readonly<{

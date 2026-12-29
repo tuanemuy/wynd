@@ -12,6 +12,7 @@ import {
   VerifiedIcon,
   VisitCountIcon,
 } from "@/components/ui/icons";
+import type { WithPublicIcon } from "@/presentation/publicIcon";
 import { StoreLinks } from "./StoreLinks";
 
 /** The page of a store that is listed or closed. */
@@ -19,7 +20,7 @@ export function StoreDetail({
   store,
   counts,
 }: {
-  store: PublicStoreView;
+  store: WithPublicIcon<PublicStoreView>;
   counts: SaveCounts;
 }) {
   return (
@@ -76,7 +77,7 @@ function Photo({
   store,
   photoUrl,
 }: {
-  store: PublicStoreView;
+  store: WithPublicIcon<PublicStoreView>;
   photoUrl: string;
 }) {
   return (

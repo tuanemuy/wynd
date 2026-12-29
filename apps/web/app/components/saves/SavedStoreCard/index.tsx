@@ -1,6 +1,5 @@
 "use client";
 
-import type { MySave } from "@repo/core/application/bookmark/listMySaves";
 import type { ReactNode } from "react";
 import { MemoRow } from "@/components/bookmark/MemoRow";
 import { RecordButton } from "@/components/bookmark/RecordButton";
@@ -12,12 +11,13 @@ import {
   isPublic,
   linkText,
   privateSummaryOf,
+  type ShownSave,
   savedSummaryOf,
   titleOf,
 } from "../display";
 
 type Props = Readonly<{
-  save: MySave;
+  save: ShownSave;
   busy: boolean;
   onUnsave: () => void;
   onVisit: () => void;

@@ -107,7 +107,7 @@ export async function loadOwnerPage(
     const found = await findOwnerStore({ container, input: { owner } });
     switch (found.kind) {
       case "Owned":
-        return { ...found, handle };
+        return { ...found, store: withPublicIcon(found.store), handle };
       case "Unregistered": {
         // Nobody verified this one yet. See `withPublicIcon`.
         const registration = { ...found.registration, iconUrl: null };

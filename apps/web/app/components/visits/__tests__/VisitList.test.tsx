@@ -1,4 +1,3 @@
-import type { MyVisit } from "@repo/core/application/bookmark/listMyVisits";
 import { act, cleanup, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -7,7 +6,7 @@ import {
   renderInRouter,
 } from "@/components/bookmark/__tests__/renderInRouter";
 import { deleteVisitFn } from "@/components/bookmark/action";
-import { VisitList } from "../VisitList";
+import { type ShownVisit, VisitList } from "../VisitList";
 
 vi.mock("@/components/bookmark/action", () => ({ deleteVisitFn: vi.fn() }));
 
@@ -22,7 +21,7 @@ afterEach(() => {
 const visit = (
   visitId: string,
   visitedAt: string,
-  store: Partial<MyVisit["store"]> = {},
+  store: Partial<ShownVisit["store"]> = {},
 ) =>
   ({
     visitId,
@@ -37,9 +36,9 @@ const visit = (
       isPublic: true,
       ...store,
     },
-  }) as MyVisit;
+  }) as ShownVisit;
 
-const show = (visits: readonly MyVisit[]) =>
+const show = (visits: readonly ShownVisit[]) =>
   renderInRouter(
     <VisitList
       visits={visits}

@@ -12,6 +12,7 @@ import { titleOf } from "@/components/saves/display";
 import { StoreIcon } from "@/components/store/StoreIcon";
 import { buttonClass } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import type { WithPublicIcon } from "@/presentation/publicIcon";
 import {
   displayDateTime,
   displayDay,
@@ -19,26 +20,29 @@ import {
   displayTime,
 } from "../dates";
 
+export type ShownVisit = MyVisit &
+  Readonly<{ store: WithPublicIcon<MyVisit["store"]> }>;
+
 /** The visits of the user by month, newest first. Each one can be deleted. */
 export function VisitList({
   visits: stored,
   now,
   heading,
 }: {
-  visits: readonly MyVisit[];
+  visits: readonly ShownVisit[];
   now: Date;
   /** Takes the focus when what had it is gone. */
   heading: RefObject<HTMLElement | null>;
 }) {
   const [visits, hide] = useOptimistic(
     stored,
-    (shown: readonly MyVisit[], deleted: string) =>
+    (shown: readonly ShownVisit[], deleted: string) =>
       shown.filter(({ visitId }) => visitId !== deleted),
   );
   const { change, notice, setNotice } = useRecords();
-  const [deleting, setDeleting] = useState<MyVisit | null>(null);
+  const [deleting, setDeleting] = useState<ShownVisit | null>(null);
 
-  const remove = ({ visitId, store }: MyVisit) =>
+  const remove = ({ visitId, store }: ShownVisit) =>
     change({
       target: visitId,
       optimistic: () => hide(visitId),
@@ -130,9 +134,9 @@ export function VisitList({
   );
 }
 
-type Month = Readonly<{ month: string; visits: MyVisit[] }>;
+type Month = Readonly<{ month: string; visits: ShownVisit[] }>;
 
-function byMonth(visits: readonly MyVisit[], now: Date): readonly Month[] {
+function byMonth(visits: readonly ShownVisit[], now: Date): readonly Month[] {
   const months: Month[] = [];
   for (const visit of visits) {
     const month = displayMonth(visit.visitedAt, now);
@@ -147,7 +151,7 @@ function VisitRow({
   visit: { visitedAt, store },
   onDelete,
 }: {
-  visit: MyVisit;
+  visit: ShownVisit;
   onDelete: () => void;
 }) {
   const title = titleOf(store);

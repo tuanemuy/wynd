@@ -2,8 +2,10 @@ import type { MySave } from "@repo/core/application/bookmark/listMySaves";
 import { areaOf } from "@repo/core/area";
 import { StoreLink } from "@repo/core/domain/store/valueObject";
 import { CATEGORY_DISPLAY, summaryOf } from "@/components/store/category";
+import type { WithPublicIcon } from "@/presentation/publicIcon";
 
-export type SavedStore = MySave["store"];
+export type SavedStore = WithPublicIcon<MySave["store"]>;
+export type ShownSave = MySave & Readonly<{ store: SavedStore }>;
 
 /** The saves of the chosen categories, and what the others tell. */
 export type ShownSaves = Readonly<{
@@ -12,7 +14,7 @@ export type ShownSaves = Readonly<{
   /** Where the stores of all saves are, as far as it is known. */
   locations: readonly Readonly<{ lat: number; lng: number }>[];
 }>;
-export type NumberedSave = MySave & Readonly<{ number: number }>;
+export type NumberedSave = ShownSave & Readonly<{ number: number }>;
 
 /** The status, where it is not the usual one. */
 export const STATUS_LABELS: Readonly<

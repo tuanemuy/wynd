@@ -6,9 +6,10 @@ import { CATEGORY_DISPLAY, summaryOf } from "@/components/store/category";
 import { displayDistance } from "@/components/store/distance";
 import { StoreIcon } from "@/components/store/StoreIcon";
 import { linkedCardClass, StoreTitle } from "@/components/store/StoreTitle";
+import type { WithPublicIcon } from "@/presentation/publicIcon";
 
 type Props = Readonly<{
-  store: NearbyStore;
+  store: WithPublicIcon<NearbyStore>;
   /**
    * `featured` stands out, for the first of a list. `filtered` is for the
    * stores of the chosen categories.
@@ -53,7 +54,10 @@ const BADGE_PLACES = {
   plain: "top-2 right-2",
 } as const;
 
-type PhotoProps = Readonly<{ store: NearbyStore; photoUrl: string }>;
+type PhotoProps = Readonly<{
+  store: WithPublicIcon<NearbyStore>;
+  photoUrl: string;
+}>;
 
 function FeaturedCard({ store, photoUrl }: PhotoProps) {
   return (
@@ -152,7 +156,7 @@ function PhotoCard({ store, photoUrl }: PhotoProps) {
   );
 }
 
-function PlainCard({ store }: { store: NearbyStore }) {
+function PlainCard({ store }: { store: WithPublicIcon<NearbyStore> }) {
   return (
     <div className="flex min-h-[104px] items-center gap-3.5 px-4 pt-[22.8px] pb-[25.8px]">
       <StoreIcon

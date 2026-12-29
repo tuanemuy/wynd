@@ -8,9 +8,10 @@ import type { MapHandle } from "@/components/explore/mapHandle";
 import { rangeOver } from "@/components/explore/range";
 import { summaryOf } from "@/components/store/category";
 import { StoreIcon } from "@/components/store/StoreIcon";
+import type { WithPublicIcon } from "@/presentation/publicIcon";
 
 export type PreviewedStore = Pick<
-  PublicStoreView,
+  WithPublicIcon<PublicStoreView>,
   "name" | "category" | "address" | "location" | "iconUrl" | "photoUrl"
 > &
   Readonly<{ closed?: boolean }>;

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { withPublicIcon } from "../publicIcon";
+import { type WithPublicIcon, withPublicIcon } from "../publicIcon";
 
 it("keeps the icon of a verified store only", () => {
   const store = { name: "Luna", iconUrl: "/i", photoUrl: "/p" };
@@ -12,4 +12,12 @@ it("keeps the icon of a verified store only", () => {
     verified: false,
     iconUrl: null,
   });
+});
+
+it("is the only way to a store that the screens take", () => {
+  const raw = { iconUrl: "/i", verified: true };
+  const shown: WithPublicIcon<typeof raw> = withPublicIcon(raw);
+  // @ts-expect-error An icon that nobody checked is no public one.
+  const unchecked: WithPublicIcon<typeof raw> = raw;
+  expect(shown).toEqual(unchecked);
 });
