@@ -97,11 +97,12 @@ it("stays in the dialog that is open", async () => {
 });
 
 it("leaves it where it is, and where the person let it go", async () => {
-  const main = (content: ReactNode) => (
+  const main = (content: ReactNode, more = "") => (
     <main>
       <h1>Title</h1>
       <input />
       {content}
+      {more && <p>{more}</p>}
     </main>
   );
   await start(main(BUTTON));
@@ -112,7 +113,7 @@ it("leaves it where it is, and where the person let it go", async () => {
   await turnTo(main(BUTTON));
   element("button")?.focus();
   element("button")?.blur();
-  await turnTo(main([BUTTON, "more"]));
+  await turnTo(main(BUTTON, "more"));
   expect(document.activeElement).toBe(document.body);
   element("h1")?.click();
   await turnTo(main(null));
