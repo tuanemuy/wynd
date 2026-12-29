@@ -107,6 +107,85 @@ describe("mentionsAddress", () => {
   });
 });
 
+describe("addressKey, with what follows the block", () => {
+  const AFTER = [
+    ..." 2F,　２Ｆ, 2階, 2fl, B1, B1F, 地下1階, 201号室, 201, #201, 7ビル".split(
+      ",",
+    ),
+    ..." 新都心ビル201号室, 第2ビル3F, 四条ビル, 番町ハイム, 町田ビル2F, 区民館,B1F".split(
+      ",",
+    ),
+    ..."番地 2F,番地 四条ビル,-2F,-201号室, -2F,#201,、2F".split(","),
+  ];
+
+  it.each(AFTER)("leaves out %j", (after) => {
+    for (const block of [
+      "神戸市中央区元町通3",
+      "那覇市おもろまち4丁目1",
+      "那覇市おもろまち四丁目12",
+      "札幌市中央区南一条西二丁目3",
+      "堺市堺区大町東2丁1",
+      "札幌市白石区本通二丁目北7",
+    ]) {
+      expect(addressKey(block + after)).toBe(addressKey(block));
+    }
+  });
+
+  it.each([
+    ["渋谷区神南1-2-3 4F", "渋谷区神南1-2-3"],
+    ["渋谷区神南1丁目2番3号 4階", "渋谷区神南1-2-3"],
+    ["渋谷区神南1丁目2番3号 303", "渋谷区神南1-2-3"],
+    ["渋谷区神南1-2 　303", "渋谷区神南1-2"],
+    ["渋谷区神南1-2 303", "渋谷区神南1-2"],
+    ["渋谷区神南1-2 10-303", "渋谷区神南1-2"],
+    ["渋谷区神南1-2FUJIビル", "渋谷区神南1-2"],
+  ])("ends %j at the block", (typed, key) => {
+    expect(addressKey(typed)).toBe(key);
+  });
+
+  it.each([
+    ["渋谷区神南 2 1 - 8", "渋谷区神南21-8"],
+    ["伊勢市上地町字川西 3 1 1 8 - 1", "伊勢市上地町字川西3118-1"],
+    ["岡山市南区豊浜町 1 3 番 6 8 号", "岡山市南区豊浜町13-68"],
+    ["石岡市東光台 4 丁目 1 0 番 1 号", "石岡市東光台4-10-1"],
+    ["札幌市東区伏古 1 3 条 3 丁目 2 1 - 1", "札幌市東区伏古13条3-21-1"],
+    ["豊橋市藤沢町 1 4 1", "豊橋市藤沢町141"],
+    ["豊橋市藤沢町 1 4 1 2F", "豊橋市藤沢町|1|4|1||2f"],
+    ["仙台市青葉区一番町 4 - 1", "仙台市青葉区1番町4-1"],
+    ["和歌山市 5 番町 9 - 1", "和歌山市5番町9-1"],
+    ["弥富市鍋平 2 - 4 7", "弥富市鍋平2-47"],
+    ["西宮市産所町 14番地 5号 ビル1F", "西宮市産所町14-5"],
+    ["高崎市田町1丁 目2-24", "高崎市田町1-2-24"],
+    ["空知郡上富良野町東1線北23号 5", "空知郡上富良野町東1線北23-5"],
+    ["〒 150 - 0041 渋谷区神南 1 - 1", "渋谷区神南1-1"],
+  ])("reads %j, whose digits are apart", (typed, key) => {
+    expect(addressKey(typed)).toBe(key);
+  });
+
+  /** Not a block that is only one of the readings. */
+  it.each([
+    ["渋谷区神南1-22F", "渋谷区神南1"],
+    ["渋谷区神南5丁目2-13階", "渋谷区神南5-2"],
+    ["渋谷区神南1-1 5-6", "渋谷区神南1"],
+    ["渋谷区神南1丁目1 1番地", "渋谷区神南1"],
+    ["神戸市中央区元町通32F", "神戸市中央区元町通|32f"],
+    ["神戸市中央区元町通 2F", "神戸市中央区元町通||2f"],
+    ["渋谷区神宮前1 16-5", "渋谷区神宮前|1|16-5"],
+    ["渋谷区神宮前1 6", "渋谷区神宮前|1|6"],
+  ])("does not choose a reading of %j", (typed, key) => {
+    expect(addressKey(typed)).toBe(key);
+  });
+
+  it("gives every town of Japan the block and not the floor", () => {
+    for (const name of TOWN_NAMES) {
+      const block = addressKey(`${name}1`);
+      for (const after of [" 2F", "　２階", " 201号室", " 四条ビル", "B1F"]) {
+        expect([name, addressKey(`${name}1${after}`)]).toEqual([name, block]);
+      }
+    }
+  });
+});
+
 it("mentionsAddress reads the numbers in the name of a town", () => {
   const written = "本日も営業 札幌市中央区 南1条 西2丁目 3";
   expect(mentionsAddress(written, "北海道札幌市中央区南一条西二丁目3")).toBe(
@@ -118,6 +197,12 @@ it("mentionsAddress reads the numbers in the name of a town", () => {
   expect(mentionsAddress(written, "北海道札幌市中央区南二条西二丁目3")).toBe(
     false,
   );
+  for (const [text, block] of [
+    ["元町通3 2F で営業", "元町通3"],
+    ["元町通3 2F で営業", "元町通32"],
+  ] as const) {
+    expect(mentionsAddress(text, block)).toBe(block === "元町通3");
+  }
   expect(
     mentionsAddress("堺市堺区大町東2丁 1-10", "堺市堺区大町東二丁1-10"),
   ).toBe(true);

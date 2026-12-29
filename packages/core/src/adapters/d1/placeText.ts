@@ -21,7 +21,7 @@ const COUNTERS = "条|線|地割|区|番町|番丁";
  * "2-3四条ビル". No number of these is 100 or more.
  */
 const KANJI_NUMBER = new RegExp(
-  `(?<!\\d(?:番地|番|号)?)(?:[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九])(?=${COUNTERS}|丁目|(?:丁|号)(?:\\d|$))`,
+  `(?<!\\d(?:丁目|番地|番|号)? ?)(?:[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九])(?=${COUNTERS}| ?丁目|(?:丁|号)(?: ?\\d|$))`,
   "g",
 );
 const KANJI_DIGITS = "〇一二三四五六七八九";
@@ -38,10 +38,66 @@ function fromKanji(numeral: string): string {
 
 /** Also "本通1丁目北3", where the town goes on after its 丁目. */
 const IN_NAME = `${COUNTERS}|町|丁目(?:[東西南北上下]町?|横町|大横|本通り)(?=\\d)`;
-/** Up to the block. */
+/** Up to the block, which nothing after a `|` belongs to. */
 const BLOCK = new RegExp(
-  `^(?:\\D*\\d+(?:${IN_NAME}))*\\D*\\d+(?:-\\d+)*(?!-?\\d|${IN_NAME})`,
+  `^(?:[^\\d|]*\\d+(?:${IN_NAME}))*[^\\d|]*\\d+(?:-\\d+)*(?!-?\\d|${IN_NAME})`,
 );
+
+const DASH = "[-‐‑–—−ー]";
+/** What makes the number before it a floor or a room. */
+const FLOOR = "(?:f(?:l|loor)?(?![a-z])|階|号室)";
+/** Digits that are typed apart, as in "2 1 - 8", "3 番 6 8 号" or "3 1 1 8". */
+const APART = new RegExp(
+  [
+    `(?<!\\d ?)\\d(?: \\d)+(?= (?:${DASH}|丁目|番地|番(?![町丁館街])|条|線|地割))`,
+    `(?<=(?:番地|番|${DASH}) ?)\\d(?: \\d)+(?= 号(?!室))`,
+    `(?<=\\d ${DASH} ?)\\d(?: \\d)+(?! ?(?:\\d|${FLOOR}))`,
+    `(?<!\\d ?)\\d(?: \\d){2,}(?! ?(?:\\d|${FLOOR}))`,
+  ].join("|"),
+  "g",
+);
+/** Spaces within a block, once those between digits are gone. */
+const WITHIN = new RegExp(
+  `(?<=\\d) (?=${DASH}|丁|番|号|の)|(?<=\\d ?(?:${DASH}|丁目|丁|番地|番|号|の)) (?=\\d|${DASH})`,
+  "g",
+);
+
+/**
+ * Before a number that has two readings: "町1 16-5" is 16-5 of the first 丁目 or
+ * a room of 1, and "1-1 5-6" is 1-15-6 with a space too many or a room of 1-1.
+ */
+const UNCLEAR = new RegExp(
+  [
+    `(?<!\\d|(?:${DASH}|丁目|丁|番地|番|号|の) ?)(?=\\d{1,2} (?:\\d+ ?(?:${DASH}|番地|番(?=\\d| |$))|\\d{1,2}(?=[ ,、]|$)))`,
+    `(?<=(?:${DASH}|丁目|丁|番地|番|の) ?)(?=\\d \\d ?(?:${DASH}|番地|番(?=\\d| |$)))`,
+  ].join("|"),
+  "g",
+);
+
+/**
+ * Tells where a block ends: at a space before another number or before a name
+ * such as "町田ビル", and before the number of a floor or a room. "3 2F" is a floor of 3 and not in 32. In "1-22F"
+ * nobody can tell the block from the floor, so only the 1 is sure. No block is
+ * read where not even the first number is sure.
+ */
+const withBlockEnds = (text: string) =>
+  text
+    .replace(/\s+/g, " ")
+    .replaceAll("丁 目", "丁目")
+    .replace(APART, (digits) => digits.replaceAll(" ", ""))
+    .replace(UNCLEAR, "|")
+    .replace(
+      new RegExp(`(?<=(?:番地|番|${DASH}|の) ?\\d+ ?号) (?=\\d)`, "g"),
+      "|",
+    )
+    .replace(
+      new RegExp(
+        `(?<=\\d) (?=\\d)|(?<=\\d) (?=(?:番?町|番丁|区)(?! ?\\d))| ?(?<!\\d)(?=\\d+${FLOOR})`,
+        "g",
+      ),
+      "|",
+    )
+    .replace(WITHIN, "");
 
 /**
  * The one form of what an address can be written with: digits, "1-2-3" for a
@@ -49,9 +105,8 @@ const BLOCK = new RegExp(
  * for the small one.
  */
 const withPlainNumbers = (text: string) =>
-  text
+  withBlockEnds(text.replace(KANJI_NUMBER, fromKanji))
     .replaceAll("ゖ", "け")
-    .replace(KANJI_NUMBER, fromKanji)
     .replace(
       /(\d)(?:(?:丁目|丁|番地|番|号)[-‐‑–—−ーの]?|[‐‑–—−ーの])(?=\d)/g,
       "$1-",
@@ -59,10 +114,11 @@ const withPlainNumbers = (text: string) =>
     .replace(/(?<![\d-])(\d+)-?(?=[東西南北]\d+-\d)/g, "$1丁目");
 
 const withoutPostalCode = (address: string) =>
-  withPlainNumbers(withoutSpaces(address)).replace(
-    /^〒?\d{3}[-‐‑–—−ー]\d{4}/,
-    "",
-  );
+  withPlainNumbers(
+    toSearchText(address)
+      .trim()
+      .replace(new RegExp(`^〒? *\\d{3} *${DASH} *\\d{4}(?!\\d) *`), ""),
+  ).replaceAll(" ", "");
 
 /**
  * Two addresses with the same key are the same block. The prefecture, the
@@ -114,12 +170,7 @@ export function isPartOfAddress(typed: string, full: string): boolean {
 
 /** Whether a text, such as the bio of an account, contains the address. */
 export function mentionsAddress(text: string, address: string): boolean {
-  const written = withPlainNumbers(
-    toSearchText(text)
-      .replace(/\s+/g, " ")
-      // Those in a block. The others may stand before an address.
-      .replace(/(?<=\d|丁目|番地|番|号) | (?=[\d丁番号の‐‑–—−ー-])/g, ""),
-  );
+  const written = withPlainNumbers(toSearchText(text));
   const key = [...addressKey(address)]
     .map((char) => char.replace(/[\\^$.*+?()[\]{}|/]/, "\\$&"))
     .join(" ?");

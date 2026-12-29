@@ -232,6 +232,23 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       }
     });
 
+    it("TC-ports-placeDirectory-37 leaves out what follows the block", async () => {
+      const L1 = point(26.2242, 127.6942);
+      const directory = await setup.holdingAddresses({
+        [address("沖縄県那覇市おもろまち四丁目1")]: L1,
+        [address("沖縄県那覇市おもろまち四丁目12")]: point(26.2202, 127.6972),
+      });
+      for (const typed of [
+        "那覇市おもろまち4丁目1 2F",
+        "沖縄県那覇市おもろまち四丁目1 新都心ビル201号室",
+      ]) {
+        expect(await directory.geocode(address(typed))).toEqual({
+          ok: true,
+          value: L1,
+        });
+      }
+    });
+
     it("TC-ports-placeDirectory-29 hints at no category for another kind", async () => {
       const P3 = matchOf("p3", "渋谷区役所", "東京都渋谷区宇田川町1-1", null);
       expect(await lookUp([P1, P3], { name: "渋谷区役所" })).toEqual({

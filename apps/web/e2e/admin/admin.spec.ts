@@ -141,7 +141,7 @@ test("a store is added by its URL, once, and registered with its facts", async (
   await expect(
     page.getByText("住所が見つかりません。番地まで入力してください。"),
   ).toBeVisible();
-  await page.getByLabel("住所").fill("神戸市中央区海岸通１ー２");
+  await page.getByLabel("住所").fill("神戸市中央区元町通3 2F");
   await button(page, "登録する").click();
 
   await expect(page.getByText("掲載中", { exact: true })).toBeVisible();
@@ -170,10 +170,10 @@ test("a listed store is corrected, closed, reopened and taken away", async ({
     .click();
   await page.getByLabel("店名").fill("直した店");
   // The data has it as 「南一条西二丁目3」.
-  await page.getByLabel("住所").fill("札幌市中央区南1条西2-3");
+  await page.getByLabel("住所").fill("札幌市中央区南1条西2-3 4F");
   await button(page, "保存する").click();
   await expect(heading(page, "Listing review")).toBeVisible();
-  await expect(page.getByText("札幌市中央区南1条西2-3")).toBeVisible();
+  await expect(page.getByText("札幌市中央区南1条西2-3 4F")).toBeVisible();
   await expect(page.getByText("直した店")).toBeVisible();
 
   await button(page, "掲載の変更").click();
