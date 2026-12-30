@@ -29,6 +29,7 @@
 | `/privacy` を直接開く | 200。戻る先は「アカウントへ」 | 期待どおり |
 | `/privacy` の終わりまで送る | 最後の行がナビゲーションに隠れない | 期待どおり |
 | 第13条 | 項目の名前と内容が組で読める | 「連絡先」とリンクが離れて見えたため、行の間隔をほかの項目とそろえた。直した後は期待どおり |
+| 第13条のリンクにキーボードでフォーカスする | 枠が前後の文字に重ならない | 押せる範囲に付いた枠が前後の行に重なったため、枠を文字の周りに付けた。直した後は期待どおり |
 | `/account` のリンク | 「店舗ページを編集」の下に出る | 期待どおり |
 | `/visits` | 戻るボタンと題名の並びが崩れない | 期待どおり |
 
@@ -42,4 +43,4 @@
 
 ## 自動検証
 
-`pnpm typecheck`・`pnpm lint`・`pnpm format:check`・`pnpm check:testcases`・`pnpm test:unit`・`pnpm build` が通る。`pnpm test:e2e` は、第13条の間隔を直す前に全件、直した後に `e2e/account/account.spec.ts` が通る。
+`pnpm typecheck`・`pnpm lint`・`pnpm format:check`・`pnpm check:testcases`・`pnpm test:unit`・`pnpm build`・`pnpm test:e2e` が通る。
