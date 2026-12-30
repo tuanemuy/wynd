@@ -163,7 +163,7 @@ export function PrivacyPolicy() {
                 href="https://www.suiro.ink/contact"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-11 items-center underline underline-offset-4 active:opacity-70"
+                className="-my-3 flex min-h-11 w-fit items-center underline underline-offset-4 active:opacity-70"
               >
                 お問い合わせフォーム
               </a>
