@@ -365,5 +365,6 @@ test("the privacy policy opens from the account screen without a login, and fits
 
   const response = await page.goto("/privacy");
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole("link", { name: "アカウントへ" })).toBeVisible();
+  await page.getByRole("link", { name: "アカウントへ" }).click();
+  await expect(page).toHaveURL("/account");
 });

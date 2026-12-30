@@ -39,6 +39,7 @@
 ## 変異
 
 - アカウント画面のリンク先を変えると、`leads to the privacy policy` の2件が赤
+- `/privacy` の `BackBar` の `to` を `/saves` に変えると、`the privacy policy opens …` が `toHaveURL` で赤
 - お問い合わせのリンクの `min-h-11` を消すと、`the privacy policy opens …` が `too small` で赤
 - お問い合わせのリンクの `relative` を消すと、`the privacy policy opens …` が `intercepts pointer events` で赤
 - フォームのURLを変える、または `target` を消すと、`opens the contact form in a new tab` が赤
