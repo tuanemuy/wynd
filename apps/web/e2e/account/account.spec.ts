@@ -354,6 +354,11 @@ test("the privacy policy opens from the account screen without a login, and fits
     await page.setViewportSize({ width, height: HEIGHT });
     expect(await layoutProblems(page), `at ${width}`).toEqual([]);
   }
+  // The lines around the link lie over the edges of what takes the tap.
+  const form = page.getByRole("link", { name: "お問い合わせフォーム" });
+  for (const y of [2, 42]) {
+    await form.click({ trial: true, position: { x: 10, y }, timeout: 5000 });
+  }
 
   await button(page, "戻る").click();
   await expect(page).toHaveURL("/account");
