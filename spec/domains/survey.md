@@ -84,5 +84,5 @@ type Survey = {
 
 [usecases/survey.md](../usecases/survey.md) が定める。
 
-- 管理者: `startSurvey`, `cancelSurvey`, `listSurveys`
+- 管理者: `startSurvey`, `cancelSurvey`, `listSurveys`, `findSurveyAddress`
 - ジョブ: `runSurveySteps`

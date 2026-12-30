@@ -14,7 +14,28 @@
 | カテゴリーのシート | [カテゴリー](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2176-21038) |
 | 見出しの決め方と、画面ごとの見出し | [見出しと階層](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2157-19512) |
 
-色の変数は `Source / Roles`、余白と角丸の変数は `Source / Geometry` のコレクションにある。
+色の変数は `Source / Roles`、余白と角丸の変数は `Source / Geometry` のコレクションにある。実装で使う値の一覧と、Figma に無い幅・状態の補い方は [トークン](./tokens.md) が定める。
+
+## 写真のない店
+
+店の写真は、本人確認した店の人が選んだ写真だけを出す。本人確認していない店と、写真を選んでいない店は、写真のない形で出す。Figma の [写真のない店](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-21473) が、写真のない店の見た目を定める。同じ状態のフレームが写真のある店を描いていても、写真のない店はこの節に従う。
+
+本人確認していない店は、アイコンにもカテゴリーのアイコンを出す。外部のプロフィールから取ったアイコンは、本人確認した店にだけ出す。管理者の画面では、確認のために取ったアイコンを出してよい。
+
+| 画面 | 写真なし | 写真あり・なし混在 |
+| --- | --- | --- |
+| 周辺（一覧） | [A1](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-21474) | [B1](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-21826) |
+| 周辺（地図） | [A2](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-21529) | [B2](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-21881) |
+| 保存（一覧） | [A3](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-21594) | [B3](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-21946) |
+| 保存（地図） | [A4](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-21638) | [B4](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-21990) |
+| 訪問履歴 | [A5](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-21690) | [B5](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-22042) |
+| 店のページ | [A6](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-21708) | [B6](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-22060) |
+
+| 共有 | フレーム |
+| --- | --- |
+| 共有のシート | [C1](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-22178) |
+| 店の管理の写真の追加 | [C2](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2359-22240) |
+| プレビュー画像（1200×630） | [共有画像](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2361-23734) |
 
 ## 周辺
 

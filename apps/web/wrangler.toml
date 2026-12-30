@@ -4,8 +4,7 @@
 # from colliding. Deploy via `wrangler.staging.toml` / `wrangler.production.toml`.
 #
 # One Worker (`app/server.cloudflare.ts`) serves every role: `fetch` is
-# the app, `queue` consumes the events queue and its DLQ, `scheduled`
-# relays and prunes the outbox.
+# the app, `scheduled` runs the jobs.
 name = "wynd"
 main = "app/server.cloudflare.ts"
 compatibility_date = "2026-05-01"
@@ -24,51 +23,60 @@ binding = "ASSETS"
 
 [vars]
 APP_URL = "http://localhost:3000"
-# `queue()` routes a batch by these; keep them equal to the queue names
-# in `[[queues.*]]` below.
-EVENTS_QUEUE_NAME = "wynd-events"
-EVENTS_DLQ_NAME = "wynd-events-dlq"
-# Outbox tuning. Strings because wrangler `[vars]` cannot carry numeric
-# types; parsed + validated at the worker boundary by `readRelayTuning` /
-# `readPruneTuning`. Values match the application-layer defaults.
-OUTBOX_BATCH_SIZE = "100"
-OUTBOX_LEASE_MS = "300000"   # 5 min — covers worst-case single-batch dispatch
-OUTBOX_MAX_ATTEMPTS = "2"    # relay attempts before quarantine
-OUTBOX_RETENTION_MS = "604800000"   # 7 days
+# Made-up accounts. `serverEnv.ts` refuses them outside a local machine.
+LINK_PROFILE_SOURCE = "sample"
+# Keeps the mails instead of sending them: GET /dev/mails?to=<address>
+MAILER = "sample"
+# Owners sign in on a made-up page: /dev/instagram
+OWNER_IDENTITY_PROVIDER = "sample"
 
-# D1: aggregate writes and outbox rows are committed transactionally —
-# see packages/core/src/adapters/d1/.
 [[d1_databases]]
 binding = "DB"
 database_name = "wynd-d1"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "../../packages/core/src/adapters/d1/migrations"
 
-[[queues.producers]]
-binding = "EVENTS_QUEUE"
-queue = "wynd-events"
+# The icons and photos of stores, served by the app at `/images/{key}`.
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "wynd-images"
 
-[[queues.consumers]]
-queue = "wynd-events"
-max_batch_size = 25
-max_batch_timeout = 30 # seconds
-# `1 + max_retries` deliveries before the DLQ. The relay's own failures
-# are a separate budget (`OUTBOX_MAX_ATTEMPTS`).
-max_retries = 3
-dead_letter_queue = "wynd-events-dlq"
+# The map of `MapArchive`, served by the app at `/map/tiles.pmtiles`.
+[[r2_buckets]]
+binding = "MAP"
+bucket_name = "wynd-map"
 
-# The DLQ intentionally has no dead-letter target — a re-failure here
-# would loop. `max_retries` is therefore kept low to absorb a transient
-# logger/projection blip without masquerading as automated recovery.
-[[queues.consumers]]
-queue = "wynd-events-dlq"
-max_batch_size = 25
-max_batch_timeout = 30 # seconds
-max_retries = 1
+# How many guests one address may start, so that no one fills the database.
+# High enough for the E2E tests, which all come from one address.
+[[ratelimits]]
+name = "GUEST_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10000, period = 60 }
 
-# Must match `RELAY_CRON` / `PRUNE_CRON` in app/worker/cloudflare/handlers.ts.
-# The relay normally runs right after a request commits events; its cron
-# picks up what that missed. Pruning runs daily (03:00 UTC) and leaves
-# quarantined rows (`failed_at IS NOT NULL`) for operator inspection.
+# How many stores one address may save by URL, each of which asks other services.
+[[ratelimits]]
+name = "INTAKE_LIMITER"
+namespace_id = "1011"
+simple = { limit = 10000, period = 60 }
+
+# How many login links one address may ask for, and one email may get, so that
+# no one floods a mailbox.
+[[ratelimits]]
+name = "LOGIN_LIMITER"
+namespace_id = "1021"
+simple = { limit = 10000, period = 60 }
+
+[[ratelimits]]
+name = "LOGIN_EMAIL_LIMITER"
+namespace_id = "1031"
+simple = { limit = 10000, period = 60 }
+
+# How many reports one address may send.
+[[ratelimits]]
+name = "REPORT_LIMITER"
+namespace_id = "1041"
+simple = { limit = 10000, period = 60 }
+
+# Must list exactly the crons of `SCHEDULE` in app/worker/cloudflare/handlers.ts.
 [triggers]
-crons = ["*/5 * * * *", "0 3 * * *"]
+crons = ["* * * * *", "0 * * * *"]

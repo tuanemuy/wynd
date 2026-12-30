@@ -1,68 +1,108 @@
+import { getContainer } from "@repo/core/application/di/containerStore";
+import { content } from "@repo/core/config";
 import {
   createRootRoute,
+  type ErrorComponentProps,
   HeadContent,
+  Link,
   Outlet,
   Scripts,
+  useRouter,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
-import { createServerFn } from "@tanstack/react-start";
+import { createIsomorphicFn } from "@tanstack/react-start";
 import type { ReactNode } from "react";
+import { NoticeBoard } from "@/components/bookmark/NoticeBoard";
+import { buttonClass } from "@/components/ui/Button";
+import { Page } from "@/components/ui/Page";
+import { ServiceWorker } from "@/components/ui/ServiceWorker";
+import { useKeptFocus } from "@/components/ui/useKeptFocus";
 import { sanitizeRouteError } from "@/presentation/errorDisplay";
-import { errorResponseMiddleware } from "@/presentation/errorResponseMiddleware";
 import { buildHead } from "@/presentation/head";
 import appCss from "../styles/index.css?url";
 
-export const loadAppContext = createServerFn({ method: "GET" })
-  .middleware([errorResponseMiddleware])
-  .handler(async () => {
-    const { getContainer } = await import(
-      "@repo/core/application/di/containerStore"
-    );
-    const container = await getContainer();
-    return { config: container.config };
-  });
-
-const SITE_ASSET_LINKS = [
-  { rel: "icon", href: "/favicon.ico", sizes: "any" },
-  { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
-  { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-  { rel: "manifest", href: "/site.webmanifest" },
-];
+/**
+ * The browser makes the context by itself, so that a navigation without a
+ * connection fails where the page loads its content, not here.
+ */
+const loadAppContext = createIsomorphicFn()
+  .server(async () => {
+    const [{ config }, { renewUserCookie }] = await Promise.all([
+      getContainer(),
+      import("@/presentation/viewer"),
+    ]);
+    renewUserCookie();
+    return { config };
+  })
+  .client(async () => ({
+    config: { ...content, appUrl: window.location.origin },
+  }));
 
 export const Route = createRootRoute({
   staleTime: import.meta.env.DEV ? 0 : Number.POSITIVE_INFINITY,
   beforeLoad: () => loadAppContext(),
+  // A page holds the records of a user. The way back in the history must not
+  // show them after a logout, nor what came before a login.
+  headers: () => ({ "Cache-Control": "no-store" }),
   head: ({ match }) => {
-    const stylesheet = { rel: "stylesheet", href: appCss };
-    const baseLinks = [...SITE_ASSET_LINKS, stylesheet];
+    const links = [
+      { rel: "stylesheet", href: appCss },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", type: "image/png", href: "/icons/icon-192.png" },
+      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
+    ];
     const config = match.context?.config;
-    if (!config) return { links: baseLinks };
-    const { meta, links } = buildHead(config);
-    return { meta, links: [...baseLinks, ...links] };
+    // The canonical link is left to each page: this one has no single URL.
+    return config ? { meta: buildHead(config).meta, links } : { links };
   },
-  component: RootComponent,
-  errorComponent: ({ error }) => (
-    <RootDocument>
-      <div>
-        <h1>Something went wrong</h1>
-        <pre>{sanitizeRouteError(error)}</pre>
-      </div>
-    </RootDocument>
-  ),
+  shellComponent: RootDocument,
+  component: App,
+  errorComponent: RootFailure,
   notFoundComponent: () => (
-    <RootDocument>
-      <div>
-        <h1>404 Not Found</h1>
-      </div>
-    </RootDocument>
+    <Message title="ページが見つかりません">
+      <p>URLが間違っているか、ページがなくなっています。</p>
+    </Message>
   ),
 });
 
-function RootComponent() {
+function App() {
+  useKeptFocus();
   return (
-    <RootDocument>
+    <NoticeBoard>
       <Outlet />
-    </RootDocument>
+      <ServiceWorker />
+    </NoticeBoard>
+  );
+}
+
+function RootFailure({ error }: ErrorComponentProps) {
+  const router = useRouter();
+  return (
+    <Message title="表示できませんでした">
+      <p role="alert">{sanitizeRouteError(error)}</p>
+      <button
+        type="button"
+        onClick={() => router.invalidate()}
+        className={buttonClass("primary")}
+      >
+        再読み込み
+      </button>
+    </Message>
+  );
+}
+
+function Message({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Page>
+      <h1 className="text-section">{title}</h1>
+      {children}
+      <Link
+        to="/"
+        className="inline-flex min-h-11 items-center underline underline-offset-4"
+      >
+        トップへ戻る
+      </Link>
+    </Page>
   );
 }
 

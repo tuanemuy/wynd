@@ -1,35 +1,123 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { sanitizeRouteError } from "@/presentation/errorDisplay";
+import { createFileRoute } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
+import { Explore } from "@/components/explore/Explore";
+import {
+  destinationsInputSchema,
+  nearbyInputSchema,
+} from "@/components/explore/schema";
+import { validateExploreSearch } from "@/components/explore/search";
+import { Screen } from "@/components/ui/Screen";
+import { errorResponseMiddleware } from "@/presentation/errorResponseMiddleware";
 import { buildHead } from "@/presentation/head";
+import { useReconcile } from "@/presentation/reconcile";
+import { loadServerDeps } from "@/presentation/serverAction";
+import { validateInput } from "@/presentation/validator";
+
+const loadNearbyStores = createServerFn({ method: "GET" })
+  .middleware([errorResponseMiddleware])
+  .validator(validateInput(nearbyInputSchema))
+  .handler(async ({ data: { range, categories } }) => {
+    const { container, module } = await loadServerDeps(
+      () => import("@repo/core/application/store/findStoresNearby"),
+    );
+    const { GeoBounds, GeoPoint } = await import(
+      "@repo/core/domain/shared/geo"
+    );
+    const bounds = GeoBounds.create(range.bounds);
+    const center = GeoPoint.create(range.center);
+    if (!bounds.ok || !center.ok) {
+      throw new Error("The schema accepted an invalid range");
+    }
+    const { listMySaves } = await import(
+      "@repo/core/application/bookmark/listMySaves"
+    );
+    const { withUser } = await import("@/presentation/viewer");
+    const { withPublicIcon } = await import("@/presentation/publicIcon");
+    const [found, saves] = await Promise.all([
+      module.findStoresNearby({
+        container,
+        input: { bounds: bounds.value, center: center.value, categories },
+      }),
+      withUser(
+        container,
+        (userId) =>
+          listMySaves({ container, input: { userId, categories: null } }),
+        [],
+      ),
+    ]);
+    const shown = new Set<string>(found.stores.map(({ id }) => id));
+    const savedIds = saves
+      .map(({ storeId }) => storeId)
+      .filter((id) => shown.has(id));
+    return { ...found, stores: found.stores.map(withPublicIcon), savedIds };
+  });
+
+const findDestinations = createServerFn({ method: "GET" })
+  .middleware([errorResponseMiddleware])
+  .validator(validateInput(destinationsInputSchema))
+  .handler(async ({ data }) => {
+    const { container, module } = await loadServerDeps(
+      () => import("@repo/core/application/store/searchDestinations"),
+    );
+    return module.searchDestinations({ container, input: data });
+  });
 
 export const Route = createFileRoute("/")({
+  validateSearch: validateExploreSearch,
+  loaderDeps: ({ search: { range, categories } }) => ({ range, categories }),
+  // Coming back from a store reloads the stores behind the shown ones. Changing
+  // the view does not.
+  shouldReload: ({ cause }) => cause !== "stay",
+  loader: ({ deps }) => ({
+    stores:
+      deps.range === undefined
+        ? null
+        : // A failure is a state of the screen: an error component would take
+          // the map away.
+          loadNearbyStores({ data: deps }).catch((error: unknown) => {
+            console.error(error);
+            return null;
+          }),
+  }),
   head: ({ match }) => {
     const config = match.context?.config;
-    if (!config) return {};
-    const { meta, links } = buildHead(config, { path: "/" });
-    return { meta, links };
+    return config ? buildHead(config, { path: "/" }) : {};
   },
-  component: LandingPage,
-  errorComponent: ({ error }) => (
-    <div role="alert">
-      <h1>エラーが発生しました</h1>
-      <pre>{sanitizeRouteError(error)}</pre>
-    </div>
-  ),
+  component: ExplorePage,
 });
 
-function LandingPage() {
+function ExplorePage() {
+  const { stores } = Route.useLoaderData();
+  const reload = useReconcile();
+  const navigate = Route.useNavigate();
+  const search = Route.useSearch();
   return (
-    <main>
-      <h1>wynd</h1>
-      <p>
-        TanStack Start + RSC + DDD + Cloudflare のリファレンステンプレート。
-      </p>
-      <p>
-        <Link to="/todo" search={{ page: 1, limit: 20 }}>
-          Todo を試す →
-        </Link>
-      </p>
-    </main>
+    <Screen
+      current="explore"
+      shared={search.add}
+      onSharedDone={() =>
+        navigate({
+          search: ({ add: _, ...previous }) => previous,
+          replace: true,
+          resetScroll: false,
+        })
+      }
+    >
+      <Explore
+        search={search}
+        result={stores}
+        onRetry={reload}
+        onChange={(change) =>
+          navigate({
+            search: (previous) =>
+              validateExploreSearch({ ...previous, ...change }),
+            replace: true,
+            resetScroll: false,
+          })
+        }
+        findStores={(request) => loadNearbyStores({ data: request })}
+        findDestinations={(query) => findDestinations({ data: { query } })}
+      />
+    </Screen>
   );
 }

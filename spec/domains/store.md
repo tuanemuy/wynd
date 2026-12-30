@@ -83,8 +83,9 @@
 
       `{name}` は英数字・`.`・`_`・`-` の 1〜50 文字。その後ろのパス・クエリ・フラグメントは捨てる。`url` は `https://{表の最初のホスト}/{パスの形}` の正規形にする
     - それ以外は `website` にする。`url` はクエリとフラグメントを除き、末尾の `/` を除いたもの
+    - `facebook.com/profile.php` は `id`、`youtube.com/watch` は `v` のクエリが指すものを決めるので、その 1 つだけを `url` と `key` に残す（例: `website:facebook.com/profile.php?id=100011`）。値が英数字・`.`・`_`・`-` の 1〜50 文字でなければ `InvalidUrl`
   - `StoreLink.forOwner(owner: OwnerActor): StoreLink` — 店の人のSNSアカウントを指すリンク。`provider` に対応する `kind` の正規形のURLを `parse` したもの
-- `key`: SNSは `{kind}:{handle}`、`website` は `website:{ホスト}{パス}`
+- `key`: SNSは `{kind}:{handle}`、`website` は `website:{ホスト}{パス}`（クエリを残した `url` では、そのクエリも含む）
 - 等価性: `key` が同じ
 
 ### SourceFacts
@@ -124,8 +125,8 @@ URLから自動で埋めた、新しい店の情報。
 
 ### PreviewContent
 
-- フィールド: `storeId: StoreId`, `revision: string`（プレビューの版）, `name: StoreName`, `category: Category`, `location: GeoPoint`, `photoKey: ImageKey | null`
-- `revision` は `name`・`category`・`location`・`photoKey` から決まる文字列。4 つが同じなら同じ文字列、どれかが違えば違う文字列になる
+- フィールド: `storeId: StoreId`, `revision: string`（プレビューの版）, `name: StoreName`, `category: Category`, `address: Address`, `location: GeoPoint`, `photoKey: ImageKey | null`
+- `revision` は `name`・`category`・`address`・`location`・`photoKey` から決まる文字列。5 つが同じなら同じ文字列、どれかが違えば違う文字列になる
 - 等価性: 全フィールドが同じ
 
 ## エンティティ
@@ -420,13 +421,15 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
 | `geocode` | `address: Address` | `Result<GeoPoint \| null, DirectoryUnavailable>` |
 | `searchLocations` | `query: string`, `limit: number` | `Result<LocationCandidate[], DirectoryUnavailable>` |
 | `searchArea` | `area: Circle`, `pageToken: string \| null` | `Result<{ places: PlaceMatch[]; nextPageToken: string \| null }, DirectoryUnavailable>` |
+| `addressNear` | `point: GeoPoint` | `Result<Address \| null, DirectoryUnavailable>` |
 
 - `PlaceMatch = { placeRef: PlaceRef; name: StoreName; place: Place; categoryHint: Category | null; links: string[] }`。`links` は場所に登録されたサイトやSNSのURL。`categoryHint` は、場所の種類に当たるカテゴリーがなければ `null`（`"other"` にしない）
 - `LocationCandidate = { label: string; kind: "area" | "station"; location: GeoPoint }`
 - `lookup`: 手がかりに合う場所を、確かなものが 1 つあるときだけ返す。確かでなければ `null`。`name` と `address` がどちらも `null` なら `null`
-- `geocode`: 住所の位置。見つからなければ `null`
+- `geocode`: 住所の位置。漢数字と算用数字、「丁目」と「-」、都道府県の有無だけが違う住所は、同じ住所とみなす。番地の後の建物・階・部屋は使わない。見つからなければ `null`
 - `searchLocations`: 地名と駅を `limit` 件まで（1〜10）。並びは検索サービスの順で、契約は並びを定めない
 - `searchArea`: `area` の中の場所を、1 回に最大 20 件。続きがあれば `nextPageToken`。トークンは発行から 5 分以上使える。使えなくなったトークンを渡すと `DirectoryUnavailable`
+- `addressNear`: `point` から大圏距離で 1km 以内の、最も近い住所。なければ `null`
 - 届かない・制限で断られたときは `DirectoryUnavailable`
 - 読み取りだけで、何も書かない
 
@@ -460,9 +463,10 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
 | --- | --- | --- |
 | `render` | `content: PreviewContent`, `photo: Uint8Array \| null` | `Uint8Array` |
 
-- 1200×630 の PNG を返す。店名・カテゴリー・`location` の周りの路地らしい地図・wyndのしるしを描き、`photo` があれば写真も描く
+- 1200×630 の PNG を返す。店名・カテゴリー・地域名（`address` から都道府県と番地より後ろを除いたもの。導けなければ描かない）・`location` の周りの路地らしい地図・wyndのしるしを描き、`photo` があれば写真も描く
 - `photo` は `ImageFormat` の形式を受け付ける。読めないバイト列なら、写真なしで描く
 - 同じ引数には同じ画像を返す。何も書かない
+- 路地らしい地図の元になる道路のデータを読めなければ、障害として例外を投げる。地図の欠けた画像は返さない
 
 ## トランザクション境界
 

@@ -1,0 +1,40 @@
+"use client";
+
+import type { Category } from "@repo/core/domain/store/valueObject";
+import { CATEGORY_DISPLAY } from "@/components/store/category";
+
+/** The chosen categories. Each one can be taken back. */
+export function CategoryChips({
+  categories,
+  onRemove,
+}: {
+  categories: readonly Category[];
+  onRemove: (category: Category) => void;
+}) {
+  if (categories.length === 0) return null;
+  return (
+    <ul
+      aria-label="選んだカテゴリー"
+      className="pointer-events-none flex flex-wrap gap-x-2"
+    >
+      {categories.map((category) => {
+        const { label } = CATEGORY_DISPLAY[category];
+        return (
+          <li key={category}>
+            <button
+              type="button"
+              aria-label={`${label}を外す`}
+              onClick={() => onRemove(category)}
+              className="group pointer-events-auto flex h-11 items-center rounded-999 active:opacity-70"
+            >
+              <span className="flex h-[37px] items-center gap-[7px] rounded-999 bg-dock px-3.5 text-control text-surface group-hover:bg-selected">
+                {label}
+                <span aria-hidden="true">×</span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

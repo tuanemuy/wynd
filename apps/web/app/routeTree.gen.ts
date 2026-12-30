@@ -10,60 +10,271 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as TodoRouteRouteImport } from './routes/todo/route'
-import { Route as TodoIndexRouteImport } from './routes/todo/index'
-import { Route as TodoAboutRouteImport } from './routes/todo/about'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SavesRouteImport } from './routes/saves'
+import { Route as ShareRouteImport } from './routes/share'
+import { Route as VisitsRouteImport } from './routes/visits'
+import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminSurveysRouteImport } from './routes/admin/surveys'
+import { Route as DevInstagramRouteImport } from './routes/dev/instagram'
+import { Route as DevMailsRouteImport } from './routes/dev/mails'
+import { Route as ImagesKeyRouteImport } from './routes/images/$key'
+import { Route as MapTilesDotpmtilesRouteImport } from './routes/map/tiles[.]pmtiles'
+import { Route as OwnerIndexRouteImport } from './routes/owner/index'
+import { Route as OwnerCallbackRouteImport } from './routes/owner/callback'
+import { Route as OwnerSigninRouteImport } from './routes/owner/signin'
+import { Route as StoresStoreIdRouteImport } from './routes/stores/$storeId'
+import { Route as AdminStoresStoreIdRouteImport } from './routes/admin/stores.$storeId'
+import { Route as OgStoreIdRevisionRouteImport } from './routes/og/$storeId.$revision'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TodoRouteRoute = TodoRouteRouteImport.update({
-  id: '/todo',
-  path: '/todo',
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TodoIndexRoute = TodoIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => TodoRouteRoute,
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const TodoAboutRoute = TodoAboutRouteImport.update({
-  id: '/about',
-  path: '/about',
-  getParentRoute: () => TodoRouteRoute,
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SavesRoute = SavesRouteImport.update({
+  id: '/saves',
+  path: '/saves',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShareRoute = ShareRouteImport.update({
+  id: '/share',
+  path: '/share',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VisitsRoute = VisitsRouteImport.update({
+  id: '/visits',
+  path: '/visits',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminSurveysRoute = AdminSurveysRouteImport.update({
+  id: '/admin/surveys',
+  path: '/admin/surveys',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevInstagramRoute = DevInstagramRouteImport.update({
+  id: '/dev/instagram',
+  path: '/dev/instagram',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevMailsRoute = DevMailsRouteImport.update({
+  id: '/dev/mails',
+  path: '/dev/mails',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImagesKeyRoute = ImagesKeyRouteImport.update({
+  id: '/images/$key',
+  path: '/images/$key',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MapTilesDotpmtilesRoute = MapTilesDotpmtilesRouteImport.update({
+  id: '/map/tiles.pmtiles',
+  path: '/map/tiles.pmtiles',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OwnerIndexRoute = OwnerIndexRouteImport.update({
+  id: '/owner/',
+  path: '/owner/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OwnerCallbackRoute = OwnerCallbackRouteImport.update({
+  id: '/owner/callback',
+  path: '/owner/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OwnerSigninRoute = OwnerSigninRouteImport.update({
+  id: '/owner/signin',
+  path: '/owner/signin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StoresStoreIdRoute = StoresStoreIdRouteImport.update({
+  id: '/stores/$storeId',
+  path: '/stores/$storeId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminStoresStoreIdRoute = AdminStoresStoreIdRouteImport.update({
+  id: '/admin/stores/$storeId',
+  path: '/admin/stores/$storeId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OgStoreIdRevisionRoute = OgStoreIdRevisionRouteImport.update({
+  id: '/og/$storeId/$revision',
+  path: '/og/$storeId/$revision',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/todo': typeof TodoRouteRouteWithChildren
-  '/todo/about': typeof TodoAboutRoute
-  '/todo/': typeof TodoIndexRoute
+  '/account': typeof AccountRoute
+  '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
+  '/saves': typeof SavesRoute
+  '/share': typeof ShareRoute
+  '/visits': typeof VisitsRoute
+  '/admin/surveys': typeof AdminSurveysRoute
+  '/dev/instagram': typeof DevInstagramRoute
+  '/dev/mails': typeof DevMailsRoute
+  '/images/$key': typeof ImagesKeyRoute
+  '/map/tiles.pmtiles': typeof MapTilesDotpmtilesRoute
+  '/owner/callback': typeof OwnerCallbackRoute
+  '/owner/signin': typeof OwnerSigninRoute
+  '/stores/$storeId': typeof StoresStoreIdRoute
+  '/admin/': typeof AdminIndexRoute
+  '/owner/': typeof OwnerIndexRoute
+  '/admin/stores/$storeId': typeof AdminStoresStoreIdRoute
+  '/og/$storeId/$revision': typeof OgStoreIdRevisionRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/todo/about': typeof TodoAboutRoute
-  '/todo': typeof TodoIndexRoute
+  '/account': typeof AccountRoute
+  '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
+  '/saves': typeof SavesRoute
+  '/share': typeof ShareRoute
+  '/visits': typeof VisitsRoute
+  '/admin/surveys': typeof AdminSurveysRoute
+  '/dev/instagram': typeof DevInstagramRoute
+  '/dev/mails': typeof DevMailsRoute
+  '/images/$key': typeof ImagesKeyRoute
+  '/map/tiles.pmtiles': typeof MapTilesDotpmtilesRoute
+  '/owner/callback': typeof OwnerCallbackRoute
+  '/owner/signin': typeof OwnerSigninRoute
+  '/stores/$storeId': typeof StoresStoreIdRoute
+  '/admin': typeof AdminIndexRoute
+  '/owner': typeof OwnerIndexRoute
+  '/admin/stores/$storeId': typeof AdminStoresStoreIdRoute
+  '/og/$storeId/$revision': typeof OgStoreIdRevisionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/todo': typeof TodoRouteRouteWithChildren
-  '/todo/about': typeof TodoAboutRoute
-  '/todo/': typeof TodoIndexRoute
+  '/account': typeof AccountRoute
+  '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
+  '/saves': typeof SavesRoute
+  '/share': typeof ShareRoute
+  '/visits': typeof VisitsRoute
+  '/admin/surveys': typeof AdminSurveysRoute
+  '/dev/instagram': typeof DevInstagramRoute
+  '/dev/mails': typeof DevMailsRoute
+  '/images/$key': typeof ImagesKeyRoute
+  '/map/tiles.pmtiles': typeof MapTilesDotpmtilesRoute
+  '/owner/callback': typeof OwnerCallbackRoute
+  '/owner/signin': typeof OwnerSigninRoute
+  '/stores/$storeId': typeof StoresStoreIdRoute
+  '/admin/': typeof AdminIndexRoute
+  '/owner/': typeof OwnerIndexRoute
+  '/admin/stores/$storeId': typeof AdminStoresStoreIdRoute
+  '/og/$storeId/$revision': typeof OgStoreIdRevisionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/todo' | '/todo/about' | '/todo/'
+  fullPaths:
+    | '/'
+    | '/account'
+    | '/login'
+    | '/privacy'
+    | '/saves'
+    | '/share'
+    | '/visits'
+    | '/admin/surveys'
+    | '/dev/instagram'
+    | '/dev/mails'
+    | '/images/$key'
+    | '/map/tiles.pmtiles'
+    | '/owner/callback'
+    | '/owner/signin'
+    | '/stores/$storeId'
+    | '/admin/'
+    | '/owner/'
+    | '/admin/stores/$storeId'
+    | '/og/$storeId/$revision'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/todo/about' | '/todo'
-  id: '__root__' | '/' | '/todo' | '/todo/about' | '/todo/'
+  to:
+    | '/'
+    | '/account'
+    | '/login'
+    | '/privacy'
+    | '/saves'
+    | '/share'
+    | '/visits'
+    | '/admin/surveys'
+    | '/dev/instagram'
+    | '/dev/mails'
+    | '/images/$key'
+    | '/map/tiles.pmtiles'
+    | '/owner/callback'
+    | '/owner/signin'
+    | '/stores/$storeId'
+    | '/admin'
+    | '/owner'
+    | '/admin/stores/$storeId'
+    | '/og/$storeId/$revision'
+  id:
+    | '__root__'
+    | '/'
+    | '/account'
+    | '/login'
+    | '/privacy'
+    | '/saves'
+    | '/share'
+    | '/visits'
+    | '/admin/surveys'
+    | '/dev/instagram'
+    | '/dev/mails'
+    | '/images/$key'
+    | '/map/tiles.pmtiles'
+    | '/owner/callback'
+    | '/owner/signin'
+    | '/stores/$storeId'
+    | '/admin/'
+    | '/owner/'
+    | '/admin/stores/$storeId'
+    | '/og/$storeId/$revision'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  TodoRouteRoute: typeof TodoRouteRouteWithChildren
+  AccountRoute: typeof AccountRoute
+  LoginRoute: typeof LoginRoute
+  PrivacyRoute: typeof PrivacyRoute
+  SavesRoute: typeof SavesRoute
+  ShareRoute: typeof ShareRoute
+  VisitsRoute: typeof VisitsRoute
+  AdminSurveysRoute: typeof AdminSurveysRoute
+  DevInstagramRoute: typeof DevInstagramRoute
+  DevMailsRoute: typeof DevMailsRoute
+  ImagesKeyRoute: typeof ImagesKeyRoute
+  MapTilesDotpmtilesRoute: typeof MapTilesDotpmtilesRoute
+  OwnerCallbackRoute: typeof OwnerCallbackRoute
+  OwnerSigninRoute: typeof OwnerSigninRoute
+  StoresStoreIdRoute: typeof StoresStoreIdRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+  OwnerIndexRoute: typeof OwnerIndexRoute
+  AdminStoresStoreIdRoute: typeof AdminStoresStoreIdRoute
+  OgStoreIdRevisionRoute: typeof OgStoreIdRevisionRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -75,47 +286,155 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/todo': {
-      id: '/todo'
-      path: '/todo'
-      fullPath: '/todo'
-      preLoaderRoute: typeof TodoRouteRouteImport
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/todo/': {
-      id: '/todo/'
-      path: '/'
-      fullPath: '/todo/'
-      preLoaderRoute: typeof TodoIndexRouteImport
-      parentRoute: typeof TodoRouteRoute
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/todo/about': {
-      id: '/todo/about'
-      path: '/about'
-      fullPath: '/todo/about'
-      preLoaderRoute: typeof TodoAboutRouteImport
-      parentRoute: typeof TodoRouteRoute
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/saves': {
+      id: '/saves'
+      path: '/saves'
+      fullPath: '/saves'
+      preLoaderRoute: typeof SavesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share': {
+      id: '/share'
+      path: '/share'
+      fullPath: '/share'
+      preLoaderRoute: typeof ShareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/visits': {
+      id: '/visits'
+      path: '/visits'
+      fullPath: '/visits'
+      preLoaderRoute: typeof VisitsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/surveys': {
+      id: '/admin/surveys'
+      path: '/admin/surveys'
+      fullPath: '/admin/surveys'
+      preLoaderRoute: typeof AdminSurveysRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/instagram': {
+      id: '/dev/instagram'
+      path: '/dev/instagram'
+      fullPath: '/dev/instagram'
+      preLoaderRoute: typeof DevInstagramRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/mails': {
+      id: '/dev/mails'
+      path: '/dev/mails'
+      fullPath: '/dev/mails'
+      preLoaderRoute: typeof DevMailsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/images/$key': {
+      id: '/images/$key'
+      path: '/images/$key'
+      fullPath: '/images/$key'
+      preLoaderRoute: typeof ImagesKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/map/tiles.pmtiles': {
+      id: '/map/tiles.pmtiles'
+      path: '/map/tiles.pmtiles'
+      fullPath: '/map/tiles.pmtiles'
+      preLoaderRoute: typeof MapTilesDotpmtilesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/owner/': {
+      id: '/owner/'
+      path: '/owner'
+      fullPath: '/owner/'
+      preLoaderRoute: typeof OwnerIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/owner/callback': {
+      id: '/owner/callback'
+      path: '/owner/callback'
+      fullPath: '/owner/callback'
+      preLoaderRoute: typeof OwnerCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/owner/signin': {
+      id: '/owner/signin'
+      path: '/owner/signin'
+      fullPath: '/owner/signin'
+      preLoaderRoute: typeof OwnerSigninRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stores/$storeId': {
+      id: '/stores/$storeId'
+      path: '/stores/$storeId'
+      fullPath: '/stores/$storeId'
+      preLoaderRoute: typeof StoresStoreIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/stores/$storeId': {
+      id: '/admin/stores/$storeId'
+      path: '/admin/stores/$storeId'
+      fullPath: '/admin/stores/$storeId'
+      preLoaderRoute: typeof AdminStoresStoreIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/og/$storeId/$revision': {
+      id: '/og/$storeId/$revision'
+      path: '/og/$storeId/$revision'
+      fullPath: '/og/$storeId/$revision'
+      preLoaderRoute: typeof OgStoreIdRevisionRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
 
-interface TodoRouteRouteChildren {
-  TodoAboutRoute: typeof TodoAboutRoute
-  TodoIndexRoute: typeof TodoIndexRoute
-}
-
-const TodoRouteRouteChildren: TodoRouteRouteChildren = {
-  TodoAboutRoute: TodoAboutRoute,
-  TodoIndexRoute: TodoIndexRoute,
-}
-
-const TodoRouteRouteWithChildren = TodoRouteRoute._addFileChildren(
-  TodoRouteRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  TodoRouteRoute: TodoRouteRouteWithChildren,
+  AccountRoute: AccountRoute,
+  LoginRoute: LoginRoute,
+  PrivacyRoute: PrivacyRoute,
+  SavesRoute: SavesRoute,
+  ShareRoute: ShareRoute,
+  VisitsRoute: VisitsRoute,
+  AdminSurveysRoute: AdminSurveysRoute,
+  DevInstagramRoute: DevInstagramRoute,
+  DevMailsRoute: DevMailsRoute,
+  ImagesKeyRoute: ImagesKeyRoute,
+  MapTilesDotpmtilesRoute: MapTilesDotpmtilesRoute,
+  OwnerCallbackRoute: OwnerCallbackRoute,
+  OwnerSigninRoute: OwnerSigninRoute,
+  StoresStoreIdRoute: StoresStoreIdRoute,
+  AdminIndexRoute: AdminIndexRoute,
+  OwnerIndexRoute: OwnerIndexRoute,
+  AdminStoresStoreIdRoute: AdminStoresStoreIdRoute,
+  OgStoreIdRevisionRoute: OgStoreIdRevisionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

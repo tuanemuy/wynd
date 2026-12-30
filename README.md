@@ -4,66 +4,62 @@
 
 設計は [`spec/index.md`](spec/index.md) にある。
 
-コードは [tanstack-start-template](https://github.com/tuanemuy/tanstack-start-template) を土台にしている。以下は、その構成と使い方の説明。
+## Architecture
 
-## Features
-
-- **TanStack Start + React 19 / RSC** — File-based routing (TanStack Router), server components as the default for data fetching, mutations driven through server functions.
-- **Interactive by default** — Server functions are only the transport; `useActionState` / `useTransition` / `useOptimistic` sit on top for instant feedback. The `/todo` route is the worked example (optimistic toggle, optimistic inline edit, optimistic list add/remove). Skipping this layer is what produces a round-trip-only, sluggish UI.
-- **Hexagonal architecture + DDD** — Enforces a one-way dependency flow `domain → application → adapters → presentation`. Side effects are confined to the boundary via port / adapter separation.
-- **Drizzle ORM + SQLite dialect** — Schema, migrations, and repositories share a single Drizzle definition. Adapter classes translate driver-specific errors into the shared error contracts.
-- **Outbox pattern** — Domain events are persisted in the same transaction as aggregate writes, then a relay publishes them to consumers. At-least-once delivery, no ordering guarantees, idempotency is the subscriber's responsibility.
-- **TypeScript / Biome / Vitest / fast-check** — Type checking with `tsc` (TypeScript 7, native compiler), lint and format via Biome, two-tier Vitest setup (unit / integration).
-- **Structured error serialization** — Each layer carries its own `kind`-tagged serialized form; presentation composes the union structurally. HTTP status mapping lives only in presentation.
-
-## Directory layout
+- **TanStack Start + React 19 / RSC** — file-based routes, server components for reading, server functions for writing.
+- **Hexagonal architecture + DDD** — `packages/core` holds the domain, the usecases and the adapters, and doesn't know the web app.
+- **Cloudflare Workers + D1 + R2** — one Worker, one database, and buckets for the images and the map. A unit of work validates its reads at commit, so usecases that run at the same time end as if they had run one after another.
+- **TypeScript / Biome / Vitest / fast-check / Playwright** — see [`docs/test.md`](docs/test.md).
 
 ```
 packages/
 └─ core/              # @repo/core — framework-free, imported as @repo/core/*
    └─ src/
-      ├─ domain/      # entities, value objects, port interfaces, domain events
-      ├─ application/ # use cases, UoW, cross-cutting ports (clock / id / logger), DTO projection
-      ├─ adapters/    # concrete port implementations (DB, workers, external services)
-      └─ lib/         # structural primitives shared by every layer (e.g. CodedError)
+      ├─ domain/      # one directory per domain, and shared/
+      ├─ application/ # usecases, container (di/), application errors
+      ├─ adapters/    # port implementations (d1/, r2/, instagram/, preview/, …)
+      └─ lib/         # primitives shared by every layer (Result, CodedError)
 apps/
 └─ web/               # @repo/web — the TanStack Start app + its configs
    ├─ app/
-   │  ├─ presentation/ # server-function entry, error responses, input validation
+   │  ├─ presentation/ # server-function helpers, error responses, input validation
    │  ├─ routes/       # TanStack Router (file-based)
    │  ├─ components/
-   │  ├─ styles/
-   │  ├─ worker/       # queue and cron handlers (relay / consumer / pruner / dlq)
+   │  ├─ styles/       # design tokens
+   │  ├─ worker/       # scheduled jobs
    │  └─ server.cloudflare.ts # server entry
-   └─ scripts/         # Wrangler config rendering
+   ├─ e2e/             # Playwright
+   └─ scripts/         # Wrangler config rendering, data of the map, places and addresses
 infra/                # cloudflare (Pulumi)
-docs/                 # implementation pattern examples + runtime guide
-spec/                 # entry point for the /spec workflow
+scripts/              # checks over the whole repo
+docs/                 # implementation patterns, runtime and storage
+spec/                 # the design
 ```
 
-For the deeper rationale, see [`AGENTS.md`](AGENTS.md), [`docs/backend_implementation_example.md`](docs/backend_implementation_example.md), and [`docs/frontend_implementation_example.md`](docs/frontend_implementation_example.md).
+The rules are in [`AGENTS.md`](AGENTS.md); the patterns in [`docs/backend_implementation_example.md`](docs/backend_implementation_example.md) and [`docs/frontend_implementation_example.md`](docs/frontend_implementation_example.md).
 
 ## Runtime
 
-Cloudflare Workers + D1 + Queues. One Worker serves HTTP, the queues and the crons.
+Cloudflare Workers + D1. One Worker serves HTTP and runs the crons.
 
-- Deploying and operating it: [`docs/runtime_cloudflare.md`](docs/runtime_cloudflare.md)
-- D1's limits: [`docs/storage_design.md`](docs/storage_design.md)
+- Releasing it for the first time, and operating it: [`docs/runtime_cloudflare.md`](docs/runtime_cloudflare.md)
+- The Meta app, for the sign-in of owners and the profiles: [`docs/meta_app.md`](docs/meta_app.md)
+- D1's limits and the unit of work: [`docs/storage_design.md`](docs/storage_design.md)
 
 ## Requirements
 
-- Node.js (the `flake.nix` / `.envrc` direnv environment is recommended)
+- Node.js 22.18 or later. `flake.nix` has it; with direnv, `cp .envrc.example .envrc`
 - pnpm
-- A Cloudflare account, only to deploy
+- To deploy, a Cloudflare account and the tools that [the release procedure](docs/runtime_cloudflare.md#はじめて公開する) lists
 
 ## Quick Start
 
-The default scripts target Cloudflare Workers + D1, run locally — no Cloudflare account is needed.
+Everything runs locally; no Cloudflare account is needed.
 
 ```bash
 pnpm install
-pnpm db:generate           # generate SQL from the Drizzle schema
-pnpm db:migrate            # apply it to the local D1
+pnpm db:migrate            # apply the migrations to the local D1
+pnpm db:seed               # optional: made-up stores
 pnpm dev                   # vite dev (workerd) on http://localhost:3000
 ```
 
@@ -74,19 +70,12 @@ pnpm build
 pnpm start
 ```
 
-Deploying and operating it: [`docs/runtime_cloudflare.md`](docs/runtime_cloudflare.md).
-
 ## Development commands
 
 ```bash
-pnpm dev                         # alias of pnpm dev:cf
-pnpm dev:cf                      # vite dev (Cloudflare / workerd)
-
-pnpm build                       # alias of pnpm build:cf
-pnpm build:cf
-
-pnpm start                       # alias of pnpm start:cf
-pnpm start:cf                    # wrangler dev over the build output
+pnpm dev                         # vite dev (Cloudflare / workerd)
+pnpm build
+pnpm start                       # wrangler dev over the build output
 
 pnpm typecheck                   # tsc (TypeScript 7 native compiler)
 pnpm lint                        # Biome lint
@@ -98,6 +87,8 @@ pnpm test                        # unit + integration
 pnpm test:unit                   # Vitest (unit)
 pnpm test:integration            # integration suite
 pnpm test:e2e                    # Playwright (Chromium, Cloudflare D1)
+pnpm test:mutation               # Stryker, over the domain
+pnpm check:testcases             # IDs of spec/testcases against the names of the tests
 ```
 
 Recommended routine after changes:
@@ -108,11 +99,11 @@ pnpm typecheck && pnpm lint:fix && pnpm format
 
 ## Database migrations
 
-No migrations are committed yet: `schema.ts` still holds the sample Todo. Generate the SQL once wynd's schema is in place, and commit it from then on.
+The migrations are in `packages/core/src/adapters/d1/migrations/` and are committed. After a change of `schema.ts`:
 
 ```bash
-pnpm db:generate                       # generate D1 SQL (alias of db:generate:cf)
-pnpm db:migrate                        # wrangler d1 migrations apply, local D1 (alias of db:migrate:cf)
+pnpm db:generate --name=<what_changes> # write the next migration, to be reviewed and committed
+pnpm db:migrate                        # apply it to the local D1
 ```
 
 For per-stage D1 migration management, see [`docs/runtime_cloudflare.md`](docs/runtime_cloudflare.md).

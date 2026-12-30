@@ -1,127 +1,114 @@
-import type {
-  UnitOfWorkContext,
-  UnitOfWorkProvider,
-} from "@repo/core/application/execution/unitOfWork";
-import type { Clock } from "@repo/core/application/ports/clock";
-import type { IdGenerator } from "@repo/core/application/ports/idGenerator";
+import { AsyncLocalStorage } from "node:async_hooks";
+import type { D1Database } from "@cloudflare/workers-types";
 import {
-  NoopRelayTrigger,
-  type RelayTrigger,
-} from "@repo/core/application/ports/relayTrigger";
-import {
-  attachEventIds,
-  type DomainEvent,
-  EventId,
-} from "@repo/core/domain/common/event";
-import type { Database } from "./client";
-import { PendingBatch } from "./pendingBatch";
-import { isOccGuardViolation, mapDbError } from "./repositories/helpers";
-import { D1OutboxRepository } from "./repositories/outboxRepository";
-import { D1TodoRepository } from "./repositories/todoRepository";
+  Conflict,
+  NestedUnitOfWork,
+  type UnitOfWork,
+} from "@repo/core/domain/shared/ports/unitOfWork";
+import { databaseError } from "./errors";
+import { Scope } from "./scope";
+
+const UNIT_OF_WORK_RETRIES = 3;
+const SINGLE_CALL_RETRIES = 20;
+
+const MAX_BACKOFF_MS = 200;
+
+// SSR and RSC load this module separately, so the store is on `globalThis`.
+const RUNNING = Symbol.for("@repo/core/runningUnitOfWork");
+const globals = globalThis as { [RUNNING]?: AsyncLocalStorage<true> };
+globals[RUNNING] ??= new AsyncLocalStorage<true>();
+const running = globals[RUNNING];
+
+function backoff(retry: number): Promise<void> {
+  const ceiling = Math.min(MAX_BACKOFF_MS, 5 * 2 ** retry);
+  return new Promise((resolve) => setTimeout(resolve, Math.random() * ceiling));
+}
+
+type Attempt<T> = { settled: true; value: T } | { settled: false };
+
+async function attempt<T>(
+  scope: Scope,
+  work: (scope: Scope) => Promise<T>,
+): Promise<Attempt<T>> {
+  let value: T;
+  try {
+    value = await work(scope);
+  } catch (error) {
+    // What `work` read may have changed between two reads, and an error drawn
+    // from such a mix is not a result.
+    if (await holdsAfter(error, scope)) throw error;
+    return { settled: false };
+  }
+  return (await scope.commit()) ? { settled: true, value } : { settled: false };
+}
+
+async function holdsAfter(thrown: unknown, scope: Scope): Promise<boolean> {
+  try {
+    return await scope.rollback();
+  } catch (failure) {
+    throw databaseError(
+      "A unit of work threw, and then its reads could not be validated",
+      new AggregateError([thrown, failure]),
+    );
+  }
+}
+
+async function runInScope<T>(
+  d1: D1Database,
+  work: (scope: Scope) => Promise<T>,
+  retries: number,
+  exhausted: () => Error,
+): Promise<T> {
+  for (let retry = 0; retry <= retries; retry += 1) {
+    if (retry > 0) await backoff(retry);
+    const result = await attempt(new Scope(d1), work);
+    if (result.settled) return result.value;
+  }
+  throw exhausted();
+}
+
+export function createUnitOfWork<Tx>(
+  d1: D1Database,
+  createTx: (scope: Scope) => Tx,
+): UnitOfWork<Tx> {
+  return {
+    run: async (work) => {
+      if (running.getStore()) {
+        throw new NestedUnitOfWork("A unit of work cannot run inside another");
+      }
+      return runInScope(
+        d1,
+        (scope) => running.run(true, () => work(createTx(scope))),
+        UNIT_OF_WORK_RETRIES,
+        () => new Conflict("Other units of work kept changing the same data"),
+      );
+    },
+  };
+}
+
+type AsyncMethods<T> = {
+  readonly [K in keyof T]: (...args: never[]) => Promise<unknown>;
+};
 
 /**
- * D1 implementation of `UnitOfWorkProvider`.
- *
- * D1 has no interactive transactions, so a `db.transaction(fn)` shape
- * is impossible. The replacement is a deferred-batch model:
- *
- *   1. The caller's `fn` runs through to completion. Reads execute
- *      immediately against `db`; writes (and outbox events) accumulate
- *      on a `PendingBatch`.
- *
- *   2. After `fn` returns, a single `db.batch()` flushes everything
- *      atomically. If the batch fails because an OCC-guarded write
- *      matched zero rows (`_occ_guard` CHECK violation), the buffer's
- *      head conflict handler throws a domain-friendly
- *      `ConflictError("OPTIMISTIC_LOCK_FAILURE")`. Other driver errors
- *      are translated through `mapDbError`.
- *
- * Read-your-write within the same UoW is unsupported by design — see
- * `D1TodoRepository` for the rationale.
- *
- * No application-level retry: D1 surfaces transient conditions
- * (`SQLITE_BUSY` / `SQLITE_LOCKED`) as connection-level errors that
- * the binding handles upstream of this adapter, and OCC mismatches
- * are caller-visible signals rather than retry candidates.
+ * The repository for use outside a unit of work: each call is a scope of its
+ * own, which sees and commits only what the call does.
  */
-export class D1UnitOfWorkProvider implements UnitOfWorkProvider {
-  constructor(
-    private readonly db: Database,
-    private readonly clock: Clock,
-    private readonly idGenerator: IdGenerator,
-    // Default to a no-op kicker for callers that leave publishing to the
-    // cron (tests, scripts). The request path passes its own trigger
-    // through `packages/core/src/application/di/serverCloudflare.ts`.
-    private readonly relayTrigger: RelayTrigger = NoopRelayTrigger,
-  ) {}
-
-  async run<T>(fn: (ctx: UnitOfWorkContext) => Promise<T>): Promise<T> {
-    const pending = new PendingBatch(this.db);
-    const collected: DomainEvent[] = [];
-
-    const todoRepository = new D1TodoRepository(
-      this.db,
-      pending,
-      this.idGenerator,
-    );
-    const outbox = new D1OutboxRepository(
-      this.db,
-      this.idGenerator,
-      this.clock,
-      pending,
-    );
-
-    const ctx: UnitOfWorkContext = {
-      todoRepository,
-      // `EventId` is minted here, on the path between domain emission
-      // and outbox persistence — keeping id generation a single
-      // application-layer concern. Domain factories return identity-less
-      // drafts; usecases never see `idGenerator`.
-      collectEvents: (drafts) => {
-        collected.push(
-          ...attachEventIds(drafts, () =>
-            EventId.create(this.idGenerator.next()),
-          ),
-        );
-      },
-    };
-
-    const result = await fn(ctx);
-
-    if (collected.length > 0) {
-      await outbox.save(collected);
-    }
-
-    if (pending.isEmpty()) {
-      // Nothing to flush — pure-read UoW. D1 rejects empty batches, so
-      // exit before calling `db.batch()`.
-      return result;
-    }
-
-    await mapDbError("Failed to commit unit of work", async () => {
-      try {
-        await this.db.batch(pending.build());
-      } catch (error) {
-        if (isOccGuardViolation(error)) {
-          const handler = await pending.resolveConflictHandler();
-          // Defensive: a guard violation without a registered handler
-          // would mean the batch carried an `_occ_guard` statement
-          // without an `addOcc` registration — i.e. the buffer was
-          // built incorrectly. Throw the original error so the bug is
-          // not swallowed.
-          if (handler) handler();
-        }
-        throw error;
-      }
-    });
-
-    // Post-commit only — kicking before the batch resolves would race
-    // the relay against rows that may roll back. The kicker is
-    // fire-and-forget; failures here do not affect usecase semantics.
-    if (collected.length > 0) {
-      this.relayTrigger.kick();
-    }
-
-    return result;
-  }
+export function createRepository<T extends AsyncMethods<T>>(
+  d1: D1Database,
+  create: (scope: Scope) => T,
+): T {
+  const methods = Object.keys(create(new Scope(d1))) as (keyof T)[];
+  return Object.fromEntries(
+    methods.map((method) => [
+      method,
+      (...args: never[]) =>
+        runInScope(
+          d1,
+          (scope) => create(scope)[method](...args),
+          SINGLE_CALL_RETRIES,
+          () => databaseError("Other writes kept changing the same data"),
+        ),
+    ]),
+  ) as T;
 }

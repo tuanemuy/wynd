@@ -3,19 +3,6 @@ import {
   type SerializedError,
 } from "@/presentation/errorResponse";
 
-function renderConflictMessage(code: string | null): string {
-  switch (code) {
-    case "OPTIMISTIC_LOCK_FAILURE":
-      return "他の操作と競合しました。もう一度お試しください";
-    case "UNIQUE_VIOLATION":
-      return "すでに登録されています";
-    case "FOREIGN_KEY_VIOLATION":
-      return "依存関係があるため操作できません";
-    default:
-      return "他の操作と競合しました。もう一度お試しください";
-  }
-}
-
 function formatFieldErrors(
   fieldErrors: Readonly<Record<string, readonly string[]>>,
 ): string | null {
@@ -30,12 +17,6 @@ function formatFieldErrors(
 
 export function displayError(error: SerializedError): string {
   switch (error.kind) {
-    case "business":
-      return error.message;
-    case "notFound":
-      return "対象が見つかりません";
-    case "conflict":
-      return renderConflictMessage(error.code);
     case "unauthorized":
       return "認証が必要です";
     case "forbidden":

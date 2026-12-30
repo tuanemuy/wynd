@@ -1,5 +1,5 @@
 import { getContainer } from "@repo/core/application/di/containerStore";
-import type { RequestContainer } from "@repo/core/application/di/types";
+import type { Container } from "@repo/core/application/di/types";
 
 /**
  * Loads the DI container + a usecase module in parallel. The module
@@ -9,7 +9,7 @@ import type { RequestContainer } from "@repo/core/application/di/types";
  */
 export async function loadServerDeps<TModule>(
   loadModule: () => Promise<TModule>,
-): Promise<{ container: RequestContainer; module: TModule }> {
+): Promise<{ container: Container; module: TModule }> {
   const [container, module] = await Promise.all([getContainer(), loadModule()]);
   return { container, module };
 }
@@ -26,7 +26,7 @@ export function serverData<
 >(
   loadModule: () => Promise<TModule>,
   run: (
-    ctx: { container: RequestContainer },
+    ctx: { container: Container },
     module: TModule,
     ...args: TArgs
   ) => Promise<TResult>,

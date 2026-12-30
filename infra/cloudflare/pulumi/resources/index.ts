@@ -8,10 +8,9 @@ const appHostname = config.require("appHostname");
 const appUrl = config.require("appUrl");
 const prefix = config.require("resourcePrefix");
 
-const zone = new cloudflare.Zone("zone", {
-  accountId,
-  zone: zoneName,
-});
+// The domain also serves other sites and mail, so it is not managed here: a
+// stack that owned it would take all of it down with itself.
+const zone = cloudflare.getZoneOutput({ accountId, name: zoneName });
 
 const db = new cloudflare.D1Database(
   "db",
@@ -23,21 +22,28 @@ const db = new cloudflare.D1Database(
   { protect: true },
 );
 
-const eventsQueue = new cloudflare.Queue("events", {
+const images = new cloudflare.R2Bucket(
+  "images",
+  {
+    accountId,
+    name: `${prefix}-images`,
+  },
+  // The photos exist nowhere else — refuse accidental destroy.
+  { protect: true },
+);
+
+// Holds only a copy of the map data, so it may be destroyed.
+const map = new cloudflare.R2Bucket("map", {
   accountId,
-  name: `${prefix}-events`,
+  name: `${prefix}-map`,
 });
 
-const dlqQueue = new cloudflare.Queue("dlq", {
-  accountId,
-  name: `${prefix}-events-dlq`,
-});
-
+export const exportedAccountId = accountId;
 export const zoneId = zone.id;
 export const databaseId = db.id;
 export const databaseName = db.name;
-export const eventsQueueName = eventsQueue.name;
-export const dlqQueueName = dlqQueue.name;
+export const imagesBucketName = images.name;
+export const mapBucketName = map.name;
 export const exportedAppUrl = appUrl;
 export const exportedAppHostname = appHostname;
 export const exportedPrefix = prefix;

@@ -11,6 +11,9 @@ import { useRouter } from "@tanstack/react-router";
  * data, and the change would blink off until the refresh lands. `sync` makes
  * the reload blocking, so the promise resolves only after the fresh loader data
  * has been committed and rendered. Navigation keeps stale-while-revalidate.
+ *
+ * A failed screen loads again with it too: after a background refresh, its error
+ * boundary would have been reset before the new data, and show the failure on.
  */
 export function useReconcile(): () => Promise<void> {
   const router = useRouter();

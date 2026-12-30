@@ -1,5 +1,5 @@
 import { installContainerStore } from "@repo/core/application/di/containerStore";
-import type { RequestContainer } from "@repo/core/application/di/types";
+import type { Container } from "@repo/core/application/di/types";
 import { beforeAll, describe, expect, it } from "vitest";
 import { startInstance } from "../start";
 
@@ -10,10 +10,11 @@ const INTERNAL_URL = "http://127.0.0.1:3000/_serverFn/id";
 async function send(
   headers: Record<string, string>,
   handlerType: "serverFn" | "router" = "serverFn",
+  index = 0,
 ): Promise<number> {
   const { requestMiddleware = [] } = await startInstance.getOptions();
   const passed = new Response("passed");
-  const run = requestMiddleware[0]?.options.server as unknown as (
+  const run = requestMiddleware[index]?.options.server as unknown as (
     ctx: unknown,
   ) => Promise<Response>;
   const response = await run({
@@ -27,8 +28,7 @@ async function send(
 describe("start CSRF middleware", () => {
   beforeAll(() => {
     installContainerStore({
-      getStore: () =>
-        ({ config: { appUrl: `${PUBLIC_URL}/` } }) as RequestContainer,
+      getStore: () => ({ config: { appUrl: `${PUBLIC_URL}/` } }) as Container,
     });
   });
 
@@ -44,5 +44,22 @@ describe("start CSRF middleware", () => {
 
   it("leaves page requests alone", async () => {
     expect(await send({ "Sec-Fetch-Site": "cross-site" }, "router")).toBe(200);
+  });
+});
+
+describe("start body limit", () => {
+  const LARGEST_PHOTO = 10 * 2 ** 20;
+  it.each([
+    ["a form with the largest photo", LARGEST_PHOTO + 1000, 200],
+    ["the limit", LARGEST_PHOTO + 65536, 200],
+    ["more than the limit", LARGEST_PHOTO + 65537, 413],
+  ])("answers a body of %s", async (_name, size, status) => {
+    expect(await send({ "Content-Length": String(size) }, "serverFn", 1)).toBe(
+      status,
+    );
+  });
+
+  it("lets a request without a body pass", async () => {
+    expect(await send({}, "router", 1)).toBe(200);
   });
 });

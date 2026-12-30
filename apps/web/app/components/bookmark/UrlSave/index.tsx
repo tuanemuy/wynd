@@ -1,0 +1,306 @@
+"use client";
+
+import { useNavigate, useRouter } from "@tanstack/react-router";
+import {
+  type ReactNode,
+  startTransition,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { readLastRange } from "@/components/explore/lastRange";
+import {
+  accountOf,
+  isPublic,
+  type SavedStore,
+  titleOf,
+} from "@/components/saves/display";
+import { StoreThumbnail } from "@/components/store/StoreThumbnail";
+import { buttonClass } from "@/components/ui/Button";
+import { ClockIcon } from "@/components/ui/icons";
+import { Sheet } from "@/components/ui/Sheet";
+import { TextField } from "@/components/ui/TextField";
+import { Toast } from "@/components/ui/Toast";
+import { isAppServerError } from "@/presentation/errorResponse";
+import { useReconcile } from "@/presentation/reconcile";
+import { saveStoreByUrlFn } from "../action";
+import { useNoticeBoard } from "../NoticeBoard";
+import { SAVED_PRIVATELY } from "../notice";
+import { sendRecord } from "../sendRecord";
+
+/** Longer than the lookups may take. The save may still have been made. */
+const TIMEOUT_MS = 45_000;
+
+const FAILURES = {
+  unreachable: "通信できません。入力内容は残っています。",
+  refused: "保存できませんでした。入力内容は残っています。",
+  tooMany: "続けて保存できません。少し待ってお試しください。",
+} as const;
+
+type State =
+  | Readonly<{ kind: "input" | "invalid" }>
+  | Readonly<{ kind: "failed"; message: string | null }>
+  | Readonly<{ kind: "saved"; storeId: string; store: SavedStore }>
+  | Readonly<{ kind: "refused"; link: string }>;
+
+/** Saves a store by the URL of its account or site, over the screen. */
+export function UrlSave({
+  open,
+  initialUrl,
+  onClose,
+}: {
+  open: boolean;
+  initialUrl: string;
+  onClose: () => Promise<unknown>;
+}) {
+  const [state, setState] = useState<State>({ kind: "input" });
+  const [values, setValues] = useState({
+    url: initialUrl,
+    name: "",
+    address: "",
+  });
+  const [saving, startSaving] = useTransition();
+  const urlField = useRef<HTMLInputElement>(null);
+  const sending = useRef(false);
+  const reconcile = useReconcile();
+  const navigate = useNavigate();
+  const router = useRouter();
+  const showNotice = useNoticeBoard();
+
+  const openStore = async (
+    storeId: string,
+    hasPage: boolean,
+    /** Its place in the saves, where a new one is the first. */
+    hash?: string,
+  ) => {
+    await onClose();
+    if (hasPage) {
+      await navigate({ to: "/stores/$storeId", params: { storeId } });
+    } else {
+      await navigate({ to: "/saves", ...(hash ? { hash } : {}) });
+      // The router does nothing for a URL that is already open.
+      if (hash) document.getElementById(hash)?.scrollIntoView();
+    }
+  };
+  const openNearby = async () => {
+    await onClose();
+    if (router.state.location.pathname !== "/") await navigate({ to: "/" });
+  };
+
+  /** What comes after an await is no longer part of its transition. */
+  const show = (next: State) => startTransition(() => setState(next));
+
+  const send = async () => {
+    const data = { ...values, near: readLastRange()?.center ?? null };
+    const result = await sendRecord(() =>
+      saveStoreByUrlFn({ data, signal: AbortSignal.timeout(TIMEOUT_MS) }),
+    ).catch((error: unknown) => {
+      console.error(error);
+      return {
+        kind: isAppServerError(error) ? "Failed" : "Unreachable",
+      } as const;
+    });
+    switch (result.kind) {
+      case "Saved":
+        await reconcile();
+        await openStore(result.storeId, result.isPublic);
+        if (!result.isPublic) showNotice(SAVED_PRIVATELY);
+        return;
+      case "AlreadySaved": {
+        const { storeId, isPublic: hasPage, store } = result;
+        if (store) return show({ kind: "saved", storeId, store });
+        return openStore(storeId, hasPage, storeId);
+      }
+      case "NotSavable":
+        return show({ kind: "refused", link: result.link });
+      case "InvalidUrl":
+        show({ kind: "invalid" });
+        return urlField.current?.focus();
+      case "TooManyGuests":
+      case "TooManyIntakes":
+        return show({ kind: "failed", message: FAILURES.tooMany });
+      case "Unreachable":
+        return show({ kind: "failed", message: FAILURES.unreachable });
+      default:
+        return show({ kind: "failed", message: FAILURES.refused });
+    }
+  };
+  const submit = () => {
+    // Two events can come before the button shows that it is busy.
+    if (sending.current || values.url.trim() === "") return;
+    sending.current = true;
+    startSaving(async () => {
+      await send();
+      sending.current = false;
+    });
+  };
+
+  switch (state.kind) {
+    case "saved": {
+      const { store, storeId } = state;
+      const hasPage = isPublic(store);
+      return (
+        <Sheet
+          open={open}
+          title="すでに保存済みです"
+          announced
+          onClose={onClose}
+        >
+          <Outcome
+            store={store}
+            label="保存済み"
+            name={titleOf(store)}
+            link={store.link}
+            text="保存した日やメモはそのままです。"
+            action={hasPage ? "お店のページを開く" : "保存を見る"}
+            onAction={() => openStore(storeId, hasPage, storeId)}
+          />
+        </Sheet>
+      );
+    }
+    case "refused":
+      return (
+        <Sheet
+          open={open}
+          title="保存できません"
+          announced
+          onClose={openNearby}
+        >
+          <Outcome
+            store={null}
+            label="掲載終了"
+            name={
+              values.name.trim() || titleOf({ name: null, link: state.link })
+            }
+            link={state.link}
+            text="掲載が終了したお店は、新しく保存できません。"
+            action="周辺に戻る"
+            onAction={openNearby}
+          />
+        </Sheet>
+      );
+  }
+
+  const invalid = state.kind === "invalid";
+  const field = (name: keyof typeof values) => ({
+    value: values[name],
+    onChange: (value: string) => {
+      setValues((previous) => ({ ...previous, [name]: value }));
+      if (invalid && name === "url") setState({ kind: "input" });
+    },
+    readOnly: saving,
+  });
+
+  return (
+    <Sheet
+      open={open}
+      title="URLで保存"
+      look="form"
+      locked={saving}
+      onClose={onClose}
+    >
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+        className="mt-[18px] flex flex-col"
+      >
+        <TextField
+          {...field("url")}
+          className="h-[121px]"
+          ref={urlField}
+          label="お店のSNS・サイトのURL"
+          placeholder="https://"
+          inputMode="url"
+          error={
+            invalid ? "お店の公式SNSかサイトのURLを入力してください。" : null
+          }
+          note="地図や口コミサイトのURLは使えません。"
+        />
+        <TextField
+          {...field("name")}
+          className="h-[99px]"
+          label="店名（任意）"
+          placeholder="お店の名前"
+        />
+        <TextField
+          {...field("address")}
+          className="h-[99px]"
+          label="住所（任意）"
+          placeholder="都道府県・市区町村・番地"
+        />
+        <button
+          type="submit"
+          disabled={values.url.trim() === ""}
+          aria-busy={saving}
+          className={`${buttonClass("primary")} mt-6 gap-2 disabled:pointer-events-none disabled:bg-line disabled:text-muted`}
+        >
+          {saving ? (
+            <>
+              <ClockIcon />
+              保存中…
+            </>
+          ) : state.kind === "failed" ? (
+            "もう一度保存する"
+          ) : (
+            "保存する"
+          )}
+        </button>
+      </form>
+      <Toast
+        message={state.kind === "failed" && !saving ? state.message : null}
+        onAction={() => setState({ kind: "failed", message: null })}
+        place="overForm"
+      />
+    </Sheet>
+  );
+}
+
+/** What there is to know of the store when nothing new was saved. */
+function Outcome({
+  store,
+  label,
+  name,
+  link,
+  text,
+  action,
+  onAction,
+}: {
+  /** `null` for a store that the user may not see. */
+  store: SavedStore | null;
+  label: string;
+  name: string;
+  link: string;
+  text: string;
+  action: string;
+  onAction: () => void;
+}): ReactNode {
+  return (
+    <div className="mt-4 space-y-4">
+      <div className="flex min-h-[104px] items-center gap-3 rounded-16 bg-surface p-3">
+        <StoreThumbnail
+          category={store?.category ?? "other"}
+          iconUrl={store?.iconUrl ?? null}
+          photoUrl={store?.photoUrl ?? null}
+        />
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <p className="text-caption text-muted">{label}</p>
+          <p className="mt-1 line-clamp-2 text-section">{name}</p>
+          <p className="mt-1 line-clamp-1 text-control text-muted">
+            {accountOf(link)}
+          </p>
+        </div>
+      </div>
+      <p className="text-body text-muted">{text}</p>
+      <button
+        type="button"
+        onClick={onAction}
+        className={buttonClass("primary")}
+      >
+        {action}
+      </button>
+    </div>
+  );
+}

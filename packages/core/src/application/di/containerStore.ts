@@ -2,10 +2,10 @@
 // the store handle lives on a `Symbol.for(...)`-keyed slot of
 // `globalThis` to keep both envs in sync. No node-only imports here —
 // server-fn dynamic imports traverse this module into the client graph.
-import type { RequestContainer } from "./types";
+import type { Container } from "./types";
 
 export type ContainerStore = Readonly<{
-  getStore(): RequestContainer | undefined;
+  getStore(): Container | undefined;
 }>;
 
 const STORE_SYMBOL: unique symbol = Symbol.for(
@@ -30,12 +30,12 @@ export function getInstalledStore(): ContainerStore | undefined {
  * Resolve the request-scoped container. The store is installed by the
  * server entry (`apps/web/app/server.cloudflare.ts`) at module load.
  *
- * Returns `Promise<RequestContainer>` so call sites can `await` it
+ * Returns `Promise<Container>` so call sites can `await` it
  * symmetrically with other async setup. Throws if the store is not
  * installed or the call is outside a request scope — both indicate a
  * wiring bug, not a recoverable runtime error.
  */
-export function getContainer(): Promise<RequestContainer> {
+export function getContainer(): Promise<Container> {
   const store = getInstalledStore();
   if (!store) {
     throw new Error(

@@ -1,6 +1,6 @@
 config:
   wynd-cf-resources:accountId: REPLACE_WITH_CF_ACCOUNT_ID
-  wynd-cf-resources:zoneName: example.com
-  wynd-cf-resources:appHostname: app.example.com
-  wynd-cf-resources:appUrl: https://app.example.com
+  wynd-cf-resources:zoneName: maku-ja.com
+  wynd-cf-resources:appHostname: wynd.maku-ja.com
+  wynd-cf-resources:appUrl: https://wynd.maku-ja.com
   wynd-cf-resources:resourcePrefix: wynd-production

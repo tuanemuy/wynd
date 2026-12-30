@@ -1,0 +1,34 @@
+wynd データとフォントの出典 / Sources of the data and the fonts
+
+地図 / Map
+  Protomaps  https://protomaps.com
+  © OpenStreetMap contributors  https://www.openstreetmap.org/copyright
+  Available under the Open Database License (ODbL)  https://opendatacommons.org/licenses/odbl/
+
+店・住所・地名・駅 / Places, addresses, areas and stations
+  © OpenStreetMap contributors, Overture Maps Foundation  https://overturemaps.org
+  wynd selected the data of Japan and changed its form.
+
+  店 / Places
+    Community Data License Agreement – Permissive 2.0  https://cdla.dev/permissive-2-0/
+      Meta, Microsoft and other contributors to Overture Maps
+    Apache License 2.0  https://www.apache.org/licenses/LICENSE-2.0
+      Foursquare Open Source Places  https://opensource.foursquare.com/os-places/
+      Copyright 2024 Foursquare Labs, Inc. All rights reserved.
+    CC0 1.0  https://creativecommons.org/publicdomain/zero/1.0/
+      All The Places  https://www.alltheplaces.xyz
+
+  住所 / Addresses
+    出典：国土交通省の位置参照情報を加工して作成（OpenAddresses・Overture Mapsによる配布）
+    Creative Commons Attribution 4.0  https://creativecommons.org/licenses/by/4.0/
+
+  地名・駅 / Areas and stations
+    © OpenStreetMap contributors
+    Available under the Open Database License (ODbL)  https://opendatacommons.org/licenses/odbl/
+
+フォント / Fonts
+  Noto Sans JP, Noto Sans SC, Noto Sans KR: Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+  Noto Sans: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+  Noto Sans Thai: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai)
+  Manrope: Copyright 2018 The Manrope Project Authors (https://github.com/googlefonts/manrope)
+  SIL Open Font License 1.1  https://openfontlicense.org

@@ -1,0 +1,4 @@
+# Keeps `index.mjs` from finding `../wrangler.toml`, whose `[assets]` needs a
+# build. The bindings of that file are passed by `index.mjs`.
+name = "wynd-seed"
+main = "worker.ts"

@@ -1,0 +1,70 @@
+/** What an address tells of where a store is, for the screens and the preview images. */
+
+const POSTAL_CODE = /^〒?\s*\d{3}-?\d{4}\s*/;
+const PREFECTURE = /^(?:東京都|北海道|(?:京都|大阪)府|.{2,3}県)/;
+
+/** Cities with wards. */
+const DESIGNATED =
+  "札幌|仙台|さいたま|千葉|横浜|川崎|相模原|新潟|静岡|浜松|名古屋|京都|大阪|堺|神戸|岡山|広島|北九州|福岡|熊本";
+
+// Names that hold a 市, 区, 町, 村 or 郡 themselves come before the general
+// forms. `area.test.ts` has all municipalities.
+const CITY =
+  "(?:四日市|廿日市|野々市|市川|市原|大和郡山|郡山|郡上|小郡|蒲郡|十日町|大町|町田|村上|村山|東村山|武蔵村山|田村|大村|羽村|(?!(?:余|高|上|下)市)[^市区町村郡]+)市";
+const DISTRICT = "(?:高市|余市|(?:東|西|北)村山|田村|[^市区町村郡]+)郡";
+const WARD = "(?:中村|[^市区町村]{1,4})区";
+const TOWN =
+  "(?:市川三郷町|市川町|余市町|上市町|下市町|玉村町|大町町|村田町|上郡町|[^町村]+[町村])";
+
+const MUNICIPALITY = new RegExp(
+  `^(?:${[
+    `(?<city>(?:${DESIGNATED})市)(?<ward>${WARD})`,
+    `(?<only>${CITY}|${WARD})`,
+    `(?<district>${DISTRICT})?(?<town>${TOWN})`,
+  ].join("|")})`,
+);
+
+/**
+ * What the start of an address without its prefecture tells of the
+ * municipality: ["京都市", "中京区"], ["高市郡", "明日香村"] or ["渋谷区"].
+ */
+export function municipalityParts(local: string): readonly string[] {
+  const { city, ward, only, district, town } =
+    MUNICIPALITY.exec(local)?.groups ?? {};
+  return [city, ward, only, district, town].filter(
+    (part) => part !== undefined,
+  );
+}
+
+const withoutPrefecture = (address: string) =>
+  address.normalize("NFKC").replace(POSTAL_CODE, "").replace(PREFECTURE, "");
+
+/** "京都市中京区", or `null` when the address does not show one. */
+export function municipalityOf(address: string): string | null {
+  return municipalityParts(withoutPrefecture(address)).join("") || null;
+}
+
+/**
+ * The municipality and the neighborhood of an address, as far as it shows them:
+ * "京都市中京区 木屋町通三条下る".
+ */
+export function placeNameOf(address: string): string | null {
+  return (
+    [municipalityOf(address), areaOf(address)]
+      .filter((part) => part !== null)
+      .join(" ") || null
+  );
+}
+
+/**
+ * The neighborhood in an address, for the short places where the whole address
+ * does not fit: "京都府京都市中京区木屋町通三条下る12" gives "木屋町通三条下る".
+ * `null` when the address does not show one.
+ */
+export function areaOf(address: string): string | null {
+  const local = withoutPrefecture(address);
+  const municipality = municipalityParts(local).join("");
+  if (municipality === "") return null;
+  const rest = local.slice(municipality.length);
+  return rest.trim().split(/[\s\d]/)[0] || null;
+}

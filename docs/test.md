@@ -1,16 +1,26 @@
 # Testing
 
-Tests are classified along two axes: **layer × purpose**. By separating a fast unit layer from an integration layer that verifies concurrent / OCC behavior against a real DB, we keep the day-to-day development loop light while continuously covering adapter pitfalls.
+Tests are classified along two axes: **layer × purpose**. A fast unit layer covers what is pure, and an integration layer checks the storage and its concurrency against a real D1.
+
+## Test cases of the spec
+
+Each row of `spec/testcases/` has one test whose name contains its ID:
+
+```ts
+it("TC-ports-saveRepository-05 refuses a second save of the same pair", async () => {
+```
+
+- Implement the precondition, the operation and the expectation of the row as they are written. When a row looks wrong, change the spec first.
+- The ID goes in the name of the test, not of the `describe`. A row has one test, and further cases are tests without an ID.
+- `pnpm check:testcases` lists the rows without a test, the IDs in several tests, and the IDs the spec doesn't have. `it.skip` and `it.todo` don't count. Give the start of the IDs to check a part: `pnpm check:testcases TC-ports-clock TC-store-claimStore`.
 
 ## Test layer classification
 
 ### Unit (`pnpm test:unit`)
 
-- **Targets**: domain-layer + application-layer logic (the pure parts).
-- **Dependencies**: the only fakes kept on hand are the two under `packages/core/src/application/__tests__/fakes/`: `FakeIdGenerator` (a deterministic UUIDv7 stream) and `FakeLogger` (a recording Logger). `Clock` can simply be passed to the usecase as a freestanding `now: Date`, and repository-style fakes are intentionally absent (the judgment being that imitating transaction / OCC with an in-memory fake is no substitute for integration). We don't aim to exhaustively cover application-layer logic with fakes; behavior verification is pushed onto integration tests.
-- **Aim**: invariants of the domain layer (value object / entity / events decoding), error-code branching, and the behavior of application-layer helpers like `pruneOutbox()`.
-- **Speed**: a few to a dozen-or-so milliseconds. Vitest's `--exclude '**/*.integration.test.ts'` skips integration.
-- **Naming**: `**/__tests__/<target>.test.ts` (e.g. `entity.test.ts`, `eventDecoders.test.ts`, `outboxPrune.test.ts`).
+- **Targets**: the pure parts: value objects, entities, domain services, and the scripts.
+- **Dependencies**: none. Pass the time and the ids as values.
+- **Naming**: `**/__tests__/<target>.test.ts`.
 
 ### Component (part of `pnpm test:unit`)
 
@@ -21,44 +31,29 @@ Tests are classified along two axes: **layer × purpose**. By separating a fast 
 
 ### Integration (`pnpm test:integration`)
 
-- **Targets**: the Drizzle SQLite adapter implementation, adapter × application integration, concurrent / OCC (optimistic concurrency control) scenarios, and outbox poll / dispatch behavior.
-- **Dependencies**: real SQLite, through an in-memory Miniflare D1 binding.
-- **Aim**: realistically verify batch rollback, write contention (`SQLITE_BUSY`), `OptimisticLockFailure`, and the outbox's `claimPending` / `finalize`.
-- **Speed**: roughly 10× unit. Day to day you run `pnpm test:unit`, and run `pnpm test:integration` when you touch an adapter or before a PR.
-- **Naming**: `**/__tests__/<target>.integration.test.ts` (e.g. `todo.integration.test.ts`, `todoRepository.integration.test.ts`, `outboxRepository.integration.test.ts`).
+- **Targets**: repositories, units of work, usecases, and the Worker.
+- **Dependencies**: a Workers isolate with an in-memory Miniflare D1, through `@cloudflare/vitest-plugin` (`vitest.config.integration.ts`). `packages/core/src/adapters/d1/__tests__/setup.ts` applies the committed migrations and empties the tables before each test. The plugin's Miniflare needs Node 22.19 or newer, above the `engines` floor the app runs on.
+- **Naming**: `**/__tests__/<target>.integration.test.ts`.
 
 ### Property-based (fast-check)
 
-- **Targets**: value-object invariants, entity state transitions, and edge cases that fail under random input.
-- **Dependencies**: `fast-check` (devDependency).
-- **Aim**: automatically verify properties such as "if the post-trim length is 1-140 it is always accepted", "`complete` → `reopen` returns to the original active state", and "change status is idempotent for the same input" over hundreds of samples.
-- **When to use**: boundary values (TitleEmpty / TitleTooLong), state transitions (active ⇄ completed), invariants (monotonic increase of `version`). Keep custom arbitraries to the bare minimum, and use combinations of `fc.string()` / `fc.integer()` for anything that can be written that way.
-- **Naming**: `**/__tests__/<target>.property.test.ts` (e.g. `valueObject.property.test.ts`, `entity.property.test.ts`).
+- **Targets**: what has to hold for any input or any sequence of operations.
+- **Naming**: `**/__tests__/<target>.property.test.ts`, or `<target>.property.integration.test.ts` when it needs D1.
 
 ### E2E (`pnpm test:e2e`)
 
-- **Targets**: the mutation and streaming promises in the Frontend section of `AGENTS.md`, checked in Chromium against the Cloudflare D1 build.
-- **Dependencies**: Playwright Test. The script builds the app, migrates a fresh local D1 under `apps/web/.wrangler/e2e`, and serves the build output with `wrangler dev`. Install the browser once with `pnpm --filter @repo/web exec playwright install chromium`.
+- **Targets**: one happy path per scenario, and the promises of the frontend patterns (`docs/frontend_implementation_example.md`), checked in Chromium against the Cloudflare D1 build.
+- **Dependencies**: Playwright Test. The script builds the app, migrates a fresh local D1 under `apps/web/.wrangler/e2e`, fills it with `pnpm db:seed`, and serves the build output with `wrangler dev`. Install the browser once with `pnpm --filter @repo/web exec playwright install chromium`, or name an installed one with `PLAYWRIGHT_CHROMIUM_PATH`.
 - **Naming**: `apps/web/e2e/<feature>/<target>.spec.ts`. See the "E2E policy" section for what belongs here.
 
-## Fake policy
+## Integration policy
 
-Currently the following two are the only fakes kept under `packages/core/src/application/__tests__/fakes/`:
-
-- **`FakeIdGenerator`** — returns deterministic ids by embedding a counter into a UUIDv7 template. The output is shaped to pass the adapter-side rehydration check (`IdGenerator.parse`), so it won't fail format checks even in round-trip tests through storage. The starting number can be fixed via `seed`, and the prefix is set to `f0...` so that generated ids sort after the test's outbox rows (they come after the test-fixed `01950000-...` series when sorting by `(createdAt, id)`).
-- **`FakeLogger`** — merely records each `info` / `warn` / `error` call into an `entries` array. Use `byLevel("error")` to extract them and assert on the observability behavior of the relay worker / usecase.
-
-Fakes for repositories, the UoW, and the Clock are intentionally not kept.
-
-- Even if you fake repositories / the UoW in-memory, you can't reproduce the essential adapter-derived behaviors like atomic batches, write contention (`SQLITE_BUSY`), or `OptimisticLockFailure`. Logic tests for application services are better done at the integration layer (real SQLite), where they cover actual harm.
-- `Clock` is just a `() => Date`, so it's enough to construct a constant like `new Date(0)` within a test and pass it to the usecase / domain. There's no need to fake it as a port object.
-
-## Real DB test (integration) policy
-
-- `pnpm test:integration:cf` runs D1/application/Cloudflare-worker tests against a **Workers isolate + Miniflare D1 binding** via `@cloudflare/vitest-plugin`. `vitest.config.integration.ts` handles the pool configuration, and `packages/core/src/adapters/d1/__tests__/setup.ts` handles applying migrations and the `beforeEach` TRUNCATE. The plugin's miniflare needs Node 22.19 or newer, above the `engines` floor the app runs on.
-- `setupTestContainer()` (`packages/core/src/application/__tests__/helpers.ts`) returns a production-equivalent, D1-backed container from `env.DB`. Cross-test state cleanup is handled by the global setup, so the helper is just a factory + getter.
-- File names are `*.integration.test.ts`. The `unit` project in `vitest.config.ts` excludes this pattern.
-- When writing tests that are conscious of concurrent / OCC, use patterns such as firing `run` simultaneously with `Promise.all` and observing `OptimisticLockFailure`. In D1's deferred-batch UoW, a race branches such that one side hits a CHECK violation on `_occ_guard` and the other gets an empty batch, so keep assertions loose enough to pass under either failure shape for stability.
+- Build data with the functions of `packages/core/src/adapters/d1/__tests__/fixtures.ts` (`publishedStore`, `save`, `member`, …). They make version 1 of a valid entity; pass only what the test is about.
+- There are no fakes of repositories or units of work. An in-memory imitation does not reproduce the rollback and the contention that these tests are for.
+- **Concurrency**: start both calls with `Promise.all`, and assert what must hold whichever comes first. The `race` fixture tells which one succeeded. To fix the interleaving, wrap `env.DB` so that another write goes in right before the commit, as `committingAfter` in `scope.integration.test.ts` does.
+- Write the test cases of a port that also has a fake as a function in `__tests__/<port>Contract.ts`, and run it for the adapter and for the fake (`placeDirectoryContract.ts`).
+- A failure is part of the contract: check that nothing was written, not only the error.
+- An FK violation makes workerd print `internal error` lines. They belong to the test that provokes it.
 
 ## Component test policy
 
@@ -71,21 +66,20 @@ Fakes for repositories, the UoW, and the Clock are intentionally not kept.
 
 - Write an E2E test only for a promise of a frontend pattern, or for one happy path per scenario category. Branches, validation, and which error is shown belong to component, unit, and integration tests.
 - Keep the E2E job on a PR within 5 minutes. When it goes over, apply these in order: shard it; run only `@smoke` tests on PRs and the full suite after merge or on a schedule; remove tests.
-- A test that passes only on retry is flaky: open an issue for it and quarantine it with `test.fixme` until it is fixed.
+- A test that passes only on retry is flaky: find the cause and fix it. Don't skip it.
 - Create delays and failures with `page.route`, never with a fixed wait. Record states that last only a moment with a `MutationObserver`; `expect(locator)` retries and misses them.
-- All tests share one list and run in parallel. Give each todo a unique title, and don't assert on the `Todos (n)` count or the order.
+- All tests share one database and run in parallel. Give the data of each test unique names, and don't assert on the count or the order of a list others write to.
 
-## Property-based policy
+## Property tests on D1
 
-- fast-check is adopted mainly to verify **boundary values + invariants**.
-- It's useful for property checks such as each domain value-object factory, entity state transitions (`complete` → `reopen` returns to the active state, the idempotency where repeating `rename` with the same value doesn't increment version, etc.), and the idempotency of set-style usecases.
-- Before writing a custom arbitrary, consider whether existing `fc.string()` / `fc.integer()` plus `filter` suffice. Don't make the domain overly dependent on fast-check.
+`packages/core/src/adapters/d1/__tests__/unitOfWork.property.integration.test.ts` runs random units of work against D1 and compares them with a `Map`: one after another, and two at once, which must end like one order or the other. It also makes calls at once inside a scope, with the answers of D1 arriving in random order (`fc.scheduler`): `work` runs once, and some order of the calls explains every result and what is stored.
 
-## Timeout / flakiness
+- **Cleanup**: the global `beforeEach` runs once per test, not once per fast-check run. Delete the rows in `asyncProperty(...).beforeEach(...)`.
+- **Run count**: `FC_NUM_RUNS` sets it. The default is 100, and `.github/workflows/nightly.yml` uses 1000.
 
-- The configs currently use Vitest's default timeouts. Unit tests finish in a few hundred milliseconds; if an integration test needs a longer ceiling, set it in the integration config rather than slowing the unit suite.
-- The exception is `vitest.config.integration.ts`, which raises the timeout to 120 s, for property tests with a large run count.
-- No adapter retries.
+```bash
+FC_NUM_RUNS=1000 pnpm test:integration property.integration
+```
 
 ## Commands
 
@@ -94,36 +88,16 @@ Fakes for repositories, the UoW, and the Clock are intentionally not kept.
 | Unit + integration | `pnpm test` |
 | Unit only | `pnpm test:unit` |
 | Integration only | `pnpm test:integration` |
+| One integration file | `pnpm test:integration storeRepository` |
 | E2E (not part of `pnpm test`) | `pnpm test:e2e` |
 | Mutation (not part of `pnpm test`) | `pnpm test:mutation` |
-| Todo application unit tests | `pnpm exec vitest run packages/core/src/application/todo` |
-| Todo domain unit tests | `pnpm exec vitest run packages/core/src/domain/todo` |
-
-## Coverage
-
-Coverage numbers are not enforced. Rules of thumb:
-
-- **Domain**: aim for ~100%. Logic is local and easy to fully cover, and a missing test translates directly into a broken invariant.
-- **Application + Adapter (integration)**: per "representative path". Provide at least one for each route, such as OCC success / OCC failure, same-tx placement of the outbox, per-row isolation of relay-worker decode failures, and the race of a concurrent delete. For usecase orchestration coverage, prioritize confirming it "ran on a real DB" via integration over exhaustive coverage with fakes.
-- **Frontend**: the bare minimum. E2E covers the pattern promises and component tests the choice of error message; the server function's wire-type boundary and UI logic are broadly covered by the behavior of Conform / Zod and `useActionState` / `useOptimistic`.
+| IDs of the test cases | `pnpm check:testcases` |
 
 ## Writing tests
 
 - Write a test from the spec, before reading the implementation. A test fitted to the implementation shares its assumptions and misses the same mistakes.
 - Pin the spec down with example tests first. Once several examples say the same thing, fold them into a property and keep only the examples worth reading as the spec.
 - When a property test fails, add the shrunk input as an example test before fixing the bug.
-
-## Usecase property tests
-
-`packages/core/src/application/todo/__tests__/todo.property.integration.test.ts` runs random sequences of usecases against real D1 and compares the rows and outbox events with a plain `Map` model.
-
-- **Naming**: `**/__tests__/<target>.property.integration.test.ts`. The suite is part of `pnpm test:integration:cf`.
-- **Cleanup**: the global `beforeEach` runs once per test, not once per fast-check run. Delete the rows in `asyncProperty(...).beforeEach(...)`.
-- **Run count**: `FC_NUM_RUNS` sets it. The default is 100, and `.github/workflows/nightly.yml` uses 1000.
-
-```bash
-FC_NUM_RUNS=1000 pnpm test:integration:cf property.integration
-```
 
 ## Mutation tests
 

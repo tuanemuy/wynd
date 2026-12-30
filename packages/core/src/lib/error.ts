@@ -3,7 +3,6 @@ export type FieldErrors = Readonly<Record<string, readonly string[]>>;
 export type SerializedErrorBase = {
   code: string | null;
   message: string;
-  retryable?: boolean;
 };
 
 export interface SerializableError {
@@ -40,10 +39,6 @@ export abstract class CodedError<TCode extends string = string> extends Error {
     cause?: unknown,
   ) {
     super(message, cause !== undefined ? { cause } : undefined);
-  }
-
-  get retryable(): boolean {
-    return false;
   }
 
   abstract toSerialized(): SerializedErrorBase & { kind: string };

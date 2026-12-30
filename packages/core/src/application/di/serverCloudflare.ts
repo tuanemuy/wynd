@@ -1,130 +1,156 @@
-import type { D1Database } from "@cloudflare/workers-types";
-import { getDatabase } from "@repo/core/adapters/d1/client";
-import { D1IdempotencyStore } from "@repo/core/adapters/d1/repositories/idempotencyStore";
-import { D1OutboxRepository } from "@repo/core/adapters/d1/repositories/outboxRepository";
-import { D1UnitOfWorkProvider } from "@repo/core/adapters/d1/unitOfWork";
-import { content } from "@repo/core/config";
-import { SystemClock } from "../ports/clock";
-import { UuidV7Generator } from "../ports/idGenerator";
-import { ConsoleLogger } from "../ports/logger";
-import type { RelayTrigger } from "../ports/relayTrigger";
-import type { TuningEnv } from "./env";
+/// <reference path="./wasm.d.ts" />
+import webpDecoder from "@jsquash/webp/codec/dec/webp_dec.wasm";
+import { createAssetReader } from "@repo/core/adapters/cloudflare/assets";
+import { createCloudflareMailer } from "@repo/core/adapters/cloudflare/mailer";
+import { createRateLimiter } from "@repo/core/adapters/cloudflare/rateLimiter";
 import {
-  type PruneTuning,
-  type RelayTuning,
-  readPruneTuning as readPruneTuningShared,
-  readRelayTuning as readRelayTuningShared,
-} from "./env";
-import type {
-  AppConfig,
-  RequestContainer,
-  SharedDeps,
-  WorkerContainer,
-} from "./types";
+  createD1Repositories,
+  createD1UnitsOfWork,
+} from "@repo/core/adapters/d1/persistence";
+import { createD1PlaceDirectory } from "@repo/core/adapters/d1/placeDirectory";
+import { createInstagramLinkProfileSource } from "@repo/core/adapters/instagram/linkProfileSource";
+import { createInstagramOwnerIdentityProvider } from "@repo/core/adapters/instagram/ownerIdentityProvider";
+import { NoLinkProfileSource } from "@repo/core/adapters/none/linkProfileSource";
+import { createNoOwnerIdentityProvider } from "@repo/core/adapters/none/ownerIdentityProvider";
+import { createPreviewRenderer } from "@repo/core/adapters/preview/previewRenderer";
+import { createR2ImageStorage } from "@repo/core/adapters/r2/imageStorage";
+import { createR2MapArchive } from "@repo/core/adapters/r2/mapArchive";
+import { createSampleLinkProfileSource } from "@repo/core/adapters/sample/linkProfileSource";
+import {
+  createSampleMailbox,
+  type SampleMailbox,
+} from "@repo/core/adapters/sample/mailer";
+import {
+  createSampleOwnerIdentities,
+  type SampleOwnerIdentities,
+} from "@repo/core/adapters/sample/ownerIdentityProvider";
+import { SystemClock } from "@repo/core/adapters/system/clock";
+import { UuidV7Generator } from "@repo/core/adapters/system/idGenerator";
+import { RandomTokenGenerator } from "@repo/core/adapters/system/tokenGenerator";
+import { content } from "@repo/core/config";
+import type { LinkProfileSource } from "@repo/core/domain/store/ports/linkProfileSource";
+import { ownerCallbackUrlOf } from "@repo/core/lib/ownerUrl";
+import resvg from "@resvg/resvg-wasm/index_bg.wasm";
+import { ConsoleLogger } from "../ports/logger";
+import { assertServerEnv, type ServerEnv } from "./serverEnv";
+import type { Container } from "./types";
 
-export {
-  type ContainerStore,
-  installContainerStore,
-} from "./containerStore";
-export type {
-  AppConfig,
-  RequestContainer,
-  SharedDeps,
-  WorkerContainer,
-} from "./types";
+/** Where `apps/web/vite/previewFonts.ts` puts them. */
+const PREVIEW_FONTS_PATH = "/preview-fonts/";
 
-/**
- * Request-path config: extends `AppConfig` (SSR head/meta) with the
- * runtime bindings the request container needs to construct its UoW.
- */
-export type RequestServerConfig = AppConfig &
-  Readonly<{
-    binding: D1Database;
-    relayTrigger: RelayTrigger;
-  }>;
-
-/**
- * Cloudflare bindings shape. See {@link TuningEnv} for the `OUTBOX_*` vars.
- */
-export type ServerEnv = Readonly<{
-  DB: D1Database;
-  APP_URL: string;
-  // Worker tuning knobs. Wrangler `[vars]` deliver strings — parse +
-  // default via `readRelayTuning` / `readPruneTuning` at the worker
-  // boundary. Missing values fall back to the application-layer
-  // defaults exported from the worker modules.
-  OUTBOX_BATCH_SIZE?: string;
-  OUTBOX_LEASE_MS?: string;
-  OUTBOX_MAX_ATTEMPTS?: string;
-  OUTBOX_RETENTION_MS?: string;
-}>;
-
-export type { PruneTuning, RelayTuning } from "./env";
-
-// Re-export the shared readers under the original names so wrangler
-// worker entries that import from this module keep working unchanged.
-// `ServerEnv` is structurally compatible with `TuningEnv`, so passing
-// it directly satisfies the shared reader's input contract.
-export function readRelayTuning(env: ServerEnv): RelayTuning {
-  return readRelayTuningShared(env as TuningEnv);
+/** `assertServerEnv` has checked that it is there. */
+function given<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error("A setting was not checked");
+  return value;
 }
 
-export function readPruneTuning(env: ServerEnv): PruneTuning {
-  return readPruneTuningShared(env as TuningEnv);
-}
+// The container is made for each request, and the mails have to outlive it.
+let sampleMailbox: SampleMailbox | null = null;
 
-export function readRequestServerConfig(
-  env: ServerEnv,
-  relayTrigger: RelayTrigger,
-): RequestServerConfig {
+function mailOf(env: ServerEnv): Pick<Container, "mailer" | "mailbox"> {
+  const { siteName } = content;
+  if (env.MAILER === "sample") {
+    sampleMailbox ??= createSampleMailbox(siteName);
+    return { mailer: sampleMailbox.mailer, mailbox: sampleMailbox };
+  }
   return {
-    ...content,
-    appUrl: env.APP_URL,
-    binding: env.DB,
-    relayTrigger,
+    mailer: createCloudflareMailer(
+      given(env.EMAIL),
+      { from: given(env.MAIL_FROM), siteName },
+      ConsoleLogger,
+    ),
+    mailbox: null,
   };
 }
 
-function buildSharedDeps(): SharedDeps {
+function linkProfileSourceOf(env: ServerEnv): LinkProfileSource {
+  switch (env.LINK_PROFILE_SOURCE) {
+    case "sample":
+      return createSampleLinkProfileSource();
+    case "instagram":
+      return createInstagramLinkProfileSource(
+        {
+          userId: given(env.INSTAGRAM_USER_ID),
+          accessToken: given(env.INSTAGRAM_ACCESS_TOKEN),
+        },
+        ConsoleLogger,
+      );
+    default:
+      return NoLinkProfileSource;
+  }
+}
+
+/** The page that stands in for Instagram's, on a local machine. */
+const SAMPLE_SIGN_IN_PATH = "/dev/instagram";
+
+// Outlives the container of a request, as the mails do.
+let sampleOwnerIdentities: SampleOwnerIdentities | null = null;
+
+function ownerSignInOf(
+  env: ServerEnv,
+): Pick<Container, "ownerIdentities" | "sampleSignIn"> {
+  const callbackUrl = ownerCallbackUrlOf(env.APP_URL);
+  switch (env.OWNER_IDENTITY_PROVIDER) {
+    case "sample":
+      sampleOwnerIdentities ??= createSampleOwnerIdentities(
+        {
+          signInUrl: new URL(SAMPLE_SIGN_IN_PATH, env.APP_URL).href,
+          callbackUrl,
+        },
+        SystemClock,
+      );
+      return {
+        ownerIdentities: sampleOwnerIdentities.provider,
+        sampleSignIn: sampleOwnerIdentities,
+      };
+    case "instagram":
+      return {
+        ownerIdentities: createInstagramOwnerIdentityProvider(
+          {
+            appId: given(env.META_APP_ID),
+            appSecret: given(env.META_APP_SECRET),
+            configId: given(env.META_LOGIN_CONFIG_ID),
+            redirectUri: callbackUrl,
+          },
+          ConsoleLogger,
+        ),
+        sampleSignIn: null,
+      };
+    default:
+      return {
+        ownerIdentities: createNoOwnerIdentityProvider(callbackUrl),
+        sampleSignIn: null,
+      };
+  }
+}
+
+/** Throws when the settings are not complete. */
+export function createContainer(env: ServerEnv): Container {
+  assertServerEnv(env);
+  const mapArchive = createR2MapArchive(env.MAP);
   return {
+    config: { ...content, appUrl: env.APP_URL },
     clock: SystemClock,
     idGenerator: UuidV7Generator,
+    tokenGenerator: RandomTokenGenerator,
     logger: ConsoleLogger,
-  };
-}
-
-/**
- * Build the request-scoped container. Wires the unit-of-work
- * provider with the relay trigger, and exposes `config` for SSR
- * head/meta.
- */
-export function createRequestContainer(
-  config: RequestServerConfig,
-): RequestContainer {
-  const db = getDatabase(config.binding);
-  const { binding: _binding, relayTrigger, ...appConfig } = config;
-  return {
-    ...buildSharedDeps(),
-    config: appConfig satisfies AppConfig,
-    unitOfWorkProvider: new D1UnitOfWorkProvider(
-      db,
-      SystemClock,
-      UuidV7Generator,
-      relayTrigger,
+    guestLimiter: createRateLimiter(env.GUEST_LIMITER),
+    intakeLimiter: createRateLimiter(env.INTAKE_LIMITER),
+    loginLimiter: createRateLimiter(env.LOGIN_LIMITER),
+    loginEmailLimiter: createRateLimiter(env.LOGIN_EMAIL_LIMITER),
+    reportLimiter: createRateLimiter(env.REPORT_LIMITER),
+    ...mailOf(env),
+    ...ownerSignInOf(env),
+    images: createR2ImageStorage(env.IMAGES, ConsoleLogger),
+    profiles: linkProfileSourceOf(env),
+    places: createD1PlaceDirectory(env.DB, ConsoleLogger),
+    mapArchive,
+    previewRenderer: createPreviewRenderer(
+      mapArchive,
+      createAssetReader(env.ASSETS, new URL(PREVIEW_FONTS_PATH, env.APP_URL)),
+      { resvg, webpDecoder },
     ),
-  };
-}
-
-/**
- * Build the worker-scoped container. Workers don't render HTML
- * (no `config`) and don't mutate aggregates (no `unitOfWorkProvider`)
- * — they read/write the outbox directly and stamp idempotency keys.
- */
-export function createWorkerContainer(env: ServerEnv): WorkerContainer {
-  const db = getDatabase(env.DB);
-  return {
-    ...buildSharedDeps(),
-    outboxRepository: new D1OutboxRepository(db, UuidV7Generator, SystemClock),
-    idempotencyStore: new D1IdempotencyStore(db, SystemClock),
+    repositories: createD1Repositories(env.DB),
+    unitsOfWork: createD1UnitsOfWork(env.DB),
   };
 }

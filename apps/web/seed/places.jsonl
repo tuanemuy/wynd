@@ -1,0 +1,5 @@
+{"id":"seed-place-michikusa","name":"珈琲 みちくさ","address":"京都府京都市中京区木屋町通三条下る石屋町125","lat":35.0079,"lng":135.7702,"type":"coffee_shop","links":[]}
+{"id":"seed-place-komugi","name":"パン屋こむぎ","address":"京都府京都市中京区姉小路通寺町東入ル下本能寺前町1-1","lat":35.0099,"lng":135.7672,"type":"bakery","links":["https://komugi.example"]}
+{"id":"seed-place-umikaze","name":"喫茶 うみかぜ","address":"福岡県福岡市中央区薬院1-1-1","lat":33.5818,"lng":130.4019,"type":"coffee_shop","links":[]}
+{"id":"seed-place-minatomachi","name":"港町珈琲","address":"長崎県長崎市出島町1-1","lat":32.7448,"lng":129.8735,"type":"coffee_shop","links":["tel:0950000000","https://minatomachi.example","https://www.instagram.com/minatomachi.example/"]}
+{"id":"seed-place-nolink","name":"リンクのない店","address":"長崎県長崎市出島町1-2","lat":32.7449,"lng":129.8736,"type":"bakery","links":[]}

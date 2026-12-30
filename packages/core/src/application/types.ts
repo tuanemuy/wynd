@@ -1,6 +1,6 @@
-import type { RequestContainer } from "./di/types";
+import type { Container } from "./di/types";
 
 export type ServiceArgs<T> = {
-  container: RequestContainer;
+  container: Container;
   input: T;
 };

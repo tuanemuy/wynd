@@ -66,6 +66,7 @@
 ## ユースケーステスト: Survey
 
 - [cancelSurvey](./survey/cancelSurvey.md)
+- [findSurveyAddress](./survey/findSurveyAddress.md)
 - [listSurveys](./survey/listSurveys.md)
 - [runSurveySteps](./survey/runSurveySteps.md)
 - [startSurvey](./survey/startSurvey.md)

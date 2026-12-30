@@ -1,6 +1,37 @@
 @import "tailwindcss";
-@import "./tokens.css";
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/noto-sans-jp";
 @import "./theme.css";
+
+@layer base {
+  body {
+    @apply bg-canvas font-ja text-body font-medium text-ink;
+  }
+
+  button {
+    @apply cursor-pointer;
+  }
+
+  /* A title takes the focus only to be read out. */
+  h1,
+  h2 {
+    @apply outline-none;
+  }
+
+  :focus-visible:not(h1, h2) {
+    @apply outline-2 outline-offset-2 outline-dock;
+  }
+}
+
+/* A view transition covers the whole page and takes the taps for as long as it
+   runs, also those on an open sheet. Only what is animated is covered. */
+:root {
+  view-transition-name: none;
+}
+
+::view-transition {
+  pointer-events: none;
+}
 
 /* The browser's default 250ms cross-fade makes the skeleton → content reveal
    feel slower than the load it follows. */

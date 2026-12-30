@@ -7,6 +7,9 @@ node_modules/
 .nitro/
 dist/
 
+# Written by apps/web/vite/previewFonts.ts
+apps/web/public/preview-fonts/
+
 # Cloudflare Wrangler
 .wrangler/
 worker-configuration.d.ts
