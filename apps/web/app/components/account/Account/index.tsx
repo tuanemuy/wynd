@@ -1,6 +1,6 @@
 "use client";
 
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import type { RefObject } from "react";
 import { ShopIcon } from "@/components/ui/icons";
 import { OptionRow } from "@/components/ui/OptionRow";
@@ -43,6 +43,12 @@ export function Account({
           tile="small"
         />
       </div>
+      <Link
+        to="/privacy"
+        className="mt-3 flex min-h-11 w-fit items-center text-meta font-normal text-muted hover:underline active:opacity-70"
+      >
+        プライバシーポリシー
+      </Link>
     </>
   );
 }

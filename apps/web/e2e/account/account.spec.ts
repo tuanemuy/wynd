@@ -341,3 +341,24 @@ for (const width of WIDTHS) {
     await check("logout");
   });
 }
+
+test("the privacy policy opens from the account screen without a login, and fits each width", async ({
+  page,
+}) => {
+  await page.goto("/account");
+  await page.getByRole("link", { name: "プライバシーポリシー" }).click();
+  await expect(page).toHaveURL("/privacy");
+  await expect(page).toHaveTitle("プライバシーポリシー | wynd");
+  await expect(title(page)).toHaveCount(13);
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: HEIGHT });
+    expect(await layoutProblems(page), `at ${width}`).toEqual([]);
+  }
+
+  await button(page, "戻る").click();
+  await expect(page).toHaveURL("/account");
+
+  const response = await page.goto("/privacy");
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole("link", { name: "アカウントへ" })).toBeVisible();
+});

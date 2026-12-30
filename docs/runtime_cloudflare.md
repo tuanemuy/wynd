@@ -184,6 +184,11 @@ D1の上限は、1つのデータベースが10 GB、取り込むファイルが
 
 ### 7. デプロイする
 
+先に、プライバシーポリシー（`apps/web/app/components/privacy/PrivacyPolicy/index.tsx`）を仕上げてコミットする。本文はステージングと共用なので、入れるのは本番の値だけにし、ステージングを作るときは飛ばす。
+
+- 第7条の終わりに、手順2で作ったD1の地域を書き足す。地域は `pnpm --filter @repo/web exec wrangler d1 info wynd-production-d1` か、CloudflareのダッシュボードのD1の画面で見る。米国以外の国も保存先の候補になるなら、その国の個人情報保護の制度を確かめ、第8条の終わりの文も直す
+- 本文の終わりに、手順8でドメインをつなぐ日を制定日として書き足す。日がずれたら、つなぐ前に直して出し直す
+
 ```bash
 pnpm deploy:production:dry   # ビルドして、つながる先の一覧を見る。何も変えない
 pnpm deploy:production
@@ -222,6 +227,7 @@ unset CLOUDFLARE_API_TOKEN
 | --- | --- |
 | `/` を開く | 地図と、下の端の出典 |
 | 出典の「Overture Mapsほか」を押す | 出典の一覧 |
+| `/privacy` を開く | プライバシーポリシー。本番では、第7条の保存先の地域と、終わりの制定日が入っていること |
 | 「渋谷」で検索する | 地名、区、駅 |
 | `/account` でログインする | `noreply@maku-ja.com` からのメール。迷惑メールに入っていないこと |
 | `/admin/surveys` で250 mの調査を始める | 1分ごとに進み、店が確認待ちに並ぶ |

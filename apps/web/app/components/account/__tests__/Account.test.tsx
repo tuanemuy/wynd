@@ -346,3 +346,15 @@ it("tries the link again after the connection failed", async () => {
   await tap("再読み込み");
   expect(router.state.location.pathname).toBe("/saves");
 });
+
+it.each([
+  ["logged in", PROFILE],
+  ["not logged in", null],
+])("leads to the privacy policy when %s", async (_, profile) => {
+  await open(profile);
+  expect(
+    screen
+      .getByRole("link", { name: "プライバシーポリシー" })
+      .getAttribute("href"),
+  ).toBe("/privacy");
+});
