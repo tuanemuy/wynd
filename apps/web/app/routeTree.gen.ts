@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SavesRouteImport } from './routes/saves'
 import { Route as ShareRouteImport } from './routes/share'
 import { Route as VisitsRouteImport } from './routes/visits'
@@ -41,6 +42,11 @@ const AccountRoute = AccountRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SavesRoute = SavesRouteImport.update({
@@ -123,6 +129,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/saves': typeof SavesRoute
   '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
@@ -143,6 +150,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/saves': typeof SavesRoute
   '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
@@ -164,6 +172,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/saves': typeof SavesRoute
   '/share': typeof ShareRoute
   '/visits': typeof VisitsRoute
@@ -186,6 +195,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/login'
+    | '/privacy'
     | '/saves'
     | '/share'
     | '/visits'
@@ -206,6 +216,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/login'
+    | '/privacy'
     | '/saves'
     | '/share'
     | '/visits'
@@ -226,6 +237,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/login'
+    | '/privacy'
     | '/saves'
     | '/share'
     | '/visits'
@@ -247,6 +259,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   LoginRoute: typeof LoginRoute
+  PrivacyRoute: typeof PrivacyRoute
   SavesRoute: typeof SavesRoute
   ShareRoute: typeof ShareRoute
   VisitsRoute: typeof VisitsRoute
@@ -285,6 +298,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/saves': {
@@ -399,6 +419,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   LoginRoute: LoginRoute,
+  PrivacyRoute: PrivacyRoute,
   SavesRoute: SavesRoute,
   ShareRoute: ShareRoute,
   VisitsRoute: VisitsRoute,

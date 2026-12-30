@@ -23,6 +23,7 @@ export async function renderInRouter(content: ReactNode) {
     "/saves",
     "/visits",
     "/account",
+    "/privacy",
     "/owner",
     "/stores/$storeId",
     "/admin",

@@ -2,7 +2,7 @@ import type { MyVisit } from "@repo/core/application/bookmark/listMyVisits";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { type ReactNode, type RefObject, useRef } from "react";
-import { BackButton } from "@/components/ui/BackButton";
+import { BackBar } from "@/components/ui/BackBar";
 import { Deferred } from "@/components/ui/Deferred";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { LoadingCards } from "@/components/ui/LoadingCard";
@@ -95,8 +95,7 @@ function VisitsFrame({
 }) {
   return (
     <Screen current="saves">
-      <div className="-ml-[5.3px] flex h-[43px] items-center gap-[9.8px]">
-        <BackButton to="/saves" label="保存へ" />
+      <BackBar to="/saves" label="保存へ">
         <h1
           ref={heading}
           tabIndex={-1}
@@ -105,7 +104,7 @@ function VisitsFrame({
         >
           Check-ins
         </h1>
-      </div>
+      </BackBar>
       {children}
     </Screen>
   );

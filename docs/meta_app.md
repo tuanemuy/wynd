@@ -15,7 +15,7 @@ wyndは、Metaのアプリを2つのことに使う。
 - 事業者のビジネスポートフォリオ（[Metaビジネススイート](https://business.facebook.com/)で作る）。アプリの持ち主になる
 - 事業者を確かめる書類。ビジネス認証に使う
 - wyndのInstagramのプロアカウントと、それにつないだFacebookページ。プロフィールの取得に使う。無ければ作り、Instagramの設定でプロアカウントに切り替える
-- 公開したプライバシーポリシーのURL。**wyndにはまだこのページが無い。** 審査の前に要る
+- 公開したプライバシーポリシーのURL（`https://wynd.maku-ja.com/privacy`）。今の本文はInstagramとの連携に触れていない。[設定に入れる](#4-設定に入れる)ときに書き足す
 - 正方形のアプリのアイコン
 
 ## 1. アプリを作る
@@ -79,10 +79,11 @@ pnpm --filter @repo/web exec wrangler secret put META_APP_ID --config wrangler.p
 
 値がそろったら切り替える。片方だけ先に切り替えてもよい。
 
-1. ひな形 `apps/web/wrangler.production.toml.tpl` で、使う方の `OWNER_IDENTITY_PROVIDER` か `LINK_PROFILE_SOURCE` を `"instagram"` に変える
-2. 同じファイルの `[secrets]` の `required` に、上の表のうち使う方の設定名を足す
-3. `apps/web/app/worker/cloudflare/__tests__/deployConfig.test.ts` の、本番で選ぶサービスの期待値を合わせる
-4. 書き出してデプロイする
+1. プライバシーポリシー（`apps/web/app/components/privacy/PrivacyPolicy/index.tsx`）に、切り替える連携で取得する情報、使う目的、Metaに送る情報を書き足す
+2. ひな形 `apps/web/wrangler.production.toml.tpl` で、使う方の `OWNER_IDENTITY_PROVIDER` か `LINK_PROFILE_SOURCE` を `"instagram"` に変える
+3. 同じファイルの `[secrets]` の `required` に、上の表のうち使う方の設定名を足す
+4. `apps/web/app/worker/cloudflare/__tests__/deployConfig.test.ts` の、本番で選ぶサービスの期待値を合わせる
+5. 書き出してデプロイする
 
    ```bash
    pnpm cf:render:production
