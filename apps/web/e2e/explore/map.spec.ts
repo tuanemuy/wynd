@@ -16,8 +16,31 @@ const pins = (page: Page) => mapOf(page).getByRole("button");
 const pin = (page: Page, name: string) =>
   mapOf(page).getByRole("button", { name, exact: true });
 const rangeOf = (page: Page) => new URL(page.url()).searchParams.get("range");
+const loading = (page: Page) =>
+  page.getByRole("status").getByText("読み込み中");
 const TILES = "**/map/tiles.pmtiles";
-const here = (page: Page) => page.getByRole("button", { name: "ここを中心に" });
+/** Waits for the range that a move of the map leads to. */
+const moveRange = async (page: Page, move: () => Promise<void>) => {
+  const before = rangeOf(page);
+  await move();
+  await expect.poll(() => rangeOf(page)).not.toBe(before);
+};
+/** Pushes the map without the slide that follows a quick push. */
+const pushMap = async (page: Page, x: number, y: number) => {
+  await page.mouse.move(60, 250);
+  await page.mouse.down();
+  await page.mouse.move(60 + x, 250 + y, { steps: 10 });
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+};
+/** The requests for stores from now on. */
+const recordRequests = (page: Page): string[] => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/_serverFn/")) requests.push(request.url());
+  });
+  return requests;
+};
 
 const chooseStation = async (page: Page) => {
   await page.getByRole("button", { name: /地名・駅名・店名で検索/ }).click();
@@ -72,6 +95,7 @@ test("a pin shows its store until another one or the map is tapped", async ({
   await standAt(page, TOWN);
   await page.goto("/");
   await pin(page, "喫茶 水音").click();
+  const opened = rangeOf(page);
   await expect(pin(page, "喫茶 水音")).toHaveAttribute("aria-pressed", "true");
   const card = page.getByRole("article");
   await expect(card).toContainText("喫茶 水音");
@@ -80,11 +104,10 @@ test("a pin shows its store until another one or the map is tapped", async ({
   await pin(page, "紙と活字").click();
   await expect(card).toHaveCount(1);
   await expect(card).toContainText("紙と活字");
-  // Not as if the person had moved the map.
-  await expect(here(page)).toHaveCount(0);
 
   await page.mouse.click(30, 200);
   await expect(card).toHaveCount(0);
+  expect(rangeOf(page)).toBe(opened);
 });
 
 test("a selected pin comes out from under the card", async ({ page }) => {
@@ -92,6 +115,13 @@ test("a selected pin comes out from under the card", async ({ page }) => {
   await standAt(page, TOWN);
   await page.goto("/");
   await expect(pins(page)).toHaveCount(5);
+  await page.waitForTimeout(700);
+  // Also after the person has moved it once.
+  await moveRange(page, () => pushMap(page, 10, 0));
+  await expect(loading(page)).toHaveCount(0);
+  await expect(pins(page)).toHaveCount(5);
+  const opened = rangeOf(page);
+  const requests = recordRequests(page);
   await pin(page, "立ち飲み たかせ").click();
   const store = pin(page, "立ち飲み たかせ");
   const view = page.getByRole("group", { name: "表示" });
@@ -103,7 +133,8 @@ test("a selected pin comes out from under the card", async ({ page }) => {
     .toBe(true);
   // It was the app that moved the map. The pan has to end first.
   await page.waitForTimeout(1000);
-  await expect(here(page)).toHaveCount(0);
+  expect(rangeOf(page)).toBe(opened);
+  expect(requests).toEqual([]);
 });
 
 test("what is below the map keeps its distance to the navigation", async ({
@@ -145,29 +176,31 @@ test("a pin chosen with the keyboard keeps the focus", async ({ page }) => {
   await expect(pins(page)).toHaveCount(5);
 });
 
-test("moving the map changes the range only on request", async ({ page }) => {
+test("moving the map looks for the stores that it shows", async ({ page }) => {
   await standAt(page, TOWN);
   await page.goto("/");
   await expect(pins(page)).toHaveCount(5);
-  await expect(here(page)).toHaveCount(0);
+  await page.waitForTimeout(700);
   const opened = rangeOf(page);
-  const requests: string[] = [];
-  page.on("request", (request) => {
-    if (request.url().includes("/_serverFn/")) requests.push(request.url());
-  });
+  const requests = recordRequests(page);
 
-  await dragMap(page);
-  await expect(here(page)).toBeVisible();
+  // Nothing is looked for while the map is held.
+  await page.mouse.move(200, 250);
+  await page.mouse.down();
+  await page.mouse.move(140, 330, { steps: 6 });
+  await page.waitForTimeout(300);
   expect(rangeOf(page)).toBe(opened);
   expect(requests).toEqual([]);
   const before = await pin(page, "喫茶 水音").boundingBox();
 
-  await here(page).click();
-  await expect(here(page)).toHaveCount(0);
+  await page.mouse.up();
   await expect.poll(() => rangeOf(page)).not.toBe(opened);
   await expect(page.getByText("選んだ範囲")).toBeVisible();
+  await expect(loading(page)).toHaveCount(0);
   await expect(pins(page)).toHaveCount(5);
+  expect(requests).toHaveLength(1);
   // What was visible is the range, so the map stays where it is.
+  await page.waitForTimeout(700);
   const after = await pin(page, "喫茶 水音").boundingBox();
   expect(Math.abs((after?.x ?? 0) - (before?.x ?? 0))).toBeLessThan(3);
   expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThan(3);
@@ -176,6 +209,71 @@ test("moving the map changes the range only on request", async ({ page }) => {
   await page.getByRole("button", { name: "一覧" }).click();
   await expect(page.getByRole("article")).toHaveCount(5);
   await expect(page.getByText("280 m")).toHaveCount(0);
+});
+
+test("every way to move the map looks for the stores again", async ({
+  page,
+}) => {
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  await page.waitForTimeout(700);
+  const zoomOf = () => Number((rangeOf(page) ?? "").split(",")[6]);
+
+  await page.mouse.move(600, 400);
+  await moveRange(page, () => page.mouse.wheel(0, 100));
+  let zoom = zoomOf();
+  await moveRange(page, () => page.mouse.dblclick(600, 400));
+  expect(zoomOf()).toBeGreaterThan(zoom);
+  zoom = zoomOf();
+  await mapOf(page).locator("canvas").focus();
+  await moveRange(page, () => page.keyboard.press("-"));
+  expect(zoomOf()).toBeLessThan(zoom);
+  zoom = zoomOf();
+  await moveRange(page, () => page.keyboard.press("ArrowLeft"));
+  expect(zoomOf()).toBe(zoom);
+});
+
+test("a new range leaves the map to the person who still moves it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  await page.waitForTimeout(700);
+  await pin(page, "喫茶 水音").click();
+  const card = page.getByRole("article");
+  await expect(card).toContainText("喫茶 水音");
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(SERVER_FUNCTIONS, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await moveRange(page, () => pushMap(page, 20, 0));
+  // What was there stays until the next stores are.
+  await expect(loading(page)).toBeVisible();
+  await expect(pins(page)).toHaveCount(5);
+  await expect(card).toContainText("喫茶 水音");
+
+  await moveRange(page, () => pushMap(page, 20, 0));
+  const last = await viewOf(page);
+  await page.mouse.move(60, 250);
+  await page.mouse.down();
+  await page.mouse.move(100, 250, { steps: 4 });
+  const during = await pin(page, "紙と活字").boundingBox();
+  release();
+  await expect(loading(page)).toHaveCount(0);
+  await page.waitForTimeout(700);
+  expect(await pin(page, "紙と活字").boundingBox()).toEqual(during);
+  expect(rangeOf(page)).toBe(last.range);
+  await page.waitForTimeout(300);
+  await moveRange(page, () => page.mouse.up());
+  await expect(card).toContainText("喫茶 水音");
 });
 
 /** Where every pin is, and how far the map reaches. */
@@ -222,12 +320,8 @@ for (const width of WIDTHS) {
     await standAt(page, TOWN);
     await page.goto("/");
     await expect(pins(page)).toHaveCount(5);
-    await page.mouse.move(200, 250);
-    await page.mouse.down();
-    await page.mouse.move(180, 260, { steps: 6 });
-    await page.mouse.up();
-    await here(page).click();
-    await expect(here(page)).toHaveCount(0);
+    await page.waitForTimeout(700);
+    await moveRange(page, () => pushMap(page, -20, 10));
     await expect(page.getByText("選んだ範囲")).toBeVisible();
     await expect(pins(page)).toHaveCount(5);
     await page.waitForTimeout(700);
@@ -250,15 +344,6 @@ for (const width of WIDTHS) {
     }
   });
 }
-
-/** Pushes the map without the slide that follows a quick push. */
-const pushMap = async (page: Page, x: number, y: number) => {
-  await page.mouse.move(60, 250);
-  await page.mouse.down();
-  await page.mouse.move(60 + x, 250 + y, { steps: 10 });
-  await page.waitForTimeout(300);
-  await page.mouse.up();
-};
 
 for (const [width, down] of [
   [390, 215],
@@ -283,24 +368,17 @@ for (const [width, down] of [
     }
 
     // The stores at the edge stay, and so does the map.
-    await pushMap(page, 0, down);
-    const pushed = await viewOf(page);
-    const lowest = Math.max(...pushed.boxes.map(([, , bottom]) => bottom));
-    expect(lowest).toBeGreaterThan(HEIGHT - 184);
-    await here(page).click();
+    await moveRange(page, () => pushMap(page, 0, down));
     await expect(page.getByText("選んだ範囲")).toBeVisible();
-    await expect(here(page)).toHaveCount(0);
+    await expect(loading(page)).toHaveCount(0);
     await expect(pins(page)).toHaveCount(5);
-    await page.waitForTimeout(700);
     const taken = await viewOf(page);
-    await expectSameView(page, { ...pushed, range: taken.range });
+    const lowest = Math.max(...taken.boxes.map(([, , bottom]) => bottom));
+    expect(lowest).toBeGreaterThan(HEIGHT - 184);
 
     // It neither shrinks nor widens with every time.
     for (const step of [8, -8, 8, -8]) {
-      const before = rangeOf(page);
-      await pushMap(page, step, 0);
-      await here(page).click();
-      await expect.poll(() => rangeOf(page)).not.toBe(before);
+      await moveRange(page, () => pushMap(page, step, 0));
       await page.getByRole("button", { name: "一覧" }).click();
       await expect(page.getByRole("article")).toHaveCount(5);
       await page.getByRole("button", { name: "地図", exact: true }).click();
@@ -311,8 +389,7 @@ for (const [width, down] of [
     // The same place leads back to the same map.
     await page.getByRole("button", { name: "現在地に戻る" }).click();
     await expectSameView(page, opened);
-    await pushMap(page, 0, down);
-    await expect(here(page)).toBeVisible();
+    await moveRange(page, () => pushMap(page, 0, down));
     await page.getByRole("button", { name: "現在地に戻る" }).click();
     await expectSameView(page, opened);
   });
@@ -331,13 +408,7 @@ test("taking the range again and again does not widen it", async ({ page }) => {
   };
   const spans: (readonly [number, number])[] = [];
   for (const step of [10, -10, 10, -10]) {
-    const before = rangeOf(page);
-    await page.mouse.move(200, 250);
-    await page.mouse.down();
-    await page.mouse.move(200 + step, 250, { steps: 4 });
-    await page.mouse.up();
-    await here(page).click();
-    await expect.poll(() => rangeOf(page)).not.toBe(before);
+    await moveRange(page, () => pushMap(page, step, 0));
     spans.push(spanOf());
     await page.getByRole("button", { name: "一覧" }).click();
     await page.getByRole("button", { name: "地図", exact: true }).click();
@@ -377,12 +448,9 @@ test("the locate button goes back to the location", async ({ page }) => {
   const opened = rangeOf(page);
   const locate = page.getByRole("button", { name: "現在地に戻る" });
 
-  // The range is the same one, and only the map has moved.
-  await dragMap(page);
-  await expect(here(page)).toBeVisible();
+  await moveRange(page, () => dragMap(page));
   await locate.click();
-  await expect(here(page)).toHaveCount(0);
-  expect(rangeOf(page)).toBe(opened);
+  await expect.poll(() => rangeOf(page)).toBe(opened);
 
   await page.context().setGeolocation(NOWHERE);
   await locate.click();
@@ -417,6 +485,38 @@ test("a late location does not take back a place that was chosen after it", asyn
   await expect(page.getByText("梅田駅", { exact: true })).toBeVisible();
 });
 
+test("a late location does not take back a map that was moved after it", async ({
+  page,
+}) => {
+  await standAt(page, TOWN);
+  await page.addInitScript(() => {
+    const { geolocation } = navigator;
+    const ask = geolocation.getCurrentPosition.bind(geolocation);
+    geolocation.getCurrentPosition = (...request) => {
+      setTimeout(() => ask(...request), 2000);
+    };
+  });
+  await page.goto("/");
+  await expect(page.getByText("Finding your location…")).toBeVisible();
+  await expect(page.getByText("架空の見本の地図")).toBeVisible();
+  // Held until after the location has come.
+  await page.mouse.move(200, 250);
+  await page.mouse.down();
+  await page.mouse.move(140, 330, { steps: 6 });
+  await expect.poll(() => rangeOf(page)).not.toBeNull();
+  await page.waitForTimeout(300);
+  await moveRange(page, () => page.mouse.up());
+  const chosen = rangeOf(page);
+  const zoom = Number((chosen ?? "").split(",")[6]);
+  expect(zoom).toBeLessThan(8);
+
+  await page.getByRole("button", { name: "現在地に戻る" }).click();
+  await moveRange(page, () => dragMap(page));
+  const last = rangeOf(page);
+  await page.waitForTimeout(2500);
+  expect(rangeOf(page)).toBe(last);
+});
+
 test("the place of the range can be chosen again after the map was moved", async ({
   page,
 }) => {
@@ -426,10 +526,8 @@ test("the place of the range can be chosen again after the map was moved", async
   const chosen = rangeOf(page);
   // The map has to get there first.
   await page.waitForTimeout(1000);
-  await dragMap(page);
-  await expect(here(page)).toBeVisible();
+  await moveRange(page, () => dragMap(page));
   await chooseStation(page);
-  await expect(here(page)).toHaveCount(0);
   expect(rangeOf(page)).toBe(chosen);
 });
 
@@ -455,8 +553,7 @@ test("a new range without a connection fails on the map, and loads there again",
   await expect(pins(page)).toHaveCount(5);
   await expect(page.getByText("架空の見本の地図")).toBeVisible();
   await page.context().setOffline(true);
-  await dragMap(page);
-  await here(page).click();
+  await moveRange(page, () => dragMap(page));
   await expect(page.getByRole("alert")).toContainText("Couldn’t load places");
   const chosen = rangeOf(page);
   const view = page.getByRole("button", { name: "地図", exact: true });
@@ -485,21 +582,19 @@ test("without a location, Japan can be searched, moved and located again", async
   await page.keyboard.press("Escape");
   await expect(page.getByRole("textbox")).toHaveCount(0);
 
-  await dragMap(page);
-  await expect(here(page)).toBeVisible();
+  await moveRange(page, () => dragMap(page));
 
   await standAt(page, TOWN);
   await page.getByRole("button", { name: "現在地に戻る" }).click();
   await expect(pins(page)).toHaveCount(5);
 });
 
-test("without a location, a part of the map can be chosen", async ({
+test("without a location, the map can be moved to a part of it", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(page.getByText("架空の見本の地図")).toBeVisible();
-  await dragMap(page);
-  await here(page).click();
+  await moveRange(page, () => dragMap(page));
   // Every seeded town is in Japan.
   await expect(page.getByText("Showing nearby places first")).toBeVisible();
 });
@@ -525,10 +620,8 @@ test("pins that cover each other lead closer, down to a list of them", async ({
 
   const alone = mapOf(page).getByRole("button", { name: /^見本の店/ });
   const count = await alone.count();
-  await groups.first().click();
+  await moveRange(page, () => groups.first().click());
   await expect.poll(() => alone.count()).toBeGreaterThan(count);
-  await expect.poll(total).toBe(300);
-  await expect(here(page)).toBeVisible();
 });
 
 test("stores at one place are chosen from a list", async ({ page }) => {
@@ -616,7 +709,7 @@ test("the map says that it loads, and that it failed", async ({ page }) => {
     await route.abort();
   });
   await page.goto("/");
-  await expect(page.getByRole("status").getByText("読み込み中")).toBeVisible();
+  await expect(loading(page)).toBeVisible();
   release();
   await expect(page.getByRole("alert")).toContainText("Couldn’t load places");
   await page.unroute(SERVER_FUNCTIONS);
@@ -665,11 +758,9 @@ for (const width of WIDTHS) {
     await page.goto("/?categories=cafe,food,bar,shopping,beauty,experience");
     await pin(page, "喫茶 水音").click();
     await expect(page.getByRole("article")).toBeInViewport({ ratio: 1 });
-    await page.mouse.move(60, 300);
-    await page.mouse.down();
-    await page.mouse.move(100, 330, { steps: 4 });
-    await page.mouse.up();
-    await expect(here(page)).toBeInViewport({ ratio: 1 });
+    await moveRange(page, () => pushMap(page, 40, 30));
+    await expect(loading(page)).toHaveCount(0);
+    await expect(page.getByRole("article")).toBeInViewport({ ratio: 1 });
     expect(await layoutProblems(page)).toEqual([]);
   });
 }

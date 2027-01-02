@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { dragMap, SERVER_FUNCTIONS, standAt, TOWN } from "../support/places";
+import { SERVER_FUNCTIONS, standAt, TOWN } from "../support/places";
 import { enterAs } from "../support/users";
 
 // A button that takes itself away must not leave the focus at the start of the
@@ -69,17 +69,6 @@ for (const [from, link] of [
     await expect(title(page)).toBeFocused();
   });
 }
-
-test("the title takes the focus of what is on the map", async ({ page }) => {
-  await standAt(page, TOWN);
-  await page.goto("/");
-  const pins = page.getByRole("region", { name: "地図のお店" });
-  await expect(pins.locator("canvas")).toBeVisible();
-  await expect(page.getByRole("button", { name: /水音/ })).toBeVisible();
-  await dragMap(page);
-  await pressAway(page, "ここを中心に");
-  await expect(title(page)).toBeFocused();
-});
 
 test("the title takes the focus of a notice that is closed", async ({
   page,

@@ -43,7 +43,7 @@
 | --- | --- |
 | 現在地を取得中 | [42](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2084-3053) |
 | 読み込み中 | [44](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2084-3364) |
-| 店あり | [01](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2039-3821)、[02](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2039-3822)、[05](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2045-769)、[06](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2045-773)、[52](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2084-4428)、[54](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2084-4751)、[56](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2084-5042) |
+| 店あり | [01](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2039-3821)、[02](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2039-3822)、[05](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2045-769)、[06](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2045-773)、[54](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2084-4751)、[56](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2084-5042) |
 | 店なし | [45](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2084-3428)、[53](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2084-4590) |
 | 店が多い | [46](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2084-3490) |
 | 場所が決まっていない | [43](https://www.figma.com/design/u6UZzroRFBUdgUEZtVThJF?node-id=2084-3210) |
