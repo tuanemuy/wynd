@@ -36,7 +36,7 @@ Secrets for local dev go in `apps/web/.dev.vars` (copy `apps/web/.dev.vars.examp
 
 上から順に進める。コマンドはすべてリポジトリの一番上で打つ。`production` を `staging` に替えると、ステージング（`wynd-staging.maku-ja.com`）が同じ手順でできる。
 
-最初の公開では、Metaのアプリを使わない。URLから追加した店は管理者が情報を入れて登録し、店の人の本人確認は「Instagramにつながらない」と出る。アプリができたら[Metaのアプリを用意する](./meta_app.md)へ進む。
+本番は、店のプロフィールの取得にMetaのアプリを使う。先に[Metaのアプリを用意する](./meta_app.md)の手順1と3を済ませる。店の人の本人確認はまだ使わず、画面には「Instagramにつながらない」と出る。ステージングはどちらも使わない。
 
 ### 1. 道具をそろえる
 
@@ -200,7 +200,7 @@ pnpm deploy:production
 
 一覧の `DB`・`IMAGES`・`MAP` が `wynd-production-…` で、`APP_URL` が `https://wynd.maku-ja.com` になっていることを見る。この時点では、まだ外から開けない。
 
-最初の公開で入れる秘密の値は無い。
+本番では、`wrangler.production.toml` の `[secrets]` にある値が要る。[Metaのアプリを用意する](./meta_app.md#4-設定に入れる)のとおりに先に入れる。入れずに公開するときは、ひな形の `LINK_PROFILE_SOURCE` を `"none"` に、`required` を空に戻す。ステージングに入れる秘密の値は無い。
 
 ### 8. ドメインをつなぐ
 
@@ -323,7 +323,7 @@ pnpm --filter @repo/web exec wrangler secret put MY_SECRET --config wrangler.sta
 pnpm --filter @repo/web exec wrangler secret put MY_SECRET --config wrangler.production.toml
 ```
 
-`LINK_PROFILE_SOURCE` says where the name, the bio and the icon of an Instagram account come from. The deployed configs set `none`, until the Meta app exists. `instagram` asks the Business Discovery of the [Instagram API with Facebook Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/business-discovery). It needs two secrets, and every request fails without them. List them under `[secrets] required` of the template, so that a deployment without them is refused:
+`LINK_PROFILE_SOURCE` says where the name, the bio and the icon of an Instagram account come from. Production sets `instagram`, and staging `none`. `instagram` asks the Business Discovery of the [Instagram API with Facebook Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/business-discovery). It needs two secrets, and every request fails without them. List them under `[secrets] required` of the template, so that a deployment without them is refused:
 
 | Secret                   | Value                                                                                                                                     |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
