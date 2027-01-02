@@ -137,6 +137,29 @@ test("a selected pin comes out from under the card", async ({ page }) => {
   expect(requests).toEqual([]);
 });
 
+test("a selected pin stays clear of the card when a filter fits the map again", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  await page.waitForTimeout(700);
+  const store = pin(page, "立ち飲み たかせ");
+  await store.click();
+  await page.waitForTimeout(700);
+  await page.getByRole("button", { name: /カテゴリー/ }).click();
+  const sheet = page.getByRole("dialog", { name: "カテゴリー" });
+  await sheet.getByText("お酒", { exact: true }).click();
+  await sheet.getByRole("button", { name: /表示/ }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  await expect(store).toHaveAttribute("aria-pressed", "true");
+  const shown = await store.boundingBox();
+  const view = await page.getByRole("group", { name: "表示" }).boundingBox();
+  expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThan(view?.y ?? 0);
+});
+
 test("what is below the map keeps its distance to the navigation", async ({
   page,
 }) => {
@@ -692,13 +715,14 @@ test("the locate button goes back to the location from a selected store", async 
   await page.goto("/");
   await expect(pins(page)).toHaveCount(5);
   await page.waitForTimeout(700);
-  const opened = await viewOf(page);
   await pin(page, "喫茶 水音").click();
   await page.waitForTimeout(700);
+  // With the pin of the store in sight.
+  const opened = await viewOf(page);
   await moveRange(page, () => pushMap(page, 40, 50));
   await page.waitForTimeout(700);
   await page.getByRole("button", { name: "現在地に戻る" }).click();
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(1500);
   await expectSameView(page, opened);
 });
 

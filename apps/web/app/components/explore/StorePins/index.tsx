@@ -78,14 +78,26 @@ export function StorePins({
     ] satisfies [number, number];
     if (by.some((distance) => distance !== 0)) map.panBy(by);
   });
-  // The pins of a new place come with the one that is still selected. The map
-  // is on its way there then.
-  const revealed = useRef(selectedId);
   useEffect(() => {
-    if (selectedId !== null && selectedId !== revealed.current) {
-      reveal(selectedId);
-    }
-    revealed.current = selectedId;
+    if (selectedId === null) return;
+    let frame = 0;
+    // On its way to a place the map would stop for the pin.
+    const revealAtRest = () => {
+      if (map.isMoving()) map.once("moveend", waitForRest);
+      else reveal(selectedId);
+    };
+    // Another move can begin where one ends.
+    const waitForRest = () => {
+      frame = requestAnimationFrame(revealAtRest);
+    };
+    revealAtRest();
+    return () => {
+      cancelAnimationFrame(frame);
+      map.off("moveend", waitForRest);
+    };
+  }, [map, selectedId]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the store has been chosen
+  useEffect(() => {
     // The pin that opened the list can be gone, and the focus with it.
     if (chosenInList.current) {
       selectedPin.current?.focus({ preventScroll: true });
