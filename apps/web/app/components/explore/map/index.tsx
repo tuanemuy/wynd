@@ -103,6 +103,11 @@ function fit(
   }
 }
 
+const isHeld = (map: MapLibreMap): boolean =>
+  [map.dragPan, map.scrollZoom, map.touchZoomRotate].some((gesture) =>
+    gesture.isActive(),
+  );
+
 /** Throws where the browser cannot draw it. */
 function createMap(container: HTMLElement, interactive: boolean): MapLibreMap {
   const map = new MapLibreMap({
@@ -139,6 +144,11 @@ type Props = Readonly<{
   onHandle: (handle: MapHandle | null) => void;
   /** The range on the map since the person moved it, until the next fit. */
   onMove?: (shown: Range | null) => void;
+  /**
+   * The person moved the map to this range, which is to come back as `range`.
+   * The map stays where it is then.
+   */
+  onRangeMove?: (shown: Range) => void;
   /** The person tapped the map beside the pins. */
   onTap?: () => void;
   /** The map cannot be drawn. */
@@ -154,12 +164,14 @@ export function MapCanvas({
   handle,
   onHandle,
   onMove = () => {},
+  onRangeMove,
   onTap = () => {},
   onFail,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const provide = useEffectEvent(onHandle);
   const move = useEffectEvent(onMove);
+  const moveRange = useEffectEvent((shown: Range) => onRangeMove?.(shown));
   const tap = useEffectEvent(onTap);
   const fail = useEffectEvent(onFail);
 
@@ -206,23 +218,49 @@ export function MapCanvas({
 
   const fitted = useRef<MapLibreMap>(null);
   const moved = useRef(false);
+  // The next move can end before the range of the last one has come back.
+  const movedTo = useRef(new Set<string>());
+  /** The range is where the person moved the map, or is about to be. */
+  const isFollowing = useEffectEvent((shown: MapLibreMap) => {
+    if (!onRangeMove || fitted.current !== shown) return false;
+    const isBack = range !== null && movedTo.current.delete(formatRange(range));
+    return isBack || isHeld(shown);
+  });
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new range or request fits the map again
   useEffect(() => {
-    if (!map) return;
+    if (!map || isFollowing(map)) return;
+    moved.current = false;
+    movedTo.current.clear();
     fitRange(map, fitted.current === map ? FIT_MS : 0);
     fitted.current = map;
-    moved.current = false;
     move(null);
+  }, [map, rangeKey, fitRequest]);
 
-    const onMoveEnd = (event: { originalEvent?: unknown; byPerson?: true }) => {
-      moved.current ||= Boolean(event.originalEvent ?? event.byPerson);
-      if (moved.current) move(rangeOn(map));
+  useEffect(() => {
+    if (!map) return;
+    let held = false;
+    const onMoveStart = () => {
+      held = isHeld(map);
     };
+    const onMoveEnd = (event: { originalEvent?: unknown; byPerson?: true }) => {
+      // A single tick of a wheel ends without its event.
+      const byPerson = held || Boolean(event.originalEvent ?? event.byPerson);
+      moved.current ||= byPerson;
+      if (!moved.current) return;
+      const shown = rangeOn(map);
+      move(shown);
+      if (byPerson) {
+        movedTo.current.add(formatRange(shown));
+        moveRange(shown);
+      }
+    };
+    map.on("movestart", onMoveStart);
     map.on("moveend", onMoveEnd);
     return () => {
+      map.off("movestart", onMoveStart);
       map.off("moveend", onMoveEnd);
     };
-  }, [map, rangeKey, fitRequest]);
+  }, [map]);
 
   const coveredKey = JSON.stringify(covered);
   const refit = useEffectEvent((shown: MapLibreMap) => {

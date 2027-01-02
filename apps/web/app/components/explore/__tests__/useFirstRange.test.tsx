@@ -53,6 +53,17 @@ it("does not ask while there is a range", () => {
   expect(device.count()).toBe(0);
 });
 
+it.each([
+  "succeed",
+  "fail",
+] as const)("stops looking once there is a range, even if the location comes to %s", (outcome) => {
+  rememberRange(KYOTO);
+  const { rerender } = render(<Host />);
+  rerender(<Host needed={false} />);
+  device.answer(0, outcome);
+  expect(onFind).not.toHaveBeenCalled();
+});
+
 it("does not wait forever for an answer, and still takes a late one", () => {
   render(<Host />);
   act(() => vi.advanceTimersByTime(20_000));

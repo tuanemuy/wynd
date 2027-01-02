@@ -14,7 +14,7 @@ import { ChooseLocation, FindingLocation } from "../LocationCards";
 import { MapLayer } from "../MapLayer";
 import { MapContext, type MapHandle } from "../mapHandle";
 import { type NearbyStores, useNearbySaves } from "../nearbySaves";
-import { formatRange, type Range, rangeAround } from "../range";
+import { formatRange, type Location, type Range } from "../range";
 import { ScaleBar } from "../ScaleBar";
 import { MoreStores, NoStores } from "../StoreCards";
 import { type PinnedStore, StorePins } from "../StorePins";
@@ -25,7 +25,7 @@ const COVERED = { top: 128, side: 24, bottom: 184 };
 /** With the chosen categories below the search bar. */
 const COVERED_WITH_CHIPS = { ...COVERED, top: 178 };
 
-/** Clear of the search bar and the button below it. */
+/** Clear of the search bar and what is below it. */
 const PIN_MARGIN = { top: 180, side: 90, bottom: 24 };
 
 const pinOf = (
@@ -49,8 +49,9 @@ export function MapView({
   viewSwitch,
   toast,
   fitRequest,
-  onRangeChange,
+  onRangeMove,
   onLocateStart,
+  onLocate,
   onLocateFail,
   onClearFilter,
   onSearch,
@@ -62,8 +63,10 @@ export function MapView({
   toast: ReactNode;
   /** Fits the range into the map again when it changes. */
   fitRequest: number;
-  onRangeChange: (range: Range) => void;
+  /** The person moved the map to this range. */
+  onRangeMove: (range: Range) => void;
   onLocateStart: () => void;
+  onLocate: (location: Location) => void;
   onLocateFail: () => void;
   onClearFilter: () => void;
   onSearch: () => void;
@@ -71,7 +74,6 @@ export function MapView({
 }) {
   const location = useCurrentLocation();
   const [handle, setHandle] = useState<MapHandle | null>(null);
-  const [moved, setMoved] = useState<Range | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
@@ -83,11 +85,7 @@ export function MapView({
         return <ChooseLocation onSearch={onSearch} />;
       case "stores":
         return (
-          <Deferred
-            key={shown.requestKey}
-            promise={shown.result}
-            fallback={null}
-          >
+          <Deferred key={shown.placeKey} promise={shown.result} fallback={null}>
             {(result) =>
               result === null ? (
                 <LoadFailure onRetry={shown.onRetry} />
@@ -128,7 +126,7 @@ export function MapView({
           location={location}
           handle={handle}
           onHandle={setHandle}
-          onMove={setMoved}
+          onRangeMove={onRangeMove}
           onTap={() => setSelectedId(null)}
           onFail={onFail}
         />
@@ -139,15 +137,7 @@ export function MapView({
       <div
         className={`pointer-events-none relative flex min-h-button justify-center ${filtered ? "mt-4" : "mt-[33px]"}`}
       >
-        {moved ? (
-          <button
-            type="button"
-            onClick={() => onRangeChange(moved)}
-            className="pointer-events-auto min-h-button w-[182px] rounded-control bg-dock text-body-strong text-surface hover:bg-selected active:opacity-70"
-          >
-            ここを中心に
-          </button>
-        ) : shown.range ? (
+        {shown.range ? (
           <Deferred
             key={shown.requestKey}
             promise={shown.result}
@@ -172,7 +162,7 @@ export function MapView({
               <LocateButton
                 shownKey={`${shown.range && formatRange(shown.range)}/${fitRequest}`}
                 onStart={onLocateStart}
-                onLocate={(found) => onRangeChange(rangeAround(found))}
+                onLocate={onLocate}
                 onFail={onLocateFail}
               />
             </div>
