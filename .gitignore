@@ -38,3 +38,6 @@ playwright-report/
 *.db
 *.db-shm
 *.db-wal
+
+# mise
+mise.local.toml

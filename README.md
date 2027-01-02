@@ -48,15 +48,15 @@ Cloudflare Workers + D1. One Worker serves HTTP and runs the crons.
 
 ## Requirements
 
-- Node.js 22.18 or later. `flake.nix` has it; with direnv, `cp .envrc.example .envrc`
-- pnpm
-- To deploy, a Cloudflare account and the tools that [the release procedure](docs/runtime_cloudflare.md#はじめて公開する) lists
+- [mise](https://mise.jdx.dev/getting-started.html), activated in the shell. `mise.toml` has the versions of Node.js, the tools for a release and the language servers, and `package.json` the version of pnpm
+- To deploy, a Cloudflare account. [The release procedure](docs/runtime_cloudflare.md#はじめて公開する) tells the rest
 
 ## Quick Start
 
 Everything runs locally; no Cloudflare account is needed.
 
 ```bash
+mise trust && mise install # Node.js, pnpm and the other tools
 pnpm install
 pnpm db:migrate            # apply the migrations to the local D1
 pnpm db:seed               # optional: made-up stores
