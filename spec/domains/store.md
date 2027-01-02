@@ -353,7 +353,7 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
 | `findByOwner` | `owner: OwnerIdentity` | `PublishedStore \| null` |
 | `listMergedInto` | `id: StoreId` | `StoreId[]` |
 | `listListedInBounds` | `bounds: GeoBounds`, `center: GeoPoint`, `categories: Category[] \| null`, `limit: number` | `{ stores: PublishedStore[]; hasMore: boolean }` |
-| `searchListedByName` | `query: string`, `limit: number` | `PublishedStore[]` |
+| `searchListedByName` | `query: string`, `near: GeoPoint \| null`, `limit: number` | `PublishedStore[]` |
 | `searchForAdmin` | `query: string`, `limit: number` | `LiveStore[]` |
 | `listReviewQueue` | `cursor: string \| null`, `limit: number` | `{ stores: LiveStore[]; nextCursor: string \| null }` |
 | `isImageReferenced` | `key: ImageKey` | `boolean` |
@@ -381,11 +381,11 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
   - `expectedVersion` が数のときは、保存済みの `version` と同じときだけ置き換え、`version` を 1 増やす。店の中身が変わっていなくても増やす
   - 戻り値は保存後の店（増やした `version` を持つ）
 - クエリ要件
-  - 店名の比べ方と順: 店名と `query` を正規化（NFKC、小文字、カタカナをひらがな）してから比べる。「店名の順」は正規化した店名のコードポイント順
+  - 店名の比べ方と順: 店名と `query` を正規化（NFKC、小文字、カタカナをひらがな）し、「ヶ」と「ケ」を同じとみなして比べる。「店名の順」は正規化した店名のコードポイント順
   - リンクの比べ方: 正規化した `query` を、リンクの `key` と比べる（`key` は大文字を持たない）
   - `findByLinkKey`: その `key` のリンクを持つ店
   - `listListedInBounds`: `Store.isExplorable` を満たす店のうち、`place.location` が `bounds` の中（境界上を含む）にあり、`categories` が `null` でなければそのどれかのカテゴリーの店。`center` からの大圏距離の近い順、同じ距離は `id` の順。`limit` 件まで（1〜500）。条件に合う店がほかにもあれば `hasMore: true`
-  - `searchListedByName`: `Store.isExplorable` を満たす店のうち、店名が `query` を含む店。店名が `query` で始まる店を先、残りを後にし、それぞれの中は店名の順、同じなら `id` の順。`limit` は 1〜20
+  - `searchListedByName`: `Store.isExplorable` を満たす店のうち、`query` を空白で区切ったどの語も店名か住所に含み、1 つ以上の語を店名に含む店（語の分け方は `PlaceDirectory.searchLocations` と同じ）。住所では、空白と見えない字を除いて比べ、住所の先頭の都道府県・郡・市区町村（都道府県から書いた同じ先頭を、もう一度書いた所も）の名前の途中から始まる語は含むとみなさない（「京都」は「東京都」に、「津市」は「大津市」に含まれない）。住所も店名と同じに正規化して比べる。店名が `query` と同じ店、`query` で始まる店、残りの順に並べる。それぞれの中は、`near` があれば大圏距離の近い順、次に店名の順、同じなら `id` の順。`limit` は 1〜20
   - `searchForAdmin`: まとめた店以外で、店名が `query` を含むか、リンクの `key` が `query` を含む店。並びは店名の順で、店名のない店は最後、同じなら `id` の順。`limit` は 1〜50
   - `listReviewQueue`: `Store.isInReviewQueue` を満たす店。`createdAt` の古い順、同じなら `id` の順。`limit` は 1〜100。`nextCursor` を渡すと続きを返し、続きがなければ `null`。カーソルは最後に返した店の（`createdAt`, `id`）を持ち、続きはそれより後ろから返す（間に条件から外れた店があっても、残りを飛ばさない）
   - `findByPlaceRef`: まとめた店以外で、`placeRef` がその値の店。状態は問わない。複数あれば `createdAt` の古い店、同じなら `id` の順で最初の店
@@ -419,15 +419,33 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
 | --- | --- | --- |
 | `lookup` | `hint: { name: string \| null; address: string \| null; text: string \| null; near: GeoPoint \| null }` | `Result<PlaceMatch \| null, DirectoryUnavailable>` |
 | `geocode` | `address: Address` | `Result<GeoPoint \| null, DirectoryUnavailable>` |
-| `searchLocations` | `query: string`, `limit: number` | `Result<LocationCandidate[], DirectoryUnavailable>` |
+| `searchLocations` | `query: string`, `near: GeoPoint \| null`, `limit: number` | `Result<LocationCandidate[], DirectoryUnavailable>` |
 | `searchArea` | `area: Circle`, `pageToken: string \| null` | `Result<{ places: PlaceMatch[]; nextPageToken: string \| null }, DirectoryUnavailable>` |
 | `addressNear` | `point: GeoPoint` | `Result<Address \| null, DirectoryUnavailable>` |
 
 - `PlaceMatch = { placeRef: PlaceRef; name: StoreName; place: Place; categoryHint: Category | null; links: string[] }`。`links` は場所に登録されたサイトやSNSのURL。`categoryHint` は、場所の種類に当たるカテゴリーがなければ `null`（`"other"` にしない）
-- `LocationCandidate = { label: string; kind: "area" | "station"; location: GeoPoint }`
+- `LocationCandidate = { label: string; kind: "prefecture" | "municipality" | "area" | "station"; area: string; location: GeoPoint; radiusMeters: number }`。`area` の種類は町など市区町村の中の地名。項目の `area` は、それがある都道府県・郡・市区町村を大きい順に続けた名前で、都道府県とわからないときは空。同じ市区町村に同じ名前の駅が離れて 2 つ以上あるときは、その駅の `area` に最も近い町の名前まで続ける。`radiusMeters` は `location` を中心にそのおおよそが入る円の半径で、町と駅は 1000
 - `lookup`: 手がかりに合う場所を、確かなものが 1 つあるときだけ返す。確かでなければ `null`。`name` と `address` がどちらも `null` なら `null`
 - `geocode`: 住所の位置。漢数字と算用数字、「丁目」と「-」、都道府県の有無だけが違う住所は、同じ住所とみなす。番地の後の建物・階・部屋は使わない。見つからなければ `null`
-- `searchLocations`: 地名と駅を `limit` 件まで（1〜10）。並びは検索サービスの順で、契約は並びを定めない
+- `searchLocations`: 地名と駅を `limit` 件まで（1〜10）
+  - 合うもの: `query` を空白で区切ったどの語も、次のどれかに当たり、1 つ以上の語が名前か続けた形に当たるもの
+    - 名前: 名前か、わかればその読みに、語が含まれる
+    - `area`: 語が、`area` の部分（都道府県・郡・市区町村と、駅に続けた町）の 1 つか、隣り合う部分を続けたものと同じ（「高崎 本町」「群馬県高崎市 本町」）。1 つの部分なら、わかればその読みでも当たる
+    - 続けた形: `area` の先頭か途中の部分から名前まで続けたものが、語で始まる（「高崎市本町」）。`area` の中で終わる語は、続けた形に当たらない。駅では、都道府県か市区町村までで止めて名前に続けてもよい（「兵庫県尼崎駅」）
+  - `area` と続けた形では、郡を除く部分それぞれの「都」「道」「府」「県」「市」「区」「町」「村」と、郡と、市の中の区の部分を省ける（「群馬高崎本町」「長野県軽井沢町長倉」）。末尾を省いた続けた形は、全体が語と同じときだけ当たる（「岡山市」は、「岡山」に「市岡駅」を続けた形に当たらない）。市区町村の名前は、そのときも末尾を省ける（「群馬高崎」）
+  - 「ヶ」と「ケ」は同じとみなす（「市ヶ谷」で「市ケ谷駅」）
+  - 「大字」は、語からも名前からも除いて比べ、`query` に「大字」しかなければ空の配列を返す。「字」で始まる名前は「字」を除いて比べ、「字」から書いた語は続けた形として当たる。読みからは、どちらも除かない
+  - 合い方の順: 名前と同じもの、名前が語で始まるもの、残り。複数の語では、最もよく合う語で決める。町以外で「市」「県」「駅」などの末尾だけを省いた語と、続けた形で名前の最後まで合う語は、名前と同じものとして扱う。続けた形で名前の途中まで合う語は、名前が語で始まるものとして扱う
+  - 同じ合い方の中の順（近くは `near` から 30km 以内）
+    1. 近くの都道府県と市区町村
+    2. 近くの駅
+    3. 近くに都道府県と市区町村がないときは、最も近い都道府県と、最も近い市区町村
+    4. 3 のものがあり、近くに駅がないときは、最も近い駅
+    5. 近くの町
+    6. 遠くの残りの都道府県・市区町村と駅を、種類ごとに近い順に数えて、番号の小さいものから（同じ番号では都道府県・市区町村が先）。番号は遠くのものだけで数え、3 と 4 で出したものも数に入れる
+    7. 遠くの町
+  - それぞれの中は `near` からの近い順。`near` が `null` なら、すべてを遠くのものとし、近い順のかわりに検索サービスの順にする
+  - 語は先頭から 4 つまでを分け、残りは空白を含む 1 つの語として扱う
 - `searchArea`: `area` の中の場所を、1 回に最大 20 件。続きがあれば `nextPageToken`。トークンは発行から 5 分以上使える。使えなくなったトークンを渡すと `DirectoryUnavailable`
 - `addressNear`: `point` から大圏距離で 1km 以内の、最も近い住所。なければ `null`
 - 届かない・制限で断られたときは `DirectoryUnavailable`

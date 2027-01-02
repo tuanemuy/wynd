@@ -8,6 +8,7 @@ import {
   storeId,
   storeName,
 } from "@repo/core/adapters/d1/__tests__/fixtures";
+import type { GeoPoint } from "@repo/core/domain/shared/geo";
 import type { LocationCandidate } from "@repo/core/domain/store/ports/placeDirectory";
 import { ok } from "@repo/core/lib/result";
 import { describe, expect, it, vi } from "vitest";
@@ -18,16 +19,27 @@ import { searchDestinations } from "../searchDestinations";
 const YANAKA: LocationCandidate = {
   label: "谷中",
   kind: "area",
+  area: "東京都台東区",
   location: point(35.7265, 139.7665),
+  radiusMeters: 1000,
 };
 const SENDAGI: LocationCandidate = {
   label: "千駄木駅",
   kind: "station",
+  area: "東京都文京区",
   location: point(35.7257, 139.7633),
+  radiusMeters: 1000,
 };
 
-const search = (query: string, places = createFakePlaceDirectory([])) =>
-  searchDestinations({ container: { ...container, places }, input: { query } });
+const search = (
+  query: string,
+  places = createFakePlaceDirectory([]),
+  near: GeoPoint | null = null,
+) =>
+  searchDestinations({
+    container: { ...container, places },
+    input: { query, near },
+  });
 
 const storeIds = async (query: string) =>
   (await search(query)).stores.map(({ id }) => id);
@@ -54,7 +66,7 @@ describe("searchDestinations", () => {
         },
       ],
     });
-    expect(searchLocations).toHaveBeenCalledExactlyOnceWith("谷中", 5);
+    expect(searchLocations).toHaveBeenCalledExactlyOnceWith("谷中", null, 5);
   });
 
   it("TC-store-searchDestinations-02 finds only listed stores", async () => {
@@ -80,6 +92,25 @@ describe("searchDestinations", () => {
     );
     expect(locations).toEqual({ kind: "LocationsUnavailable" });
     expect(stores.map(({ id }) => id)).toEqual([storeId(1)]);
+  });
+
+  it("TC-store-searchDestinations-05 puts what is near first", async () => {
+    const far = {
+      ...YANAKA,
+      area: "大阪府大阪市",
+      location: point(34.7, 135.5),
+    };
+    await addStore(publishedStore(1, "谷中 A", { place: place(34.7, 135.5) }));
+    await addStore(
+      publishedStore(2, "谷中 B", { place: place(35.72, 139.76) }),
+    );
+    const { locations, stores } = await search(
+      "谷中",
+      createFakePlaceDirectory([far, YANAKA]),
+      point(35.72, 139.76),
+    );
+    expect(locations).toEqual({ kind: "Found", candidates: [YANAKA, far] });
+    expect(stores.map(({ id }) => id)).toEqual([2, 1].map(storeId));
   });
 
   it("finds up to five stores", async () => {

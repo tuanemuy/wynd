@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   HEIGHT,
   layoutProblems,
@@ -35,6 +35,18 @@ test("a station moves the range, from the map to the map", async ({ page }) => {
   await page.reload();
   await expect(page.getByText("梅田駅")).toBeVisible();
   await expect(pins(page)).toHaveCount(3);
+
+  // Clearing it takes the name away, and not the stores.
+  const found = new URL(page.url()).searchParams.get("range");
+  await expect(page.getByText("地名・駅名・店名で検索")).toHaveCount(0);
+  await page.getByRole("button", { name: "検索をクリア" }).press("Enter");
+  await expect(page.getByText("梅田駅")).toHaveCount(0);
+  await expect(page.getByText("地名・駅名・店名で検索")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /地名・駅名・店名で検索/ }),
+  ).toBeFocused();
+  expect(new URL(page.url()).searchParams.get("range")).toBe(found);
+  await expect(pins(page)).toHaveCount(3);
 });
 
 test("a store moves the range to itself, from the list to the list", async ({
@@ -50,6 +62,115 @@ test("a store moves the range to itself, from the list to the list", async ({
     .click();
   await expect(cards(page).first()).toContainText("六角レコード");
   await expect(cards(page).first()).toContainText(/[01] m/);
+});
+
+const chooseRecords = async (page: Page) => {
+  await openSearch(page);
+  await page.getByRole("textbox").fill("中京区 レコード");
+  await panel(page)
+    .getByRole("button", { name: /京都市中京区/ })
+    .click();
+};
+const records = (page: Page) =>
+  pins(page).and(page.getByRole("button", { name: "六角レコード" }));
+
+/** The pin is between what covers the map, at the zoom of a 1 km range. */
+const expectRecordsInView = async (page: Page) => {
+  await expect(records(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(cards(page)).toContainText("六角レコード");
+  await expect(page.getByText(/^縮尺 \d{3} m$/)).toBeVisible();
+  const boxOf = async (locator: Locator) => {
+    const box = await locator.boundingBox();
+    if (!box) throw new Error("It is not on the screen");
+    return box;
+  };
+  const bar = await boxOf(
+    page.getByRole("button", { name: /カテゴリーで絞り込む/ }),
+  );
+  const buttons = await boxOf(
+    page.getByRole("button", { name: "現在地に戻る" }),
+  );
+  await expect(async () => {
+    const pin = await boxOf(records(page));
+    expect(pin.y).toBeGreaterThan(bar.y + bar.height);
+    expect(pin.y + pin.height).toBeLessThan(buttons.y);
+  }).toPass();
+};
+
+for (const { width, height } of [
+  { width: 390, height: HEIGHT },
+  { width: 375, height: 560 },
+]) {
+  test(`a store is selected with its card on a ${height}px high map`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await standAt(page, TOWN);
+    await page.goto("/?categories=bar");
+    await expect(pins(page)).toHaveCount(1);
+    await chooseRecords(page);
+    await expectRecordsInView(page);
+    await expect(page.getByRole("button", { name: "お酒を外す" })).toHaveCount(
+      0,
+    );
+
+    // The same store again, from a map without a card.
+    await page.mouse.click(15, 200);
+    await expect(cards(page)).toHaveCount(0);
+    await chooseRecords(page);
+    await expectRecordsInView(page);
+
+    await openSearch(page);
+    await page.getByRole("textbox").fill("三条駅");
+    await panel(page)
+      .getByRole("button", { name: "三条駅 駅 · 京都府京都市東山区" })
+      .click();
+    await expect(panel(page)).toHaveCount(0);
+    await expect(pins(page)).toHaveCount(5);
+    await expect(cards(page)).toHaveCount(0);
+  });
+}
+
+test("a store of the chosen categories keeps them, and stays selected on the map", async ({
+  page,
+}) => {
+  await standAt(page, TOWN);
+  await page.goto("/?view=list&categories=shopping");
+  await chooseRecords(page);
+  await expect(cards(page).first()).toContainText("六角レコード");
+  await expect(
+    page.getByRole("button", { name: "買い物を外す" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "地図", exact: true }).click();
+  await expectRecordsInView(page);
+  await expect(
+    page.getByRole("button", { name: "買い物を外す" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "一覧", exact: true }).click();
+  await page.getByRole("button", { name: "地図", exact: true }).click();
+  await expect(pins(page).first()).toBeVisible();
+  await expect(cards(page)).toHaveCount(0);
+});
+
+test("a municipality and a prefecture get a wider range than a station", async ({
+  page,
+}) => {
+  await standAt(page, TOWN);
+  await page.goto("/");
+  const spanOf = async (query: string, name: string) => {
+    await expect(pins(page).first()).toBeVisible();
+    await openSearch(page);
+    await page.getByRole("textbox").fill(query);
+    await panel(page).getByRole("button", { name, exact: true }).click();
+    await expect(page.getByText(query, { exact: true })).toBeVisible();
+    const range = new URL(page.url()).searchParams.get("range") ?? "";
+    const [, , south = 0, , north = 0] = range.split(",").map(Number);
+    return Math.round((north - south) * 111.195 * 10) / 10;
+  };
+  expect(await spanOf("渋谷駅", "渋谷駅 駅 · 東京都渋谷区")).toBe(2);
+  expect(await spanOf("渋谷区", "渋谷区 地名 · 東京都")).toBe(4.9);
+  expect(await spanOf("京都府", "京都府 地名")).toBe(45.2);
 });
 
 test("leaving the search changes nothing", async ({ page }) => {

@@ -1,5 +1,6 @@
 import { REPORT_KINDS, REPORT_STATUSES } from "@repo/core/domain/report/entity";
 import type { OwnerProvider } from "@repo/core/domain/shared/actor";
+import { LOCATION_KINDS } from "@repo/core/domain/store/ports/placeDirectory";
 import { CATEGORIES } from "@repo/core/domain/store/valueObject";
 import { sql } from "drizzle-orm";
 import {
@@ -181,11 +182,18 @@ export const reports = sqliteTable(
 /** The data of `PlaceDirectory`, replaced as a whole by `locationData.ts`. */
 export const locations = sqliteTable("locations", {
   id: integer("id").primaryKey(),
-  kind: text("kind", { enum: ["area", "station"] }).notNull(),
+  kind: text("kind", { enum: LOCATION_KINDS }).notNull(),
   label: text("label").notNull(),
-  // Both in the form of `toSearchText`. The reading is empty where unknown.
+  // The defaults are for rows from before these columns.
+  area: text("area").notNull().default(""),
+  radiusMeters: integer("radius_meters").notNull().default(1000),
+  // All in the form of `toLocationText`. Empty where unknown.
   searchLabel: text("search_label").notNull(),
   searchReading: text("search_reading").notNull(),
+  /** A line for each way to write its parts, one or several in a row. */
+  searchArea: text("search_area").notNull().default(""),
+  /** A line for each way to write it in an address. See `addressesOf`. */
+  searchAddress: text("search_address").notNull().default(""),
   lat: real("lat").notNull(),
   lng: real("lng").notNull(),
 });

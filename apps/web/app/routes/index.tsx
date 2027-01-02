@@ -1,5 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { useEffect, useState } from "react";
 import { Explore } from "@/components/explore/Explore";
 import {
   destinationsInputSchema,
@@ -59,7 +60,15 @@ const findDestinations = createServerFn({ method: "GET" })
     const { container, module } = await loadServerDeps(
       () => import("@repo/core/application/store/searchDestinations"),
     );
-    return module.searchDestinations({ container, input: data });
+    const { GeoPoint } = await import("@repo/core/domain/shared/geo");
+    const near = data.near && GeoPoint.create(data.near);
+    if (near?.ok === false) {
+      throw new Error("The schema accepted an invalid location");
+    }
+    return module.searchDestinations({
+      container,
+      input: { query: data.query, near: near?.value ?? null },
+    });
   });
 
 export const Route = createFileRoute("/")({
@@ -89,8 +98,20 @@ export const Route = createFileRoute("/")({
 function ExplorePage() {
   const { stores } = Route.useLoaderData();
   const reload = useReconcile();
+  const router = useRouter();
   const navigate = Route.useNavigate();
   const search = Route.useSearch();
+  // A screen that is still there when the person comes back from a page that had
+  // not loaded starts anew, as it does when that page had.
+  const [returns, setReturns] = useState(0);
+  useEffect(() => {
+    let isAway = false;
+    return router.history.subscribe(({ location }) => {
+      const isHere = location.pathname === Route.fullPath;
+      if (isHere && isAway) setReturns((count) => count + 1);
+      isAway = !isHere;
+    });
+  }, [router]);
   return (
     <Screen
       current="explore"
@@ -104,19 +125,23 @@ function ExplorePage() {
       }
     >
       <Explore
+        key={returns}
         search={search}
         result={stores}
         onRetry={reload}
-        onChange={(change) =>
+        onChange={(change) => {
+          // The map can slide on, or the location come, while another page that
+          // was opened meanwhile loads.
+          if (router.history.location.pathname !== Route.fullPath) return;
           navigate({
             search: (previous) =>
               validateExploreSearch({ ...previous, ...change }),
             replace: true,
             resetScroll: false,
-          })
-        }
+          });
+        }}
         findStores={(request) => loadNearbyStores({ data: request })}
-        findDestinations={(query) => findDestinations({ data: { query } })}
+        findDestinations={(request) => findDestinations({ data: request })}
       />
     </Screen>
   );

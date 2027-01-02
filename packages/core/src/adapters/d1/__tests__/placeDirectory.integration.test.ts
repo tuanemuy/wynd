@@ -1,6 +1,9 @@
 import { env } from "cloudflare:test";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
-import { createFakePlaceDirectory } from "@repo/core/application/__tests__/placeDirectory";
+import {
+  areaParts,
+  createFakePlaceDirectory,
+} from "@repo/core/application/__tests__/placeDirectory";
 import { Circle, EARTH_RADIUS_METERS } from "@repo/core/domain/shared/geo";
 import type { LocationCandidate } from "@repo/core/domain/store/ports/placeDirectory";
 import { Address } from "@repo/core/domain/store/valueObject";
@@ -35,7 +38,10 @@ const loadPlaces = (places: readonly PlaceData[]) =>
 const load = (lines: readonly string[]) =>
   env.DB.batch(
     Array.from(
-      locationStatements(["kind,label,reading,lat,lng", ...lines]),
+      locationStatements([
+        "kind,label,reading,area,area_reading,lat,lng,radius",
+        ...lines,
+      ]),
       (statement) => env.DB.prepare(statement),
     ),
   );
@@ -61,8 +67,8 @@ describePlaceDirectory("D1", {
   holding: async (locations: readonly LocationCandidate[]) => {
     await load(
       locations.map(
-        ({ kind, label, location }) =>
-          `${kind},${label},,${location.lat},${location.lng}`,
+        ({ kind, label, area, location, radiusMeters }) =>
+          `${kind},${label},,${areaParts(area).join(" ")},,${location.lat},${location.lng},${radiusMeters}`,
       ),
     );
     return directory;
@@ -109,50 +115,151 @@ describePlaceDirectory("the fake", {
 
 describe("createD1PlaceDirectory", () => {
   const labels = async (query: string) =>
-    unwrap(await directory.searchLocations(query, 10)).map(
+    unwrap(await directory.searchLocations(query, null, 10)).map(
       ({ label }) => label,
     );
 
   it("finds a location by its reading, in either kana", async () => {
-    await load(["station,渋谷駅,しぶやえき,35.658,139.7016"]);
+    await load(["station,渋谷駅,しぶやえき,,,35.658,139.7016,1000"]);
     expect(await labels("シブヤ")).toEqual(["渋谷駅"]);
     expect(await labels("ぶや")).toEqual(["渋谷駅"]);
   });
 
   it("puts equal ones first, then those that start with the query", async () => {
     await load([
-      "area,新三条,しんさんじょう,35,135",
-      "area,三条通,さんじょうどおり,35,135",
-      "area,三条,さんじょう,35,135",
-      "area,三条町,,35,135",
+      "area,新三条,しんさんじょう,,,35,135,1000",
+      "area,三条通,さんじょうどおり,,,35,135,1000",
+      "area,三条,さんじょう,,,35,135,1000",
+      "area,三条町,,,,35,135,1000",
     ]);
     const ordered = ["三条", "三条通", "三条町", "新三条"];
     expect(await labels("三条")).toEqual(ordered);
     expect(await labels("さんじょう")).toEqual(["三条", "三条通", "新三条"]);
   });
 
+  it("finds a location by the reading of its name without the last part", async () => {
+    await load([
+      "municipality,高崎台市,たかさきだいし,,,36,139,1000",
+      "station,高崎駅,たかさきえき,群馬県 高崎市,ぐんまけん たかさきし,36,139,1000",
+      "municipality,高崎市,たかさきし,群馬県,ぐんまけん,36,139,8209",
+    ]);
+    expect(await labels("たかさき")).toEqual(["高崎市", "高崎駅", "高崎台市"]);
+  });
+
+  it.each([
+    ["都", "と"],
+    ["道", "どう"],
+    ["府", "ふ"],
+    ["県", "けん"],
+    ["郡", "ぐん"],
+    ["市", "し"],
+    ["区", "く"],
+    ["町", "まち"],
+    ["町", "ちょう"],
+    ["村", "むら"],
+    ["村", "そん"],
+    ["駅", "えき"],
+  ])("takes a name without %s (%s) for the same", async (suffix, reading) => {
+    await load([
+      "municipality,川内市,かわうちし,,,36,139,1000",
+      `station,川${suffix},かわ${reading},,,36,139,1000`,
+    ]);
+    const ordered = [`川${suffix}`, "川内市"];
+    expect(await labels("川")).toEqual(ordered);
+    expect(await labels("かわ")).toEqual(ordered);
+  });
+
+  it("takes an address from the start of each part on", async () => {
+    await load(["area,本町,,福島県 郡山市,,36,139,1000"]);
+    expect(await labels("福島県郡山市本町")).toEqual(["本町"]);
+    expect(await labels("郡山本町")).toEqual(["本町"]);
+    expect(await labels("山市本町")).toEqual([]);
+    expect(await labels("福島県本町")).toEqual([]);
+  });
+
+  it("finds a location by the reading of what it is in", async () => {
+    await load([
+      "area,本町,,群馬県 高崎市,ぐんまけん たかさきし,36,139,1000",
+      "area,本町,,東京都 中野区,とうきょうと なかのく,35,139,1000",
+    ]);
+    expect(await labels("タカサキ 本町")).toEqual(["本町"]);
+    expect(await labels("ぐんまけん 本町")).toEqual(["本町"]);
+    expect(await labels("きょうと 本町")).toEqual([]);
+    expect(await labels("たかさき")).toEqual([]);
+  });
+
+  it("searches for a query of many parts", async () => {
+    await load(["area,一二三四五 六,,,,35,135,1000"]);
+    expect(await labels("一 二 三 四 五 六")).toEqual(["一二三四五 六"]);
+    expect(await labels("一 二 三 四 五 七")).toEqual([]);
+    expect(await labels(Array(50).fill("一").join(" "))).toEqual([]);
+    const near = point(35, 135);
+    const found = await directory.searchLocations(
+      "一 二 三 四 五 六",
+      near,
+      10,
+    );
+    expect(unwrap(found)).toHaveLength(1);
+  });
+
+  it("finds by ヶ the rows from before the migration", async () => {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM locations"),
+      env.DB.prepare(
+        "INSERT INTO locations (id, kind, label, search_label, search_reading, lat, lng) VALUES (1, 'station', '茅ヶ崎駅', '茅ゖ崎駅', 'ちがさきえき', 35.33, 139.41), (2, 'area', '関ヶ原', '関', '関ゖ原', 35.36, 136.47)",
+      ),
+      ...env.MIGRATIONS.flatMap(({ queries }) => queries)
+        .filter((query) => query.includes("UPDATE `locations`"))
+        .map((query) => env.DB.prepare(query)),
+    ]);
+    expect(await labels("茅ヶ崎")).toEqual(["茅ヶ崎駅"]);
+    expect(await labels("茅ケ崎駅")).toEqual(["茅ヶ崎駅"]);
+    expect(await labels("関ヶ原")).toEqual(["関ヶ原"]);
+  });
+
+  it("serves the rows from before they had an area", async () => {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM locations"),
+      env.DB.prepare(
+        "INSERT INTO locations (id, kind, label, search_label, search_reading, lat, lng) VALUES (1, 'area', '渋谷区', '渋谷区', 'しぶやく', 35.664, 139.6982)",
+      ),
+    ]);
+    const near = point(35.66, 139.7);
+    expect(unwrap(await directory.searchLocations("渋谷", near, 10))).toEqual([
+      {
+        label: "渋谷区",
+        kind: "area",
+        area: "",
+        location: point(35.664, 139.6982),
+        radiusMeters: 1000,
+      },
+    ]);
+  });
+
   it("logs why it is unavailable", async () => {
-    await failing("down").searchLocations("渋谷", 5);
+    await failing("down").searchLocations("渋谷", null, 5);
     expect(logger.error).toHaveBeenLastCalledWith(expect.any(String), {
       cause: expect.objectContaining({ message: "down" }),
     });
   });
 
   it("replaces all locations with those of the data", async () => {
-    await load(["area,谷中,やなか,35.72,139.76"]);
-    await load(["area,根津,ねづ,35.72,139.76"]);
+    await load(["area,谷中,やなか,,,35.72,139.76,1000"]);
+    await load(["area,根津,ねづ,,,35.72,139.76,1000"]);
     expect(await labels("谷中")).toEqual([]);
     expect(await labels("根津")).toEqual(["根津"]);
   });
 
   it("takes data of any length", async () => {
-    await load(Array.from({ length: 401 }, (_, i) => `area,町${i},,35,135`));
+    await load(
+      Array.from({ length: 401 }, (_, i) => `area,町${i},,,,35,135,1000`),
+    );
     const { results } = await env.DB.prepare("SELECT id FROM locations").all();
     expect(results).toHaveLength(401);
   });
 
   it("keeps a quote of a label", async () => {
-    await load(["area,L'Avenue,,35,135"]);
+    await load(["area,L'Avenue,,,,35,135,1000"]);
     expect(await labels("l'a")).toEqual(["L'Avenue"]);
   });
 });

@@ -64,6 +64,13 @@
       "when": 1798548890337,
       "tag": "0008_index_addresses_by_place",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798889689070,
+      "tag": "0009_locations_with_area",
+      "breakpoints": true
     }
   ]
 }

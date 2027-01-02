@@ -75,7 +75,7 @@ A schema that a client component or a validator imports must not pull in `@repo/
 
 ### Loading
 
-- **`Deferred`** (`components/ui/Deferred`) is for a fragment that belongs to the URL. Don't replace it with a bare `<Suspense>` + `use()`: it adopts a new promise inside a transition, so that reconciling a mutation doesn't flash the skeleton and remount the islands inside. The reasons are in its JSDoc. It also takes a promise of plain data, for content that only the client can lay out, such as a list that turns into a map.
+- **`Deferred`** (`components/ui/Deferred`) is for a fragment that belongs to the URL. Don't replace it with a bare `<Suspense>` + `use()`: it adopts a new promise inside a transition, so that reconciling a mutation doesn't flash the skeleton and remount the islands inside. The reasons are in its JSDoc. It also takes a promise of plain data, for content that only the client can lay out, such as a list that turns into a map. Where the content changes with every gesture, as on the map of the nearby screen, pass `animated={false}`: a press that comes while a view transition starts is lost.
 - **A skeleton** has the layout of the content it stands for, so that nothing moves when the content arrives. Its container has one `role="status"`; the bars (`components/ui/Skeleton`) are `aria-hidden`.
 - **`defaultPendingComponent`** (`router.tsx`) is for a route whose loader blocks.
 

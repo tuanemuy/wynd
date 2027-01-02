@@ -19,8 +19,14 @@ import { ChooseLocation, FindingLocation } from "../LocationCards";
 import { rememberRange } from "../lastRange";
 import { MapView } from "../MapView";
 import { NearbySavesContext, type NearbyStores } from "../nearbySaves";
-import { formatRange, parseRange, type Range, rangeAround } from "../range";
-import { SearchPanel } from "../SearchPanel";
+import {
+  formatRange,
+  type Location,
+  parseRange,
+  type Range,
+  rangeAround,
+} from "../range";
+import { type Destination, SearchPanel } from "../SearchPanel";
 import { StoreList } from "../StoreList";
 import {
   DEFAULT_VIEW,
@@ -36,6 +42,11 @@ import { useFirstRange } from "../useFirstRange";
 export type NearbyRequest = Readonly<{
   range: string;
   categories: string | undefined;
+}>;
+
+export type DestinationsRequest = Readonly<{
+  query: string;
+  near: Location | null;
 }>;
 
 /**
@@ -59,11 +70,14 @@ export function Explore({
   onRetry: () => void;
   onChange: (change: ExploreSearchChange) => void;
   findStores: (request: NearbyRequest) => Promise<NearbyStores>;
-  findDestinations: (query: string) => Promise<SearchDestinationsResult>;
+  findDestinations: (
+    request: DestinationsRequest,
+  ) => Promise<SearchDestinationsResult>;
 }) {
   const [panel, setPanel] = useState<"search" | "categories" | null>(null);
   const [mapFailed, setMapFailed] = useState(false);
   const [fitRequest, setFitRequest] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [retried, setRetried] = useState({ count: 0, result });
   const location = useCurrentLocation();
   const { change, notice, setNotice, pending } = useRecords();
@@ -71,14 +85,28 @@ export function Explore({
   const categories = parseCategories(search.categories) ?? [];
   const filtered = categories.length > 0;
 
-  const showRange = (shown: Range, place?: string) => {
+  const goTo = (shown: Range, destination?: Destination) => {
+    const store = destination?.store;
     const next = formatRange(shown);
+    const hidden = store && filtered && !categories.includes(store.category);
     setNotice(null);
+    // The way back to the location keeps the store.
+    if (destination) setSelectedId(store?.id ?? null);
     // The map can have been moved away from the same range.
     if (next === search.range) setFitRequest((request) => request + 1);
-    onChange({ range: next, place });
+    onChange({
+      range: next,
+      place: destination?.name,
+      ...(hidden ? { categories: undefined } : {}),
+    });
   };
-  const firstRange = useFirstRange(range === null, showRange);
+  // A move of the map ends the search for the first range, and leads to one.
+  const [tookOver, setTookOver] = useState(false);
+  if (tookOver && range !== null) setTookOver(false);
+  const firstRange = useFirstRange(range === null && !tookOver, (found) =>
+    goTo(found),
+  );
+  const visit = useVisit(range);
 
   useEffect(() => {
     const shown = parseRange(search.range);
@@ -95,6 +123,7 @@ export function Explore({
           result:
             retried.count > 0 && retried.result === result ? WAITING : result,
           requestKey: `${search.range}/${search.categories ?? ""}/${retried.count}`,
+          placeKey: `${visit}/${search.categories ?? ""}/${retried.count}`,
           onRetry: () => {
             setRetried({ count: retried.count + 1, result });
             onRetry();
@@ -102,18 +131,15 @@ export function Explore({
         };
 
   const place =
-    shown.kind === "finding"
-      ? "現在地を取得中"
-      : shown.kind === "unavailable"
-        ? "日本全国"
-        : (search.place ??
-          (location && search.range === formatRange(rangeAround(location))
-            ? "現在地の周辺"
-            : "選んだ範囲"));
+    search.place ??
+    (location && search.range === formatRange(rangeAround(location))
+      ? "現在地の周辺"
+      : "選んだ範囲");
 
   const view = mapFailed ? "list" : (search.view ?? DEFAULT_VIEW);
   const showView = (next: View) => {
     if (next === "map") setMapFailed(false);
+    else setSelectedId(null);
     onChange({ view: next });
   };
   const viewSwitch = (
@@ -172,9 +198,10 @@ export function Explore({
       <h1 className="sr-only">周辺のお店</h1>
       <div className="pointer-events-none relative z-10">
         <TopBar
-          place={place}
+          place={search.place}
           categoryCount={categories.length}
           onSearch={openSearch}
+          onClear={() => onChange({ place: undefined })}
           onFilter={() => setPanel("categories")}
         />
         {view === "map" ? chips : null}
@@ -186,12 +213,25 @@ export function Explore({
           viewSwitch={viewSwitch}
           toast={toast}
           fitRequest={fitRequest}
-          onRangeChange={showRange}
+          visit={visit}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onMoveStart={() => {
+            if (range === null) setTookOver(true);
+          }}
+          onRangeMove={(shown) =>
+            onChange({ range: formatRange(shown), place: undefined })
+          }
           onLocateStart={() => setNotice(null)}
+          onLocate={(found) => goTo(rangeAround(found))}
           onLocateFail={() => setNotice(NOT_LOCATED)}
           onClearFilter={() => filterBy([])}
           onSearch={openSearch}
-          onFail={() => setMapFailed(true)}
+          onFail={() => {
+            setMapFailed(true);
+            // The move that was to lead to a range is gone with the map.
+            setTookOver(false);
+          }}
         />
       ) : shown.range === null ? (
         <div className="mt-4">
@@ -216,11 +256,13 @@ export function Explore({
       {view === "map" ? null : toast}
       <SearchPanel
         open={panel === "search"}
-        search={findDestinations}
+        search={(query) =>
+          findDestinations({ query, near: range?.center ?? null })
+        }
         onClose={() => setPanel(null)}
-        onChoose={({ name, location: chosen }) => {
+        onChoose={(chosen) => {
           setPanel(null);
-          showRange(rangeAround(chosen), name);
+          goTo(rangeAround(chosen.location, chosen.radiusMeters), chosen);
         }}
       />
       <CategorySheet
@@ -239,6 +281,20 @@ export function Explore({
       />
     </NearbySavesContext>
   );
+}
+
+/**
+ * Counts the places that the app went to. Where the person moved the map is
+ * still the same one.
+ */
+function useVisit(range: Range | null): number {
+  const shown = range && formatRange(range);
+  const [last, setLast] = useState({ shown, visit: 0 });
+  if (last.shown !== shown) {
+    const moved = range?.zoom !== undefined;
+    setLast({ shown, visit: moved ? last.visit : last.visit + 1 });
+  }
+  return last.visit;
 }
 
 const WAITING = new Promise<never>(() => {});

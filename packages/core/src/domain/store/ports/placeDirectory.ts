@@ -8,10 +8,25 @@ import type {
   StoreName,
 } from "../valueObject";
 
+/** An `area` is a part of a municipality, such as a town. */
+export const LOCATION_KINDS = [
+  "prefecture",
+  "municipality",
+  "area",
+  "station",
+] as const;
+
 export type LocationCandidate = Readonly<{
   label: string;
-  kind: "area" | "station";
+  kind: (typeof LOCATION_KINDS)[number];
+  /**
+   * The prefecture, the municipality and so on that it is in, from the largest
+   * on. Empty for a prefecture, and where unknown.
+   */
+  area: string;
   location: GeoPoint;
+  /** Of a circle that shows most of it. 1 km for a station or an area. */
+  radiusMeters: number;
 }>;
 
 export type PlaceHint = Readonly<{
@@ -54,9 +69,16 @@ export interface PlaceDirectory {
   geocode(
     address: Address,
   ): Promise<Result<GeoPoint | null, DirectoryUnavailable>>;
-  /** Areas and stations, in an order of the service. `limit` is 1 to 10. */
+  /**
+   * The locations that every part of the query between spaces fits, by the name
+   * of the location, by the whole name of what it is in or by both in a row, and
+   * one part at least by the name of the location. The fifth part is all that is
+   * left. ヶ and ケ are the same. The best fit comes first, then what is near to `near` or large.
+   * `limit` is 1 to 10.
+   */
   searchLocations(
     query: string,
+    near: GeoPoint | null,
     limit: number,
   ): Promise<Result<readonly LocationCandidate[], DirectoryUnavailable>>;
   /**

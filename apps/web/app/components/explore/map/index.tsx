@@ -8,10 +8,15 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
 import { PMTiles, Protocol, ResolvedValueCache } from "pmtiles";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { LocationDot } from "../LocationDot";
 import { MapMarker } from "../MapMarker";
-import { MapContext, type MapHandle } from "../mapHandle";
+import {
+  isByPerson,
+  MapContext,
+  type MapHandle,
+  type MoveEvent,
+} from "../mapHandle";
 import { formatRange, type Location, type Range, rangeShown } from "../range";
 import { mapStyle, TILES_SOURCE } from "./style";
 
@@ -139,6 +144,13 @@ type Props = Readonly<{
   onHandle: (handle: MapHandle | null) => void;
   /** The range on the map since the person moved it, until the next fit. */
   onMove?: (shown: Range | null) => void;
+  /**
+   * The person moved the map to this range, which is to come back as `range`.
+   * The map stays where it is then.
+   */
+  onRangeMove?: (shown: Range) => void;
+  /** The person starts to move the map. */
+  onMoveStart?: () => void;
   /** The person tapped the map beside the pins. */
   onTap?: () => void;
   /** The map cannot be drawn. */
@@ -154,14 +166,22 @@ export function MapCanvas({
   handle,
   onHandle,
   onMove = () => {},
+  onRangeMove = () => {},
+  onMoveStart = () => {},
   onTap = () => {},
   onFail,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const provide = useEffectEvent(onHandle);
   const move = useEffectEvent(onMove);
+  const moveRange = useEffectEvent(onRangeMove);
+  const startMove = useEffectEvent(onMoveStart);
   const tap = useEffectEvent(onTap);
   const fail = useEffectEvent(onFail);
+  /** The person is moving the map, or it slides on from that. */
+  const isMoving = useRef(false);
+  /** The person has moved the map since the last fit. */
+  const moved = useRef(false);
 
   useEffect(() => {
     if (!ref.current) return;
@@ -188,10 +208,22 @@ export function MapCanvas({
     provide({
       map,
       createMarker: (element, anchor) => new Marker({ element, anchor }),
+      isMoved: () => moved.current || isMoving.current,
     });
     const fillGaps = () => map.refreshTiles(TILES_SOURCE);
     addEventListener("online", fillGaps);
+    // MapLibre only hears of a button that is released on its canvas.
+    const canvas = map.getCanvasContainer();
+    const release = (event: MouseEvent) => {
+      const { target } = event;
+      const isHeard = target instanceof Node && canvas.contains(target);
+      if (!isHeard && map.dragPan.isActive()) {
+        canvas.dispatchEvent(new MouseEvent("mouseup", event));
+      }
+    };
+    addEventListener("mouseup", release);
     return () => {
+      removeEventListener("mouseup", release);
       removeEventListener("online", fillGaps);
       provide(null);
       map.remove();
@@ -200,34 +232,73 @@ export function MapCanvas({
 
   const map = handle?.map;
   const rangeKey = JSON.stringify(range);
-  const fitRange = useEffectEvent((shown: MapLibreMap, duration: number) =>
-    fit(shown, range, covered, duration),
-  );
-
   const fitted = useRef<MapLibreMap>(null);
-  const moved = useRef(false);
+  // The next move can end before the range of the last one has come back.
+  const movedTo = useRef(new Set<string>());
+  const fitting = useRef(false);
+
+  const isBack = useEffectEvent(
+    () => range !== null && movedTo.current.delete(formatRange(range)),
+  );
+  const fitRange = useEffectEvent((shown: MapLibreMap, duration: number) => {
+    // A move of the person can go on after the hand is off. Where this ends it
+    // is not where the map goes.
+    fitting.current = true;
+    // A hand that only rests on the map would lose it.
+    if (isMoving.current || shown.scrollZoom.isActive()) shown.stop();
+    fit(shown, range, covered, duration);
+    fitting.current = false;
+    isMoving.current = false;
+  });
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new range or request fits the map again
   useEffect(() => {
-    if (!map) return;
+    if (!map || isBack()) return;
     fitRange(map, fitted.current === map ? FIT_MS : 0);
     fitted.current = map;
     moved.current = false;
+    movedTo.current.clear();
     move(null);
-
-    const onMoveEnd = (event: { originalEvent?: unknown; byPerson?: true }) => {
-      moved.current ||= Boolean(event.originalEvent ?? event.byPerson);
-      if (moved.current) move(rangeOn(map));
-    };
-    map.on("moveend", onMoveEnd);
-    return () => {
-      map.off("moveend", onMoveEnd);
-    };
   }, [map, rangeKey, fitRequest]);
+
+  // Not a passive effect: the map still takes the size of the page that it was
+  // removed from, and a move that this ends leads nowhere.
+  useLayoutEffect(() => {
+    if (!map) return;
+    const onStart = (event: MoveEvent) => {
+      if (fitting.current) return;
+      // A single tick of a wheel comes without its event.
+      if (isByPerson(event) || map.scrollZoom.isActive()) {
+        isMoving.current = true;
+        startMove();
+      }
+      // Any other start leaves a move of the person one: a new size of the map
+      // ends it with a move of its own.
+    };
+    const onEnd = (event: MoveEvent) => {
+      if (fitting.current) return;
+      const byPerson = isMoving.current || isByPerson(event);
+      isMoving.current = false;
+      moved.current ||= byPerson;
+      if (!moved.current) return;
+      const shown = rangeOn(map);
+      move(shown);
+      if (byPerson) {
+        movedTo.current.add(formatRange(shown));
+        moveRange(shown);
+      }
+    };
+    map.on("movestart", onStart);
+    map.on("moveend", onEnd);
+    return () => {
+      map.off("movestart", onStart);
+      map.off("moveend", onEnd);
+    };
+  }, [map]);
 
   const coveredKey = JSON.stringify(covered);
   const refit = useEffectEvent((shown: MapLibreMap) => {
     // What the person moved the map to stays.
-    if (!moved.current) fitRange(shown, FIT_MS);
+    if (!handle?.isMoved()) fitRange(shown, FIT_MS);
   });
   const coveredBy = useRef(coveredKey);
   useEffect(() => {

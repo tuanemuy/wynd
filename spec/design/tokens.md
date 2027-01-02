@@ -38,7 +38,6 @@ wynd のフレームで使われている値。「変数」は `get_variable_def
 | --text-caption | 11.774 / 17.170 | – / 500 | – / 0 | スタイル 日本語 / caption |
 | --text-pin | 13 / 20.849 | 600 / 500 | -0.02em / 0 | Figma の値。地図のピン |
 | --text-distance | 12 / 18.396 | – / 500 | – / 0 | Figma の値。店までの距離 |
-| --text-area | 11 / 17.170 | – / 500 | – / 0 | Figma の値。検索欄の下の地名 |
 | --text-scale | 10 / 17.170 | 500 / – | -0.02em / – | Figma の値。地図の縮尺 |
 
 - --font-latin: Manrope（400 は使わない。500・600）

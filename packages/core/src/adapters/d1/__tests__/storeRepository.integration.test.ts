@@ -1,4 +1,5 @@
 import { env } from "cloudflare:test";
+import type { GeoPoint } from "@repo/core/domain/shared/geo";
 import type { StoreId } from "@repo/core/domain/shared/id";
 import type { Store } from "@repo/core/domain/store/entity";
 import type { Category } from "@repo/core/domain/store/valueObject";
@@ -614,8 +615,8 @@ describe("StoreRepository", () => {
 const named = (n: number, name: string, publication = LISTED) =>
   add(publishedStore(n, name, {}, publication));
 
-const search = async (query: string, limit = 20) =>
-  numbers(await stores.searchListedByName(query, limit));
+const search = async (query: string, near: GeoPoint | null = null) =>
+  numbers(await stores.searchListedByName(query, near, 20));
 
 const addNumbered = async (count: number) => {
   for (let n = 1; n <= count; n++) {
@@ -667,7 +668,7 @@ describe("StoreRepository.searchListedByName", () => {
   it("TC-ports-storeRepository-56 finds a single store", async () => {
     const luna = await named(1, "Luna");
     await named(2, "Sol");
-    expect(await stores.searchListedByName("Luna", 20)).toEqual([luna]);
+    expect(await stores.searchListedByName("Luna", null, 20)).toEqual([luna]);
   });
 
   it("TC-ports-storeRepository-57 finds as many as the limit", async () => {
@@ -697,9 +698,147 @@ describe("StoreRepository.searchListedByName", () => {
 
   it("TC-ports-storeRepository-94 refuses a limit over 20", async () => {
     await named(1, "Luna");
-    await expect(stores.searchListedByName("Luna", 21)).rejects.toThrow(
+    await expect(stores.searchListedByName("Luna", null, 21)).rejects.toThrow(
       "limit",
     );
+  });
+
+  const placed = (n: number, name: string, lat: number, address?: string) =>
+    add(publishedStore(n, name, { place: place(lat, 139, address) }));
+
+  it("TC-ports-storeRepository-110 puts the near ones first among equal fits", async () => {
+    await placed(1, "Luna A", 36);
+    await placed(2, "Cafe Luna", 35);
+    await placed(3, "Luna B", 35.1);
+    await placed(4, "Luna", 37);
+    await placed(5, "Bar Luna", 35.2);
+    expect(await search("Luna", point(35, 139))).toEqual([4, 3, 1, 2, 5]);
+  });
+
+  it("TC-ports-storeRepository-111 orders by name, then by id, at the same distance", async () => {
+    await placed(3, "Luna A", 35);
+    await placed(1, "Luna B", 35);
+    await placed(2, "Luna A", 35);
+    expect(await search("Luna", point(35.5, 139))).toEqual([2, 3, 1]);
+  });
+
+  it("TC-ports-storeRepository-112 finds what every part of the query fits, by the name or the address", async () => {
+    await placed(1, "カフェ ルナ", 35, "東京都台東区谷中1-2");
+    await placed(2, "カフェ ルナ", 35, "群馬県高崎市本町1");
+    await placed(3, "本町珈琲", 35, "群馬県高崎市本町1");
+    expect(await search("高崎 ルナ")).toEqual([2]);
+    expect(await search("ルナ　カフェ")).toEqual([1, 2]);
+    expect(await search("カフェ ルナ 大阪")).toEqual([]);
+  });
+
+  it.each([
+    ["東京都渋谷区千駄ヶ谷1-2-3", "千駄ヶ谷"],
+    ["山梨県南アルプス市飯野1", "南アルプス市"],
+    ["東京都港区芝１－２ Ａビル", "芝1-2 aビル"],
+  ])("TC-ports-storeRepository-114 finds the address %j by %j, however it is written", async (address, part) => {
+    await placed(1, "カフェ ルナ", 35, address);
+    expect(await search(`${part} カフェ`)).toEqual([1]);
+  });
+
+  it("TC-ports-storeRepository-113 does not find a store by its address alone", async () => {
+    await placed(1, "Luna", 35, "群馬県高崎市本町1");
+    expect(await search("高崎")).toEqual([]);
+    expect(await search("高崎 本町")).toEqual([]);
+  });
+
+  it("TC-ports-storeRepository-115 does not take a part of a name in an address for a place", async () => {
+    await placed(1, "Cafe Luna", 35, "東京都台東区谷中1-2");
+    await placed(2, "Bar Luna", 35, "520-0001 滋賀県大津市 中央1");
+    await placed(3, "Luna", 35, "東京都 渋谷区神南1");
+    expect(await search("京都 Luna")).toEqual([]);
+    expect(await search("津市 Luna")).toEqual([]);
+    expect(await search("東京 Luna")).toEqual([1, 3]);
+    expect(await search("台東区谷中 Luna")).toEqual([1]);
+    expect(await search("中1 Luna")).toEqual([1]);
+    expect(await search("大津市 Luna")).toEqual([2]);
+    expect(await search("渋谷 Luna")).toEqual([3]);
+    expect(await search("渋谷区神南 Luna")).toEqual([3]);
+    expect(await search("520-0001 Luna")).toEqual([2]);
+    expect(await search("1滋賀県大津市 Luna")).toEqual([2]);
+  });
+
+  it.each([
+    "〒520−0001 大阪府 大阪市東住吉区駒川1-1",
+    "〒 520 - 0001 大阪府 大阪市 東住吉区駒川1-1",
+    "520ー0001 大阪府大阪市東住吉区駒川1-1",
+    "〒520―0001、大阪府大阪市東住吉区駒川1-1",
+    "〒 大阪府大阪市東住吉区駒川1-1",
+  ])("TC-ports-storeRepository-116 tells the parts of %j apart", async (address) => {
+    await placed(1, "Luna", 35, address);
+    expect(await search("大阪 Luna")).toEqual([1]);
+    expect(await search("東住吉区 Luna")).toEqual([1]);
+    expect(await search("住吉区 Luna")).toEqual([]);
+    expect(await search("区駒川 Luna")).toEqual([]);
+    expect(
+      await search("Luna 大阪府 大阪市 東住吉区 大阪市 東住吉区駒川1-1"),
+    ).toEqual([1]);
+    expect(await search("Luna 大阪府 大阪市 東住吉区 駒川1-1 大阪市")).toEqual(
+      [],
+    );
+  });
+
+  it("TC-ports-storeRepository-117 takes the two ke for one in a name and in an address", async () => {
+    await placed(1, "市ヶ谷珈琲", 35, "東京都千代田区九段南4-1");
+    await placed(2, "市ケ谷珈琲", 35, "千葉県鎌ケ谷市中央1");
+    await placed(3, "喫茶 市ヶ谷珈琲", 35, "千葉県鎌ヶ谷市中央1");
+    expect(await search("市ケ谷珈琲")).toEqual([2, 1, 3]);
+    expect(await search("市ヶ谷珈琲")).toEqual([2, 1, 3]);
+    expect(await search("鎌ヶ谷市 珈琲")).toEqual([3, 2]);
+    expect(await search("鎌ケ谷 珈琲")).toEqual([3, 2]);
+  });
+
+  it.each([
+    "東京都東京都千代田区外神田3-14-5",
+    "東京都千代田区〒東京都千代田区外神田3-14-5",
+    "東京都千代田区〒101-0021 東京都千代田区外神田3-14-5",
+    "東京都千代田区東芝ビル 東京都千代田区外神田3-14-5",
+    "東京都\u200e千代田区外神田3-14-5",
+  ])("TC-ports-storeRepository-118 tells the parts of %j apart", async (address) => {
+    await placed(1, "Luna", 35, address);
+    expect(await search("京都 Luna")).toEqual([]);
+    expect(await search("代田区 Luna")).toEqual([]);
+    expect(await search("東京 Luna")).toEqual([1]);
+    expect(await search("千代田区 Luna")).toEqual([1]);
+    expect(await search("千代田区外神田3-14-5 Luna")).toEqual([1]);
+  });
+
+  it("TC-ports-storeRepository-120 finds what only one of two addresses in a row holds", async () => {
+    await placed(
+      1,
+      "Luna",
+      35,
+      "東京都千代田区〒101-0021 東京都千代田区外神田3",
+    );
+    await placed(
+      2,
+      "Luna",
+      35,
+      "東京都千代田区外神田3-14-5 (東京都千代田区外神田)",
+    );
+    expect(await search("101-0021 Luna")).toEqual([1]);
+    expect(await search("外神田3-14-5 Luna")).toEqual([2]);
+  });
+
+  it("finds a store behind more of its name than the limit", async () => {
+    await addNumbered(20);
+    await placed(21, "Luna 21", 35, "群馬県高崎市本町1");
+    expect(await search("Luna 高崎")).toEqual([21]);
+  });
+
+  it("leaves out what is over the limit for a query of two parts", async () => {
+    await addNumbered(21);
+    expect(await search("Luna 東京")).toEqual(oneTo(20));
+  });
+
+  it("finds a store behind more closed ones than the limit", async () => {
+    for (let n = 1; n <= 20; n++) await named(n, "Luna", CLOSED);
+    await named(21, "Luna 21");
+    expect(await search("Luna")).toEqual([21]);
   });
 
   it("finds a store by its new name only", async () => {

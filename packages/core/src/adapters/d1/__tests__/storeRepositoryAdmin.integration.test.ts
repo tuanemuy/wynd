@@ -187,6 +187,12 @@ describe("StoreRepository.searchForAdmin", () => {
     expect(await search("ＬＵＮＡ_TOK")).toEqual([1]);
   });
 
+  it("TC-ports-storeRepository-119 takes the two ke for one in a name", async () => {
+    await add(named(1, "市ヶ谷珈琲"), named(2, "市ケ谷珈琲"));
+    expect(await search("市ヶ谷")).toEqual([2, 1]);
+    expect(await search("市ケ谷")).toEqual([2, 1]);
+  });
+
   it("returns a store once, with all its links", async () => {
     const store = named(1, "Luna", [instagram("luna_a"), instagram("luna_b")]);
     await add(store);
@@ -205,7 +211,7 @@ describe("StoreRepository.searchForAdmin", () => {
       publishedStore(3, "ルナ Luna"),
       publishedStore(4, "るな Luna"),
     );
-    expect(numbers(await stores.searchListedByName("luna", 20))).toEqual([
+    expect(numbers(await stores.searchListedByName("luna", null, 20))).toEqual([
       2, 1, 3, 4,
     ]);
   });

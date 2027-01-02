@@ -43,13 +43,17 @@ export interface StoreRepository {
     limit: number,
   ): Promise<Readonly<{ stores: readonly PublishedStore[]; hasMore: boolean }>>;
   /**
-   * The stores of `Store.isExplorable` whose name contains the query, whatever
-   * its width, letter case or kana. The names that start with it come first,
-   * and each part is in the order of the name, then of the id. `limit` is 1 to
-   * 20.
+   * The stores of `Store.isExplorable` whose name or address contains every
+   * part of the query between spaces, and whose name contains one at least,
+   * whatever its width, letter case or kana, with ヶ and ケ the same. A part does not start within the
+   * name of a prefecture, a district or a municipality of an address. The fifth
+   * part is all that is left. The name that is the query comes first, then the
+   * names that start with it. Each part is in the order of the distance from
+   * `near`, if given, then of the name, then of the id. `limit` is 1 to 20.
    */
   searchListedByName(
     query: string,
+    near: GeoPoint | null,
     limit: number,
   ): Promise<readonly PublishedStore[]>;
   /**

@@ -13,7 +13,10 @@ export function LocateButton({
   onLocate,
   onFail,
 }: {
-  /** Names what the map was led to. The location is not waited for past that. */
+  /**
+   * Changes when the map is led elsewhere or the person starts to move it. The
+   * location is not waited for past that.
+   */
   shownKey: string;
   onStart: () => void;
   onLocate: (location: Location) => void;

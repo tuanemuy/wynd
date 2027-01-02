@@ -23,10 +23,13 @@ const METERS_PER_DEGREE = 111_195;
 
 /** About a meter. */
 const DECIMALS = 5;
+/** A tenth of that: less than a pixel where the map is closest. */
+const SHOWN_CENTER_DECIMALS = 6;
 const ZOOM_DECIMALS = 3;
 const MAX_ZOOM = 24;
 
-const round = (value: number) => Number(value.toFixed(DECIMALS));
+const round = (value: number, decimals = DECIMALS) =>
+  Number(value.toFixed(decimals));
 const clampLat = (lat: number) => Math.min(90, Math.max(-90, lat));
 const wrapLng = (lng: number) =>
   lng < -180 || lng > 180 ? ((((lng + 180) % 360) + 360) % 360) - 180 : lng;
@@ -107,6 +110,9 @@ export const formatRange = ({ center, bounds, zoom }: Range): string =>
 
 const isWithin = (value: number, limit: number) => Math.abs(value) <= limit;
 
+export const isLocation = ({ lat, lng }: Location): boolean =>
+  isWithin(lat, 90) && isWithin(lng, 180);
+
 /** Reads what `formatRange` wrote. `null` for anything else. */
 export function parseRange(raw: unknown): Range | null {
   if (typeof raw !== "string") return null;
@@ -150,13 +156,16 @@ export function rangeShown(
   const [west, east] = [bounds.getWest(), bounds.getEast()];
   const everyLng = east - west >= 360;
   return {
-    center: { lat: round(center.lat), lng: round(wrapLng(center.lng)) },
+    center: {
+      lat: round(center.lat, SHOWN_CENTER_DECIMALS),
+      lng: round(wrapLng(center.lng), SHOWN_CENTER_DECIMALS),
+    },
     bounds: {
       south: round(clampLat(bounds.getSouth())),
       west: everyLng ? -180 : round(wrapLng(west)),
       north: round(clampLat(bounds.getNorth())),
       east: everyLng ? 180 : round(wrapLng(east)),
     },
-    zoom: Number(zoom.toFixed(ZOOM_DECIMALS)),
+    zoom: round(zoom, ZOOM_DECIMALS),
   };
 }

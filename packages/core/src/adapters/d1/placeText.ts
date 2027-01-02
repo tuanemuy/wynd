@@ -1,12 +1,12 @@
 import { municipalityParts } from "@repo/core/area";
-import { toSearchText } from "@repo/core/lib/searchText";
+import { toNameText, toSearchText } from "@repo/core/lib/searchText";
 
 const withoutSpaces = (text: string) => toSearchText(text).replace(/\s/g, "");
 
 /** Two names with the same key are the same name. */
 export const nameKey = withoutSpaces;
 
-const PREFECTURES =
+export const PREFECTURES =
   "北海道|(?:青森|岩手|宮城|秋田|山形|福島|茨城|栃木|群馬|埼玉|千葉|神奈川|新潟|富山|石川|福井|山梨|長野|岐阜|静岡|愛知|三重|滋賀|兵庫|奈良|和歌山|鳥取|島根|岡山|広島|山口|徳島|香川|愛媛|高知|福岡|佐賀|長崎|熊本|大分|宮崎|鹿児島|沖縄)県|東京都|京都府|大阪府";
 const PREFECTURE = new RegExp(`^(?:${PREFECTURES})`);
 const PREFECTURE_AT_END = new RegExp(`(?:${PREFECTURES})$`);
@@ -101,12 +101,10 @@ const withBlockEnds = (text: string) =>
 
 /**
  * The one form of what an address can be written with: digits, "1-2-3" for a
- * block, also for "1丁2-3" as in Sakai, "2丁目北7" also for "2北7-25", and "ケ"
- * for the small one.
+ * block, also for "1丁2-3" as in Sakai, "2丁目北7" also for "2北7-25".
  */
 const withPlainNumbers = (text: string) =>
   withBlockEnds(text.replace(KANJI_NUMBER, fromKanji))
-    .replaceAll("ゖ", "け")
     .replace(
       /(\d)(?:(?:丁目|丁|番地|番|号)[-‐‑–—−ーの]?|[‐‑–—−ーの])(?=\d)/g,
       "$1-",
@@ -115,7 +113,7 @@ const withPlainNumbers = (text: string) =>
 
 const withoutPostalCode = (address: string) =>
   withPlainNumbers(
-    toSearchText(address)
+    toNameText(address)
       .trim()
       .replace(new RegExp(`^〒? *\\d{3} *${DASH} *\\d{4}(?!\\d) *`), ""),
   ).replaceAll(" ", "");
@@ -170,7 +168,7 @@ export function isPartOfAddress(typed: string, full: string): boolean {
 
 /** Whether a text, such as the bio of an account, contains the address. */
 export function mentionsAddress(text: string, address: string): boolean {
-  const written = withPlainNumbers(toSearchText(text));
+  const written = withPlainNumbers(toNameText(text));
   const key = [...addressKey(address)]
     .map((char) => char.replace(/[\\^$.*+?()[\]{}|/]/, "\\$&"))
     .join(" ?");

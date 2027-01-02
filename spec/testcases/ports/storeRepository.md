@@ -42,17 +42,17 @@
 | TC-ports-storeRepository-45 | Bd の中に掲載中の店 1 だけを `save` してある | `listListedInBounds(Bd, C0, null, 500)` | `stores` が `[1]`、`hasMore` が false |
 | TC-ports-storeRepository-46 | Bd の中に、C0 からの距離がすべて違う掲載中の店を 500 件 `save` してある | `listListedInBounds(Bd, C0, null, 500)` | `stores` が 500 件すべてを C0 に近い順に持ち、`hasMore` が false |
 | TC-ports-storeRepository-47 | Bd の中に、C0 からの距離がすべて違う掲載中の店を 501 件 `save` してある | `listListedInBounds(Bd, C0, null, 500)` | `stores` が C0 に近い順の 500 件で最も遠い店を含まず、`hasMore` が true |
-| TC-ports-storeRepository-48 | `save` した店: 1 掲載中（レビュー待ち、"Luna Cafe"）、2 掲載中（レビュー済み、"Luna Bar"）、3 閉店（"Luna Closed"）、4 掲載をやめた（"Luna Gone"）、5 確認待ち（"Luna Draft"）、6 掲載中（"Sol"） | `searchListedByName("Luna", 20)` | 店 1 と店 2 だけを返す |
-| TC-ports-storeRepository-49 | 掲載中の店 1（"Cafe Luna"）を `save` してある | `searchListedByName("Luna", 20)` | `[1]` |
-| TC-ports-storeRepository-50 | 掲載中の店 1（"LUNA"）を `save` してある | `searchListedByName("luna", 20)` | `[1]` |
-| TC-ports-storeRepository-51 | 掲載中の店 1（"ＬＵＮＡ"、全角）を `save` してある | `searchListedByName("LUNA", 20)` | `[1]` |
-| TC-ports-storeRepository-52 | 掲載中の店 1（"ｶﾌｪ ﾙﾅ"、半角カタカナ）を `save` してある | `searchListedByName("カフェ", 20)` | `[1]` |
-| TC-ports-storeRepository-53 | 掲載中の店 1（"カフェ ルナ"）を `save` してある | `searchListedByName("かふぇ", 20)` | `[1]` |
-| TC-ports-storeRepository-54 | 掲載中の店 1（"Luna Cafe"）・店 2（"Cafe Luna"）・店 3（"Luna Bar"）を `save` してある | `searchListedByName("Luna", 20)` | `[3, 1, 2]` |
-| TC-ports-storeRepository-55 | 掲載中の店 1（"Sol"）を `save` してある | `searchListedByName("Luna", 20)` | `[]` |
-| TC-ports-storeRepository-56 | 掲載中の店 1（"Luna"）・店 2（"Sol"）を `save` してある | `searchListedByName("Luna", 20)` | `[1]` |
-| TC-ports-storeRepository-57 | 掲載中の店 "Luna 01"〜"Luna 20" の 20 件を `save` してある | `searchListedByName("Luna", 20)` | "Luna 01"〜"Luna 20" の 20 件をこの順に返す |
-| TC-ports-storeRepository-58 | 掲載中の店 "Luna 01"〜"Luna 21" の 21 件を `save` してある | `searchListedByName("Luna", 20)` | "Luna 01"〜"Luna 20" の 20 件をこの順に返し、"Luna 21" を含まない |
+| TC-ports-storeRepository-48 | `save` した店: 1 掲載中（レビュー待ち、"Luna Cafe"）、2 掲載中（レビュー済み、"Luna Bar"）、3 閉店（"Luna Closed"）、4 掲載をやめた（"Luna Gone"）、5 確認待ち（"Luna Draft"）、6 掲載中（"Sol"） | `searchListedByName("Luna", null, 20)` | 店 1 と店 2 だけを返す |
+| TC-ports-storeRepository-49 | 掲載中の店 1（"Cafe Luna"）を `save` してある | `searchListedByName("Luna", null, 20)` | `[1]` |
+| TC-ports-storeRepository-50 | 掲載中の店 1（"LUNA"）を `save` してある | `searchListedByName("luna", null, 20)` | `[1]` |
+| TC-ports-storeRepository-51 | 掲載中の店 1（"ＬＵＮＡ"、全角）を `save` してある | `searchListedByName("LUNA", null, 20)` | `[1]` |
+| TC-ports-storeRepository-52 | 掲載中の店 1（"ｶﾌｪ ﾙﾅ"、半角カタカナ）を `save` してある | `searchListedByName("カフェ", null, 20)` | `[1]` |
+| TC-ports-storeRepository-53 | 掲載中の店 1（"カフェ ルナ"）を `save` してある | `searchListedByName("かふぇ", null, 20)` | `[1]` |
+| TC-ports-storeRepository-54 | 掲載中の店 1（"Luna Cafe"）・店 2（"Cafe Luna"）・店 3（"Luna Bar"）を `save` してある | `searchListedByName("Luna", null, 20)` | `[3, 1, 2]` |
+| TC-ports-storeRepository-55 | 掲載中の店 1（"Sol"）を `save` してある | `searchListedByName("Luna", null, 20)` | `[]` |
+| TC-ports-storeRepository-56 | 掲載中の店 1（"Luna"）・店 2（"Sol"）を `save` してある | `searchListedByName("Luna", null, 20)` | `[1]` |
+| TC-ports-storeRepository-57 | 掲載中の店 "Luna 01"〜"Luna 20" の 20 件を `save` してある | `searchListedByName("Luna", null, 20)` | "Luna 01"〜"Luna 20" の 20 件をこの順に返す |
+| TC-ports-storeRepository-58 | 掲載中の店 "Luna 01"〜"Luna 21" の 21 件を `save` してある | `searchListedByName("Luna", null, 20)` | "Luna 01"〜"Luna 20" の 20 件をこの順に返し、"Luna 21" を含まない |
 | TC-ports-storeRepository-59 | 店名に "Luna" を含む、確認待ち・住所待ち・登録しない・掲載中・閉店・掲載をやめたの店 1〜6 を `save` してある | `searchForAdmin("Luna", 50)` | 店 1〜6 をすべて返す |
 | TC-ports-storeRepository-60 | 店 1（"Sol"、リンク instagram:luna_tokyo）を `save` してある | `searchForAdmin("luna_tok", 50)` | `[1]` |
 | TC-ports-storeRepository-61 | 確認待ちの店 1（"カフェ ルナ"）を `save` してある | `searchForAdmin("かふぇ", 50)` | `[1]` |
@@ -72,7 +72,7 @@
 | TC-ports-storeRepository-75 | 掲載中の店 1（`profile.iconKey` K1）を `save` してある | `isImageReferenced(K1)` | `true` |
 | TC-ports-storeRepository-77 | 登録しないの店 1（`profile.iconKey` K1）を `save` してある | `isImageReferenced(K1)` | `true` |
 | TC-ports-storeRepository-78 | 店 1（`profile.iconKey` K1）を `save` してある | `isImageReferenced(K3)` | `false` |
-| TC-ports-storeRepository-80 | Bd の中に、掲載中の店 1（"Luna"）を `save` してある | `save(店 1 を閉店にしたもの, 1)` の後、すぐに `listListedInBounds(Bd, C0, null, 500)` と `searchListedByName("Luna", 20)` | `listListedInBounds` の `stores` と `searchListedByName` がどちらも `[]` |
+| TC-ports-storeRepository-80 | Bd の中に、掲載中の店 1（"Luna"）を `save` してある | `save(店 1 を閉店にしたもの, 1)` の後、すぐに `listListedInBounds(Bd, C0, null, 500)` と `searchListedByName("Luna", null, 20)` | `listListedInBounds` の `stores` と `searchListedByName` がどちらも `[]` |
 | TC-ports-storeRepository-81 | `stores.save(A: id 1、店名 "Luna", null)` で加えてある | `uow.run(work)`。`work` は `tx.stores.save(A の店名を "Sol" にしたもの, 1)` をした後に例外 E を投げる | `run` が E を投げる。`stores.findById(1)` が店名 "Luna"・`version` 1 の店を返す |
 | TC-ports-storeRepository-82 | 店なし | `uow.run(work)`。`work` は `tx.stores.save(A: id 1、リンク instagram:a, null)` の後、`tx.stores.findById(1)` と `tx.stores.findByLinkKey("instagram:a")` を読んで返す | `run` が A と A を返す |
 | TC-ports-storeRepository-83 | 店なし | `uow.run(work)`。`work` は `tx.stores.save(A: id 1、リンク instagram:a, null)` の後、スコープの外の `stores.findById(1)` と `stores.findByLinkKey("instagram:a")` を読んで返す | `run` が null と null を返す。`run` の後は `stores.findById(1)` が A を返す |
@@ -80,13 +80,13 @@
 | TC-ports-storeRepository-85 | `stores.save(A: id 1、リンク instagram:a, null)` で加えてある | `uow.run(work)`。`work` は `tx.stores.save(B: id 2、リンク instagram:b, null)` の後、`tx.stores.save(C: id 3、リンク instagram:a, null)` が返す `LinkConflict` を例外 E にして投げる | `run` が E を投げる。`stores.findById(2)` と `stores.findById(3)` がどちらも null |
 | TC-ports-storeRepository-86 | `stores.save(A: id 1、リンク instagram:a, null)` と `stores.save(B: id 2、リンク instagram:b, null)` で加えてある | `uow.run(work)`。`work` は `tx.stores.save(A をまとめた店（mergedInto 2）にしたもの, 1)` の後、`tx.stores.save(B のリンクに instagram:a を足したもの, 1)` をして値を返す | どちらの `save` も ok を返す。`stores.findById(1)` がまとめた店、`stores.findByLinkKey("instagram:a")` が B、`stores.listMergedInto(2)` が `[1]` |
 | TC-ports-storeRepository-87 | 店なし | `save(A: id 1、確認待ち, 3)` | `NotFound` を返す。`findById(1)` が null |
-| TC-ports-storeRepository-88 | 掲載中の店 4（"Luna"）・店 3（"Luna"）・店 1（"Cafe Luna"）・店 2（"Bar Luna"）を `save` してある | `searchListedByName("Luna", 20)` | `[3, 4, 2, 1]` |
+| TC-ports-storeRepository-88 | 掲載中の店 4（"Luna"）・店 3（"Luna"）・店 1（"Cafe Luna"）・店 2（"Bar Luna"）を `save` してある | `searchListedByName("Luna", null, 20)` | `[3, 4, 2, 1]` |
 | TC-ports-storeRepository-89 | 確認待ちの店 1（"Luna b"）・店 2（"ＬＵＮＡ a"、全角）を `save` してある | `searchForAdmin("luna", 50)` | `[2, 1]` |
 | TC-ports-storeRepository-90 | 掲載中の店 1（(35.0, 139.5)、Bd の南の境界上）・店 2（(35.5, 140.0)、Bd の東の境界上）を `save` してある | `listListedInBounds(Bd, C0, null, 500)` | `stores` が店 1 と店 2 で、`hasMore` が false |
 | TC-ports-storeRepository-91 | 範囲 Bn = `{ south: 59.0, west: 9.0, north: 61.0, east: 12.0 }`。掲載中の店 1（(60.6, 10.0)、中心から北へ約 67km）と店 2（(60.0, 10.9)、中心から東へ約 50km）を `save` してある | `listListedInBounds(Bn, (60.0, 10.0), null, 500)` | `stores` が `[2, 1]`、`hasMore` が false |
 | TC-ports-storeRepository-92 | Bd の中に掲載中の店 1 を `save` してある | `listListedInBounds(Bd, C0, null, 501)` | 例外を投げる |
 | TC-ports-storeRepository-93 | `save` で、placeRef "R1" の店 1（`createdAt` 10:00）・店 2（09:00）・店 3（09:00）を加えてある | `findByPlaceRef("R1")` | 店 2 を返す |
-| TC-ports-storeRepository-94 | 掲載中の店 1（"Luna"）を `save` してある | `searchListedByName("Luna", 21)` | 例外を投げる |
+| TC-ports-storeRepository-94 | 掲載中の店 1（"Luna"）を `save` してある | `searchListedByName("Luna", null, 21)` | 例外を投げる |
 | TC-ports-storeRepository-95 | 確認待ちの店 1（"Luna"）を `save` してある | `searchForAdmin("Luna", 51)` | 例外を投げる |
 | TC-ports-storeRepository-96 | 確認待ちの店 1 を `save` してある | `listReviewQueue(null, 101)` | 例外を投げる |
 | TC-ports-storeRepository-97 | `save(A: id 1、掲載中（レビュー済み）、リンク instagram:owner1、本人確認 I1, null)` で加えてある | `findByOwner(I1)` | A を返す |
@@ -102,3 +102,14 @@
 | TC-ports-storeRepository-107 | TC-ports-storeRepository-106 と同じ | `save(A の本人確認の photoKey を null にしたもの, 1)` の直後に `isImageReferenced(K2)` | `false` |
 | TC-ports-storeRepository-108 | 店 1（"Sol"、リンク instagram:luna_tokyo）を `save` してある | `searchForAdmin("ＬＵＮＡ_TOK", 50)` | `[1]` |
 | TC-ports-storeRepository-109 | `createdAt` が 1 < 2 < 3 < 4 の順に古い確認待ちの店 1〜4 を `save` してある | `listReviewQueue(null, 2)` で `[1, 2]` と `nextCursor` c を得た後、`save(店 2 を登録しないにしたもの, 1)` をしてから `listReviewQueue(c, 2)` | 2 回目の `stores` が `[3, 4]`、`nextCursor` が null |
+| TC-ports-storeRepository-110 | 経度 139 に、掲載中の店 1（"Luna A"、緯度 36）・店 2（"Cafe Luna"、緯度 35）・店 3（"Luna B"、緯度 35.1）・店 4（"Luna"、緯度 37）・店 5（"Bar Luna"、緯度 35.2）を `save` してある | `searchListedByName("Luna", (35, 139), 20)` | `[4, 3, 1, 2, 5]` |
+| TC-ports-storeRepository-111 | 同じ位置に、掲載中の店 1（"Luna B"）・店 2（"Luna A"）・店 3（"Luna A"）を `save` してある | `searchListedByName("Luna", (35.5, 139), 20)` | `[2, 3, 1]` |
+| TC-ports-storeRepository-112 | 掲載中の店 1（"カフェ ルナ"、東京都台東区谷中1-2）・店 2（"カフェ ルナ"、群馬県高崎市本町1）・店 3（"本町珈琲"、群馬県高崎市本町1）を `save` してある | `searchListedByName("高崎 ルナ", null, 20)`、`searchListedByName("ルナ　カフェ", null, 20)`、`searchListedByName("カフェ ルナ 大阪", null, 20)` | 順に `[2]`、`[1, 2]`、`[]` |
+| TC-ports-storeRepository-113 | 掲載中の店 1（"Luna"、群馬県高崎市本町1）を `save` してある | `searchListedByName("高崎", null, 20)`、`searchListedByName("高崎 本町", null, 20)` | どちらも `[]` |
+| TC-ports-storeRepository-114 | 掲載中の店 1（"カフェ ルナ"）を、住所 "東京都渋谷区千駄ヶ谷1-2-3"、"山梨県南アルプス市飯野1"、"東京都港区芝１－２ Ａビル" のどれかで `save` してある | それぞれ `searchListedByName("千駄ヶ谷 カフェ", null, 20)`、`searchListedByName("南アルプス市 カフェ", null, 20)`、`searchListedByName("芝1-2 aビル カフェ", null, 20)` | どれも `[1]` |
+| TC-ports-storeRepository-115 | 掲載中の店 1（"Cafe Luna"、東京都台東区谷中1-2）・店 2（"Bar Luna"、520-0001 滋賀県大津市 中央1）・店 3（"Luna"、東京都 渋谷区神南1）を `save` してある | `searchListedByName(q, null, 20)`。q は "京都 Luna"、"津市 Luna"、"東京 Luna"、"台東区谷中 Luna"、"中1 Luna"、"大津市 Luna"、"渋谷 Luna"、"渋谷区神南 Luna"、"520-0001 Luna"、"1滋賀県大津市 Luna" | 順に `[]`、`[]`、`[1, 3]`、`[1]`、`[1]`、`[2]`、`[3]`、`[3]`、`[2]`、`[2]` |
+| TC-ports-storeRepository-116 | 掲載中の店 1（"Luna"）を、住所 "〒520−0001 大阪府 大阪市東住吉区駒川1-1"、"〒 520 - 0001 大阪府 大阪市 東住吉区駒川1-1"、"520ー0001 大阪府大阪市東住吉区駒川1-1"、"〒520―0001、大阪府大阪市東住吉区駒川1-1"、"〒 大阪府大阪市東住吉区駒川1-1" のどれかで `save` してある | `searchListedByName(q, null, 20)`。q は "大阪 Luna"、"東住吉区 Luna"、"住吉区 Luna"、"区駒川 Luna"、"Luna 大阪府 大阪市 東住吉区 大阪市 東住吉区駒川1-1"、"Luna 大阪府 大阪市 東住吉区 駒川1-1 大阪市" | 順に `[1]`、`[1]`、`[]`、`[]`、`[1]`、`[]` |
+| TC-ports-storeRepository-117 | 掲載中の店 1（"市ヶ谷珈琲"、東京都千代田区九段南4-1）・店 2（"市ケ谷珈琲"、千葉県鎌ケ谷市中央1）・店 3（"喫茶 市ヶ谷珈琲"、千葉県鎌ヶ谷市中央1）を `save` してある | `searchListedByName(q, null, 20)`。q は "市ケ谷珈琲"、"市ヶ谷珈琲"、"鎌ヶ谷市 珈琲"、"鎌ケ谷 珈琲" | 順に `[2, 1, 3]`、`[2, 1, 3]`、`[3, 2]`、`[3, 2]` |
+| TC-ports-storeRepository-118 | 掲載中の店 1（"Luna"）を、住所 "東京都東京都千代田区外神田3-14-5"、"東京都千代田区〒東京都千代田区外神田3-14-5"、"東京都千代田区〒101-0021 東京都千代田区外神田3-14-5"、"東京都千代田区東芝ビル 東京都千代田区外神田3-14-5"、"東京都\u200e千代田区外神田3-14-5" のどれかで `save` してある | `searchListedByName(q, null, 20)`。q は "京都 Luna"、"代田区 Luna"、"東京 Luna"、"千代田区 Luna"、"千代田区外神田3-14-5 Luna" | 順に `[]`、`[]`、`[1]`、`[1]`、`[1]` |
+| TC-ports-storeRepository-119 | 確認待ちの店 1（"市ヶ谷珈琲"）・店 2（"市ケ谷珈琲"）を `save` してある | `searchForAdmin("市ヶ谷", 50)`、`searchForAdmin("市ケ谷", 50)` | どちらも `[2, 1]` |
+| TC-ports-storeRepository-120 | 掲載中の店 1（"Luna"、東京都千代田区〒101-0021 東京都千代田区外神田3）・店 2（"Luna"、東京都千代田区外神田3-14-5 (東京都千代田区外神田)）を `save` してある | `searchListedByName("101-0021 Luna", null, 20)`、`searchListedByName("外神田3-14-5 Luna", null, 20)` | 順に `[1]`、`[2]` |

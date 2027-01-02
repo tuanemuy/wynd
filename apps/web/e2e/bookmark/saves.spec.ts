@@ -56,6 +56,26 @@ test("the saves are shown newest first, on a map and by category, and the URL ke
   await expect(names(page)).toHaveCount(6);
 });
 
+for (const width of [375, 390]) {
+  test(`the map of the saves opens with the whole pin of the selected store, ${width}px wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: HEIGHT });
+    await enterAs(page.context(), "sample-regular");
+    await page.goto("/saves?view=map");
+    const pin = map(page).getByRole("button", { name: "喫茶 水音" });
+    await expect(pin).toHaveAttribute("aria-pressed", "true");
+    await page.waitForTimeout(1000);
+    const [around, shown] = [
+      await map(page).boundingBox(),
+      await pin.boundingBox(),
+    ];
+    if (!around || !shown) throw new Error("No pin");
+    expect(shown.x - around.x).toBeGreaterThan(8);
+    expect(around.x + around.width - shown.x - shown.width).toBeGreaterThan(8);
+  });
+}
+
 test("the map of the saves goes back to the location each time it is asked to", async ({
   page,
 }) => {

@@ -11,5 +11,10 @@ export type Shown =
       result: Promise<NearbyStores | null>;
       /** Names what `result` was asked for. */
       requestKey: string;
+      /**
+       * The same for every range that the person moves the map to from a place,
+       * so that the map keeps what it shows until the next stores are there.
+       */
+      placeKey: string;
       onRetry: () => void;
     }>;
