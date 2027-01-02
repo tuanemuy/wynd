@@ -1,5 +1,5 @@
 -- Writes the prefectures, municipalities, stations and towns to
--- `locations.csv`, for `scripts/dataSql.ts`. Among equal matches of a search
+-- `locations.csv`, for `scripts/dataSql.ts`. Needs the extension `spatial`. Among equal matches of a search
 -- the first line comes first. See docs/runtime_cloudflare.md.
 
 -- In meters.
@@ -129,6 +129,13 @@ SELECT
     ELSE 1000 END AS radius
 FROM divisions LEFT JOIN extents USING (kind, prefecture, district, municipality, label);
 
+CREATE TABLE borders AS
+SELECT locality(names."primary") AS label, bbox, geometry
+FROM read_parquet(getvariable('source') || '/theme=divisions/type=division_area/*.parquet')
+WHERE country = 'JP' AND subtype IN ('locality', 'macrohood')
+  AND bbox.xmax >= getvariable('west') AND bbox.xmin <= getvariable('east')
+  AND bbox.ymax >= getvariable('south') AND bbox.ymin <= getvariable('north');
+
 CREATE TABLE stations AS
 WITH named AS (
   SELECT
@@ -139,13 +146,22 @@ WITH named AS (
   FROM read_parquet(getvariable('source') || '/theme=base/type=infrastructure/*.parquet')
   WHERE is_inside(bbox) AND class IN ('railway_station', 'subway_station', 'railway_halt')
     AND names."primary" IS NOT NULL
+), spots AS (SELECT DISTINCT lat, lng FROM named),
+inside AS (
+  SELECT lat, lng, list(label) AS municipalities
+  FROM spots JOIN borders
+    ON lng BETWEEN borders.bbox.xmin AND borders.bbox.xmax
+    AND lat BETWEEN borders.bbox.ymin AND borders.bbox.ymax
+    AND st_contains(borders.geometry, st_point(lng, lat))
+  GROUP BY ALL
 )
--- A station is where the nearest town is. The range holds parts of other
--- countries, where no town is near.
+-- A station is where the nearest town of its municipality is. The range holds
+-- parts of other countries, where no town is near.
 SELECT named.*,
   arg_min({'label': regexp_replace(label, '[一二三四五六七八九十]+丁目$', ''), 'area': area, 'area_reading': area_reading},
-    distance(named.lat, named.lng, areas.lat, areas.lng)) AS town
-FROM named JOIN areas
+    (NOT coalesce(list_has_all(municipalities, string_split(area, ' ')[2:]), false),
+      distance(named.lat, named.lng, areas.lat, areas.lng))) AS town
+FROM named LEFT JOIN inside USING (lat, lng) JOIN areas
   ON cell(areas.lat) BETWEEN cell(named.lat) - 1 AND cell(named.lat) + 1
   AND cell(areas.lng) BETWEEN cell(named.lng) - 1 AND cell(named.lng) + 1
 WHERE areas.kind = 'area'

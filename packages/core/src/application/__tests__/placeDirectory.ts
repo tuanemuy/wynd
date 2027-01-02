@@ -78,20 +78,24 @@ function fitOf(location: LocationCandidate, term: string): number | null {
 const sizeOf = ({ kind }: LocationCandidate) =>
   kind === "station" ? 1 : kind === "area" ? 2 : 0;
 
-/**
- * `number` counts those of one size, near or far, from the nearest on. `isAlone`
- * says that none of the size is near.
- */
-function groupOf(
-  size: number,
-  isNear: boolean,
-  number: number,
-  isAlone: boolean,
-): number {
+type Standing = Readonly<{
+  size: number;
+  isNear: boolean;
+  /** Of its kind, among the near or the far ones. */
+  isNearest: boolean;
+  /** None of the size is near. */
+  isAlone: boolean;
+  /** A prefecture or a municipality fits as well. */
+  isOfLarge: boolean;
+}>;
+
+function groupOf(standing: Standing): number {
+  const { size, isNear, isNearest, isAlone, isOfLarge } = standing;
   if (isNear && size < 2) return size;
-  if (size === 0 && number === 1 && isAlone) return 2;
-  if (isNear) return 3;
-  return size < 2 ? 4 : 5;
+  if (size === 0 && isNearest && isAlone) return 2;
+  if (size === 1 && isNearest && isAlone && isOfLarge) return 3;
+  if (isNear) return 4;
+  return size < 2 ? 5 : 6;
 }
 
 /** In the order of `PlaceDirectory.searchLocations`. */
@@ -103,6 +107,10 @@ function findLocations(
   const terms = sameKe(query).replaceAll("大字", "").trim().split(/\s+/);
   if (!terms[0]) return [];
   const counts = new Map<string, number>();
+  const count = (key: string) => {
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    return counts.get(key) ?? 0;
+  };
   return locations
     .flatMap((location) => {
       const fits = terms.flatMap((term) => fitOf(location, term) ?? []);
@@ -112,13 +120,16 @@ function findLocations(
       return [{ location, rank, size: sizeOf(location), distance }];
     })
     .sort((a, b) => a.distance - b.distance)
-    .map(({ location, rank, size, distance }) => {
+    .map(({ location, rank, size, distance }, _, all) => {
       const isNear = near !== null && distance <= 30_000;
-      const key = `${rank}/${size}/${isNear}`;
-      const number = (counts.get(key) ?? 0) + 1;
-      counts.set(key, number);
-      const isAlone = !counts.has(`${rank}/${size}/true`);
-      const group = groupOf(size, isNear, number, isAlone);
+      const number = count(`${rank}/${size}/${isNear}`);
+      const group = groupOf({
+        size,
+        isNear,
+        isNearest: count(`${rank}/${location.kind}/${isNear}`) === 1,
+        isAlone: !counts.has(`${rank}/${size}/true`),
+        isOfLarge: all.some((other) => other.rank === rank && other.size === 0),
+      });
       const order = [rank, group, number, size];
       return { location, order };
     })

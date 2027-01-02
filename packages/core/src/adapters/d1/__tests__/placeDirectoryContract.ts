@@ -546,8 +546,8 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       ];
       expect(await found(locations, "本町", TAKASAKI)).toEqual([
         "一本町市",
-        "近本町",
         "一本町駅",
+        "近本町",
         "二本町市",
         "二本町駅",
         "三本町市",
@@ -564,6 +564,40 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       ]);
     });
 
+    it("TC-ports-placeDirectory-59 puts the nearest of each larger kind before the near towns", async () => {
+      const locations = [
+        located("area", "近", "福岡", TAKASAKI),
+        located("station", "一", "福岡駅", north(40_000)),
+        located("station", "二", "福岡駅", north(50_000)),
+        located("prefecture", "", "福岡県", north(60_000)),
+        located("municipality", "一", "福岡市", north(70_000)),
+        located("municipality", "二", "福岡町", north(80_000)),
+        located("station", "三", "福岡前駅", north(1000)),
+      ];
+      expect(await found(locations, "福岡", TAKASAKI)).toEqual([
+        "福岡県",
+        "一福岡市",
+        "一福岡駅",
+        "近福岡",
+        "二福岡駅",
+        "二福岡町",
+        "三福岡前駅",
+      ]);
+    });
+
+    it("TC-ports-placeDirectory-60 puts the near towns before a station far away alone", async () => {
+      const locations = [
+        located("station", "遠", "本町駅", north(40_000)),
+        located("municipality", "遠", "本町台市", north(40_000)),
+        located("area", "近", "本町", TAKASAKI),
+      ];
+      expect(await found(locations, "本町", TAKASAKI)).toEqual([
+        "近本町",
+        "遠本町駅",
+        "遠本町台市",
+      ]);
+    });
+
     it("TC-ports-placeDirectory-47 counts what is far away apart from what is near", async () => {
       const locations = [
         located("municipality", "遠", "日野町", north(50_000)),
@@ -576,8 +610,8 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       expect(await found(locations, "日野", TAKASAKI)).toEqual([
         "近日野町",
         "近日野郡",
-        "遠日野町",
         "遠日野駅",
+        "遠日野町",
         "先日野町",
         "先日野駅",
       ]);

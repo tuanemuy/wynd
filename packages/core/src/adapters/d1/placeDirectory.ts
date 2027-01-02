@@ -182,27 +182,44 @@ export function createD1PlaceDirectory(
       [...fits.map(({ rank }) => rank), sql`${NO_RANK}`],
       sql`, `,
     )})`;
-    const { kind, id } = locations;
-    const size = sql`CASE WHEN ${inArray(kind, ["prefecture", "municipality"])} THEN 0 WHEN ${eq(kind, "station")} THEN 1 ELSE 2 END`;
-    const distance = near ? distanceFrom(locations, near) : sql`0`;
-    const isNear = near ? sql`${distance} <= ${NEARBY_METERS}` : sql`0`;
-    const number = sql`row_number() OVER (PARTITION BY ${rank}, ${size}, ${isNear} ORDER BY ${distance}, ${id})`;
-    const isAlone = sql`max(${isNear}) OVER (PARTITION BY ${rank}, ${size}) = 0`;
-    // What is large is meant from far away as well, if none is near. The others
-    // and the stations take turns, so that many of one name leave room for the
-    // station.
-    const group = sql`CASE
-      WHEN ${isNear} AND ${size} < 2 THEN ${size}
-      WHEN ${size} = 0 AND ${number} = 1 AND ${isAlone} THEN 2
-      WHEN ${isNear} THEN 3
-      WHEN ${size} < 2 THEN 4
-      ELSE 5 END`;
-    return db
-      .select(getTableColumns(locations))
+    const { kind } = locations;
+    const large = inArray(kind, ["prefecture", "municipality"]);
+    const fitting = db
+      .select({
+        ...getTableColumns(locations),
+        rank: rank.as("rank"),
+        size: sql`CASE WHEN ${large} THEN 0 WHEN ${eq(kind, "station")} THEN 1 ELSE 2 END`.as(
+          "size",
+        ),
+        distance: (near ? distanceFrom(locations, near) : sql`0`).as(
+          "distance",
+        ),
+      })
       .from(locations)
       .innerJoin(terms.row, sql`true`)
       .where(and(...fits.map(({ found }) => found), lt(rank, NO_RANK)))
-      .orderBy(asc(rank), asc(group), asc(number), asc(size))
+      .as("fitting");
+    const isNear = near ? sql`${fitting.distance} <= ${NEARBY_METERS}` : sql`0`;
+    const numberOf = (column: SQLWrapper) =>
+      sql`row_number() OVER (PARTITION BY ${fitting.rank}, ${column}, ${isNear} ORDER BY ${fitting.distance}, ${fitting.id})`;
+    const number = numberOf(fitting.size);
+    const isNearest = sql`${numberOf(fitting.kind)} = 1`;
+    const isAlone = sql`max(${isNear}) OVER (PARTITION BY ${fitting.rank}, ${fitting.size}) = 0`;
+    const isOfLarge = sql`min(${fitting.size}) OVER (PARTITION BY ${fitting.rank}) = 0`;
+    // What is large is meant from far away as well, if none is near, and then so
+    // is the station of the name. The others and the stations take turns, so that
+    // many of one name leave room for the station.
+    const group = sql`CASE
+      WHEN ${isNear} AND ${fitting.size} < 2 THEN ${fitting.size}
+      WHEN ${fitting.size} = 0 AND ${isNearest} AND ${isAlone} THEN 2
+      WHEN ${fitting.size} = 1 AND ${isNearest} AND ${isAlone} AND ${isOfLarge} THEN 3
+      WHEN ${isNear} THEN 4
+      WHEN ${fitting.size} < 2 THEN 5
+      ELSE 6 END`;
+    return db
+      .select()
+      .from(fitting)
+      .orderBy(asc(fitting.rank), asc(group), asc(number), asc(fitting.size))
       .limit(limit);
   };
 
