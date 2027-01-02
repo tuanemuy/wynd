@@ -629,6 +629,8 @@ test("a map that fails while it is moved leaves the search for the location", as
   });
   await page.goto("/");
   await expect(mapOf(page).locator("canvas")).toBeVisible();
+  // The map takes its size once more, which would end the move.
+  await page.waitForTimeout(700);
   await page.mouse.move(200, 250);
   await page.mouse.down();
   await page.mouse.move(140, 330, { steps: 6 });
