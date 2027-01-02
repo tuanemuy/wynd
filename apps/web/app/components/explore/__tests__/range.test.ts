@@ -119,12 +119,12 @@ describe("rangeShown", () => {
   it("takes what the map shows", () => {
     expect(
       rangeShown(
-        { lat: 35.123456, lng: 139 },
+        { lat: 35.1234567, lng: 139 },
         edges(35, 138, 36, 140),
         14.12345,
       ),
     ).toEqual({
-      center: { lat: 35.12346, lng: 139 },
+      center: { lat: 35.123457, lng: 139 },
       bounds: { south: 35, west: 138, north: 36, east: 140 },
       zoom: 14.123,
     });

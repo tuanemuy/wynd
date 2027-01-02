@@ -21,6 +21,17 @@ export function MapMarker({
   const { createMarker, map } = useMap();
   const [element] = useState(() => document.createElement("div"));
 
+  // The keys go on moving the map when the pin that had the focus is gone. Ahead
+  // of the marker, which takes the focus away with it.
+  useLayoutEffect(
+    () => () => {
+      if (element.contains(document.activeElement)) {
+        map.getCanvas().focus({ preventScroll: true });
+      }
+    },
+    [map, element],
+  );
+
   // Before the paint, so that pins that are grouped anew do not flicker.
   useLayoutEffect(() => {
     const marker = createMarker(element, anchor)

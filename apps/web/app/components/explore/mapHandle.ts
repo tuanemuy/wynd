@@ -8,6 +8,8 @@ import { createContext, use, useSyncExternalStore } from "react";
 export type MapHandle = Readonly<{
   map: MapLibreMap;
   createMarker: (element: HTMLElement, anchor: "bottom" | "center") => Marker;
+  /** The person moves the map, or has since it was led somewhere. */
+  isMoved: () => boolean;
 }>;
 
 export const MapContext = createContext<MapHandle | null>(null);

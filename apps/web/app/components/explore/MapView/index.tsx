@@ -14,6 +14,7 @@ import { ChooseLocation, FindingLocation } from "../LocationCards";
 import { MapLayer } from "../MapLayer";
 import { MapContext, type MapHandle } from "../mapHandle";
 import { type NearbyStores, useNearbySaves } from "../nearbySaves";
+import { useKept, usePinPress } from "../pinPress";
 import type { Location, Range } from "../range";
 import { ScaleBar } from "../ScaleBar";
 import { MoreStores, NoStores } from "../StoreCards";
@@ -88,41 +89,55 @@ export function MapView({
   const [moves, setMoves] = useState(0);
   const bottom = useRef<HTMLDivElement>(null);
 
+  // The browser sends the moves of a finger to what it came down on, and its
+  // click to what is there in the end. The pins stay until both are over.
+  const isPinPressed = usePinPress(handle?.map);
+  const shownBelow = useKept(shown, isPinPressed);
+
   const slot = () => {
-    switch (shown.kind) {
+    switch (shownBelow.kind) {
       case "finding":
         return <FindingLocation />;
       case "unavailable":
         return <ChooseLocation onSearch={onSearch} />;
       case "stores":
         return (
-          <Deferred key={shown.placeKey} promise={shown.result} fallback={null}>
-            {(result) =>
-              result === null ? (
-                <LoadFailure onRetry={shown.onRetry} />
-              ) : (
-                <>
-                  {handle ? (
-                    <StorePins
-                      stores={result.stores.map(pinOf)}
-                      margin={PIN_MARGIN}
-                      selectedId={selectedId}
-                      fitRequest={fitRequest}
-                      onSelect={onSelect}
-                      bottomOf={() =>
-                        bottom.current?.getBoundingClientRect().top ?? 0
-                      }
-                    />
-                  ) : null}
-                  <Below
-                    result={result}
-                    selectedId={selectedId}
-                    filtered={filtered}
-                    onClearFilter={onClearFilter}
-                  />
-                </>
-              )
-            }
+          <Deferred
+            key={shownBelow.placeKey}
+            promise={shownBelow.result}
+            animated={false}
+            fallback={null}
+          >
+            {(result) => (
+              <Kept value={result} isKept={isPinPressed}>
+                {(result) =>
+                  result === null ? (
+                    <LoadFailure onRetry={shownBelow.onRetry} />
+                  ) : (
+                    <>
+                      {handle ? (
+                        <StorePins
+                          stores={result.stores.map(pinOf)}
+                          margin={PIN_MARGIN}
+                          selectedId={selectedId}
+                          fitRequest={fitRequest}
+                          onSelect={onSelect}
+                          bottomOf={() =>
+                            bottom.current?.getBoundingClientRect().top ?? 0
+                          }
+                        />
+                      ) : null}
+                      <Below
+                        result={result}
+                        selectedId={selectedId}
+                        filtered={filtered}
+                        onClearFilter={onClearFilter}
+                      />
+                    </>
+                  )
+                }
+              </Kept>
+            )}
           </Deferred>
         );
     }
@@ -157,6 +172,7 @@ export function MapView({
           <Deferred
             key={shown.requestKey}
             promise={shown.result}
+            animated={false}
             fallback={<Loading />}
           >
             {() => null}
@@ -191,6 +207,18 @@ export function MapView({
       </div>
     </MapContext>
   );
+}
+
+function Kept<T>({
+  value,
+  isKept,
+  children,
+}: {
+  value: T;
+  isKept: boolean;
+  children: (value: T) => ReactNode;
+}) {
+  return children(useKept(value, isKept));
 }
 
 function Below({
