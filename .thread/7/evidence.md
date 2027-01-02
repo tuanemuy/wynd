@@ -7,9 +7,9 @@ E2Eは `e2e/explore/map.spec.ts`、component testは `components/explore/__tests
 | AC1 | `MapView` | `grep -r "ここを中心に" apps/web/app spec` が0件。画面の観測 |
 | AC2 | `map/index.tsx` の `onEnd`、`Explore` の `onRangeMove` | E2E `moving the map looks for …`、`the arrow keys go on moving the map …`、`a map that is let go beside its canvas …`、`the range is all that the map shows …`、`without a location, the map can be moved …`。0件は画面の観測 |
 | AC3 | 同上 | E2E `every way to move the map …`、`pins that cover each other …`。ピンチは画面の観測 |
-| AC4 | `Explore` の `tookOver`、`MapView` の `shownKey`、`map/index.tsx` の `onStart` | component test `stops looking once there is a range …`、`stops waiting when the map is led elsewhere`。`goes where it is led while a finger only rests on it`。E2E `a late location does not take back a map …`、`the locate button ends a slide …`、`a hand that holds the map …`、`a screen that turns …`、`a map that fails while it is moved …`、`a map that slides on does not call back …`、`a move / the location that comes … the screen of a store …`、`the locate button goes back to the location from a selected store`、`the locate button takes the map out of the hand …` |
+| AC4 | `Explore` の `tookOver`、`MapView` の `shownKey`、`map/index.tsx` の `onStart` | component test `stops looking once there is a range …`、`stops waiting when the map is led elsewhere`。`goes where it is led while a finger only rests on it`。E2E `a late location does not take back a map …`、`the locate button ends a slide …`、`a hand that holds the map …`、`a finger that rests on a pin while the location comes …`、`a screen that turns …`、`a map that fails while it is moved …`、`a map that slides on does not call back …`、`a move / the location that comes … the screen of a store …`、`the locate button goes back to the location from a selected store`、`the locate button takes the map out of the hand …` |
 | AC5 | `map/index.tsx` の `isBack` と `fit` | E2E `a range taken from the map comes back as it was …`（4つの幅）、`the range is all that the map shows …` |
-| AC6 | `map/index.tsx` の `isBack`、`StorePins` の `isMoved` | `MapCanvas.test.tsx` の `stays where the person moved it …`。E2E `a new range leaves the map to the person …`、`the stores of … leave the map where the person moved it with a store selected`、`a finger that came down on a pin …`、`a map that is moved right after a store is chosen …` |
+| AC6 | `map/index.tsx` の `isBack`、`StorePins` の `isMoved` | `MapCanvas.test.tsx` の `stays where the person moved it …`。E2E `a new range leaves the map to the person …`、`the stores of … leave the map where the person moved it with a store selected`、`a finger that came down on a pin …`、`pinPress.test.tsx`、`a map that is moved right after a store is chosen …` |
 | AC7 | `map/index.tsx` の `onEnd` | `MapCanvas.test.tsx` の `tells where the person moved the map …`、`keeps what the person moved it to …`、`leaves a slide where it is led elsewhere …`、`slides on when something else covers it`。E2E `a selected pin comes out …`、`a selected pin stays clear of the card when a filter …`（390×600 と 1280×851）、`a filter changes what covers the map …`、`the locate button …` |
 | AC8 | `spec/` | 差分 |
 | AC9 | `Explore` の `useVisit`、`MapView` | E2E `a new range leaves the map to the person …`、`a new range without a connection …`。画面の観測 |
@@ -26,6 +26,7 @@ E2Eは `e2e/explore/map.spec.ts`、component testは `components/explore/__tests
 | `routes/index.tsx` の `onChange`（検索、現在地、カテゴリー、表示の切り替えも通る） | 周辺のURLにいる間は前と同じ。ほかのページにいる間は何も変えない。`map.spec.ts`・`nearby.spec.ts`・`search.spec.ts` |
 | `Deferred` を使うほかの画面 | `animated` を渡さず、描くものは前と同じ。E2Eの全件 |
 | `Shown` を使う `StoreList` | `requestKey` のまま。`e2e/explore/nearby.spec.ts` |
+| 中心の6桁を受け取る自動調査の `onMove` | 住所を調べるときは `useSurveyAddress` が5桁に丸める。`e2e/admin/surveys.spec.ts` |
 | `range` を受け取る `loadNearbyStores`、`lastRange`、`CategorySheet` | 範囲の形は同じ。`range.test.ts`、`nearby.spec.ts` |
 
 ## 画面の観測
@@ -65,6 +66,7 @@ component test（`MapCanvas.test.tsx`）:
 - ホイール1目盛りの判定を外すと、`knows the person by the gesture …` が赤
 - 利用者が動かしている間の `map.stop()` を外すと、`leaves a slide where it is led elsewhere …` が赤
 - アプリの動きでも `onMoveStart` を呼ぶと、`tells where the person moved the map …` が赤
+- `pinPress.ts` の `pointercancel`、残りの指の数、離した後の待ち、続けて押したときの待ちの取り消し、ピンだけを数える条件を外すと、`pinPress.test.tsx` の対応する件が赤
 
 E2E:
 
@@ -80,7 +82,9 @@ E2E:
 - 利用者が動かした地図でもピンを動かすと、`the stores of the location / a filter / a retry leave the map …` の3件が、待つ間に利用者が動かしたかを見ないと、`the stores of the location on the way there …` が赤
 - 利用者が動かした地図で店を選んだときに止まるのを待つと、`a map that is moved right after a store is chosen …` が、ピンを動かさないと `a selected pin comes out from under the card` が赤
 - `map/index.tsx` がcanvasの外で離したマウスを伝えないと、`a map that is let go beside its canvas …` が赤
-- `useHeldByFinger` が値をそのまま返すと `a finger that came down on a pin …` が、`MapMarker` がフォーカスを地図へ移さないと `the arrow keys go on moving the map …` が、範囲の中心を5桁に丸めると `a range that is taken from close by …` が赤
+- 押している間も結果を入れ替えると `a finger that came down on a pin …` が、場所が変わったときに入れ替えると `a finger that rests on a pin while the location comes …` が赤
+- `MapMarker` がフォーカスを地図へ移さないと `… when the pin with the focus is gone` が、店とまとまりが同じ `MapMarker` を使うと `… becomes one of a group` が赤
+- 範囲の中心を5桁に丸めると `a range that is taken from close by …` が赤
 - 止まった次のフレームを待たないと、`a selected pin comes out from under the card after one move that follows another` が赤
 - 地図の聞き手を `useEffect` で外すと、`a map that fails while it is moved …` が12回のうち5回落ち、`useLayoutEffect` では12回とも通る
 - `useVisit` がいつも数えると、`a new range leaves the map to the person …` が赤

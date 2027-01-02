@@ -14,12 +14,12 @@ import { ChooseLocation, FindingLocation } from "../LocationCards";
 import { MapLayer } from "../MapLayer";
 import { MapContext, type MapHandle } from "../mapHandle";
 import { type NearbyStores, useNearbySaves } from "../nearbySaves";
+import { useKept, usePinPress } from "../pinPress";
 import type { Location, Range } from "../range";
 import { ScaleBar } from "../ScaleBar";
 import { MoreStores, NoStores } from "../StoreCards";
 import { type PinnedStore, StorePins } from "../StorePins";
 import type { Shown } from "../shown";
-import { useHeldByFinger } from "../useHeldByFinger";
 
 /** What covers the map, with room for a pin, which stands on its location. */
 const COVERED = { top: 128, side: 24, bottom: 184 };
@@ -85,8 +85,13 @@ export function MapView({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
+  // The browser sends the moves of a finger to what it came down on, and its
+  // click to what is there in the end. The pins stay until both are over.
+  const isPinPressed = usePinPress(handle?.map);
+  const shownBelow = useKept(shown, isPinPressed);
+
   const slot = () => {
-    switch (shown.kind) {
+    switch (shownBelow.kind) {
       case "finding":
         return <FindingLocation />;
       case "unavailable":
@@ -94,16 +99,16 @@ export function MapView({
       case "stores":
         return (
           <Deferred
-            key={shown.placeKey}
-            promise={shown.result}
+            key={shownBelow.placeKey}
+            promise={shownBelow.result}
             animated={false}
             fallback={null}
           >
             {(result) => (
-              <Held value={result} map={handle?.map}>
+              <Kept value={result} isKept={isPinPressed}>
                 {(result) =>
                   result === null ? (
-                    <LoadFailure onRetry={shown.onRetry} />
+                    <LoadFailure onRetry={shownBelow.onRetry} />
                   ) : (
                     <>
                       {handle ? (
@@ -126,7 +131,7 @@ export function MapView({
                     </>
                   )
                 }
-              </Held>
+              </Kept>
             )}
           </Deferred>
         );
@@ -199,16 +204,16 @@ export function MapView({
   );
 }
 
-function Held<T>({
+function Kept<T>({
   value,
-  map,
+  isKept,
   children,
 }: {
   value: T;
-  map: MapHandle["map"] | undefined;
+  isKept: boolean;
   children: (value: T) => ReactNode;
 }) {
-  return children(useHeldByFinger(value, map));
+  return children(useKept(value, isKept));
 }
 
 function Below({

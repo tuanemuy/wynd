@@ -53,6 +53,24 @@ const pushMap = async (page: Page, x: number, y: number) => {
   await page.waitForTimeout(300);
   await page.mouse.up();
 };
+const fingerAt = async (page: Page, x: number, y: number) => {
+  const session = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", at?: number) =>
+    session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: at === undefined ? [] : [{ x: x + at, y }],
+    });
+  return {
+    down: () => send("touchStart", 0),
+    /** To the right of where it came down. */
+    move: async (from: number, to: number) => {
+      for (let at = from + 4; at <= to; at += 4) await send("touchMove", at);
+    },
+    up: async () => {
+      await send("touchEnd");
+    },
+  };
+};
 /** The requests for stores from now on. */
 const recordRequests = (page: Page): string[] => {
   const requests: string[] = [];
@@ -348,26 +366,15 @@ test("a finger that came down on a pin moves the map on when new stores come", a
 
   const box = await group.boundingBox();
   if (!box) throw new Error("No pin");
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  const session = await page.context().newCDPSession(page);
-  const touch = (type: "touchStart" | "touchMove", by: number) =>
-    session.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: [{ x: x + by, y }],
-    });
-  await touch("touchStart", 0);
-  for (let by = 4; by <= 20; by += 4) await touch("touchMove", by);
+  const finger = await fingerAt(page, box.x + box.width / 2, box.y + 18);
+  await finger.down();
+  await finger.move(0, 20);
   release();
   await expect(loading(page)).toHaveCount(0);
   await atRest(page);
-  for (let by = 24; by <= 80; by += 4) await touch("touchMove", by);
+  await finger.move(20, 80);
   await page.waitForTimeout(300);
-  await moveRange(page, async () => {
-    await session.send("Input.dispatchTouchEvent", {
-      type: "touchEnd",
-      touchPoints: [],
-    });
-  });
+  await moveRange(page, finger.up);
   // The map went as far as the finger.
   const [from = [], to = []] = [before, rangeOf(page)].map((range) =>
     (range ?? "").split(",").map(Number),
@@ -390,6 +397,49 @@ test("the arrow keys go on moving the map when the pin with the focus is gone", 
     await expect(pin(page, "喫茶 水音")).toHaveCount(0, { timeout: 500 });
   }).toPass();
   await moveRange(page, () => page.keyboard.press("ArrowRight"));
+});
+
+test("the arrow keys go on moving the map when the pin with the focus becomes one of a group", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  // One of the two is at the right edge, and the other just beyond it.
+  await page.goto(
+    "/?range=35.007823,135.73786,34.9575,135.70971,35.05812,135.76601,12.25",
+  );
+  await expect(pin(page, "紙と活字")).toBeVisible();
+  await atRest(page);
+  await pin(page, "紙と活字").focus();
+  await moveRange(page, () => page.keyboard.press("ArrowRight"));
+  await expect(pin(page, "紙と活字")).toHaveCount(0);
+  await moveRange(page, () => page.keyboard.press("ArrowRight"));
+});
+
+test("a finger that rests on a pin while the location comes can still move the map", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await standAt(page, TOWN);
+  const location = await holdLocation(page);
+  await page.goto("/");
+  await location.answer();
+  await expect(pins(page)).toHaveCount(5);
+  await atRest(page);
+  const first = rangeOf(page);
+  await location.hold();
+  await standAt(page, NORTH_OF_TOWN);
+  await page.getByRole("button", { name: "現在地に戻る" }).click();
+
+  const box = await pin(page, "喫茶 水音").boundingBox();
+  if (!box) throw new Error("No pin");
+  const finger = await fingerAt(page, box.x + box.width / 2, box.y + 18);
+  await finger.down();
+  await location.answer();
+  await expect.poll(() => rangeOf(page)).not.toBe(first);
+  await atRest(page);
+  await finger.move(0, 80);
+  await page.waitForTimeout(300);
+  await moveRange(page, finger.up);
 });
 
 test("what is below the map keeps its distance to the navigation", async ({

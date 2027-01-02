@@ -137,7 +137,8 @@ export function StorePins({
     <>
       {marks.map((group) => (
         <MapMarker
-          key={group[0].id}
+          // A store and a group do not share their button, nor its focus.
+          key={`${group.length === 1 ? "store" : "group"}/${group[0].id}`}
           location={group[0].location}
           anchor="bottom"
           onTop={group[0] === selected}
