@@ -78,8 +78,14 @@ export function StorePins({
     ] satisfies [number, number];
     if (by.some((distance) => distance !== 0)) map.panBy(by);
   });
+  // The pins of a new place come with the one that is still selected. The map
+  // is on its way there then.
+  const revealed = useRef(selectedId);
   useEffect(() => {
-    if (selectedId !== null) reveal(selectedId);
+    if (selectedId !== null && selectedId !== revealed.current) {
+      reveal(selectedId);
+    }
+    revealed.current = selectedId;
     // The pin that opened the list can be gone, and the focus with it.
     if (chosenInList.current) {
       selectedPin.current?.focus({ preventScroll: true });

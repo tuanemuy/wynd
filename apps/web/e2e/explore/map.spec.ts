@@ -644,47 +644,63 @@ test("a map that slides on does not call back from a store that is opened", asyn
   await expect(page).toHaveURL("/stores/seed-mizune");
 });
 
-for (const end of ["before", "after"] as const) {
-  test(`a move that ends ${end} the screen of a store takes the place of the map is searched on the way back`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: HEIGHT });
-    await standAt(page, TOWN);
-    await page.goto("/");
-    await expect(pins(page)).toHaveCount(5);
-    await page.waitForTimeout(700);
-    await pin(page, "喫茶 水音").click();
-    await page.waitForTimeout(700);
-    const first = rangeOf(page);
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
+for (const leaves of ["a move", "the location"] as const) {
+  for (const end of ["before", "after"] as const) {
+    test(`${leaves} that comes ${end} the screen of a store takes the place of the map leaves no trace on the way back`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: HEIGHT });
+      await standAt(page, TOWN);
+      const location = await holdLocation(page);
+      await page.goto("/");
+      await location.answer();
+      await expect(pins(page)).toHaveCount(5);
+      await page.waitForTimeout(700);
+      await pin(page, "喫茶 水音").click();
+      await page.waitForTimeout(700);
+      await moveRange(page, () => pushMap(page, 30, 40));
+      await expect(loading(page)).toHaveCount(0);
+      await page.waitForTimeout(700);
+      const left = await viewOf(page);
+      await page.route("**/_serverFn/**", () => {});
+      const link = page.getByRole("article").getByRole("link");
+      if (leaves === "the location") {
+        await location.hold();
+        await page.getByRole("button", { name: "現在地に戻る" }).click();
+      } else {
+        await page.mouse.move(200, 250);
+        await page.mouse.down();
+        await page.mouse.move(240, 300, { steps: 5 });
+        await page.waitForTimeout(300);
+      }
+      await link.dispatchEvent("click");
+      if (end === "after") await expect(mapOf(page)).toBeHidden();
+      await (leaves === "a move" ? page.mouse.up() : location.answer());
+      await expect(page).toHaveURL("/stores/seed-mizune");
+      await expect(mapOf(page)).toBeHidden();
+      await page.goBack();
+      await page.waitForTimeout(700);
+      await expectSameView(page, left);
     });
-    await page.route("**/_serverFn/**", async (route) => {
-      await held;
-      await route.continue();
-    });
-    const link = page.getByRole("article").getByRole("link");
-    await page.mouse.move(200, 250);
-    await page.mouse.down();
-    await page.mouse.move(240, 300, { steps: 5 });
-    await page.waitForTimeout(300);
-    await link.dispatchEvent("click");
-    if (end === "before") await page.mouse.up();
-    await expect(page).toHaveURL("/stores/seed-mizune");
-    await expect(mapOf(page)).toBeHidden();
-    await page.mouse.up();
-    await page.goBack();
-    await expect(page.getByText("選んだ範囲")).toBeVisible();
-    release();
-    await expect.poll(() => rangeOf(page)).not.toBe(first);
-    await page.waitForTimeout(1000);
-    const back = await viewOf(page);
-    expect(back.boxes.length).toBeGreaterThan(0);
-    await page.reload();
-    await expectSameView(page, back);
-  });
+  }
 }
+
+test("the locate button goes back to the location from a selected store", async ({
+  page,
+}) => {
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  await page.waitForTimeout(700);
+  const opened = await viewOf(page);
+  await pin(page, "喫茶 水音").click();
+  await page.waitForTimeout(700);
+  await moveRange(page, () => pushMap(page, 40, 50));
+  await page.waitForTimeout(700);
+  await page.getByRole("button", { name: "現在地に戻る" }).click();
+  await page.waitForTimeout(700);
+  await expectSameView(page, opened);
+});
 
 test("the locate button takes the map out of the hand that moves it", async ({
   page,
@@ -823,6 +839,7 @@ test("without a location, Japan can be searched, moved and located again", async
   await expect(page.getByRole("textbox")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByText("架空の見本の地図")).toBeVisible();
 
   await moveRange(page, () => dragMap(page));
 
