@@ -5,7 +5,7 @@
 | AC | 満たす箇所 | 確かめた結果 |
 | --- | --- | --- |
 | AC1 | `placeDirectory.ts` の `search`、`storeRepository.ts` の `searchListedByName` | `TC-ports-placeDirectory-38`・`40`・`41`・`47`・`52`、`TC-ports-storeRepository-110`・`111`、`TC-store-searchDestinations-05`。実データで、高崎からの「本町」の1件目が高崎市の本町、高崎からの「三島」が三島市、三島駅の順 |
-| AC2 | `searchTerms.ts`、`fitOf`、`storeAddress.ts` | `TC-ports-placeDirectory-42`・`43`・`55`〜`57`、`TC-ports-storeRepository-112`・`113`・`114`〜`118`、`finds a store behind more …`、`leaves out what is over the limit for a query of two parts`、`searches for a query of many parts`。実データで「高崎 本町」「本町 高崎」は高崎市の本町だけ、「高崎市」は高崎市だけ、「岡山市 駅」は岡山市の場所だけ、「京都 府中駅」は京都府宮津市の府中駅だけ。「市ヶ谷」で市ケ谷駅、「鎌ヶ谷市」で鎌ケ谷市、「茅ケ崎」で茅ヶ崎市と茅ヶ崎駅が先頭 |
+| AC2 | `searchTerms.ts`、`fitOf`、`storeAddress.ts` | `TC-ports-placeDirectory-42`・`43`・`55`〜`57`、`TC-ports-storeRepository-112`・`113`・`114`〜`118`・`120`、`finds a store behind more …`、`leaves out what is over the limit for a query of two parts`、`searches for a query of many parts`。実データで「高崎 本町」「本町 高崎」は高崎市の本町だけ、「高崎市」は高崎市だけ、「岡山市 駅」は岡山市の場所だけ、「京都 府中駅」は京都府宮津市の府中駅だけ。「市ヶ谷」で市ケ谷駅、「鎌ヶ谷市」で鎌ケ谷市、「茅ケ崎」で茅ヶ崎市と茅ヶ崎駅が先頭 |
 | AC3 | `fitOf` の `leads`、`locationData.ts` の `toValues` | `TC-ports-placeDirectory-44`・`45`・`46`・`48`〜`51`・`53`・`54`、`takes an address from the start of each part on`。実データで「高崎市本町」「群馬県高崎市本町」「高崎本町」は高崎市の本町だけ、「八百津町八百津」は八百津町の八百津だけ、高崎からの「長野県軽井沢町軽井沢」は軽井沢町の軽井沢が先頭、「長野県軽井沢町長倉」は軽井沢町の大字長倉だけ、「群馬吉岡町」は吉岡町だけ、「群馬高崎市本町」は高崎市の本町だけ、「東京新宿区西新宿」は新宿区の西新宿だけ、「兵庫県尼崎駅」は尼崎駅の2件、「尼崎市尼崎駅」は尼崎駅の2件 |
 | AC4 | `SearchPanel` の `caption`、`locations.sql` | `SearchPanel.test.tsx` の `tells where a … is`。実データで「府中駅」は東京都府中市・京都府宮津市・徳島県徳島市・広島県府中市、「尼崎駅」は尼崎市潮江・尼崎市神田中通。名前と2行目がどちらも同じ駅は0組 |
 | AC5 | `fitOf` の `isSame` | `TC-ports-placeDirectory-39`、`takes a name without … for the same`、`finds a location by the reading of …`。実データで「高崎」「たかさき」とも、高崎・東京のどちらからも高崎市、高崎駅の順 |
@@ -14,7 +14,7 @@
 | AC8 | `Explore` の `goTo` | `Explore.test.tsx` の `with the categories …`。AC7のE2E |
 | AC9 | `Explore` の `onChoose` | `Explore.test.tsx` の `goes to a range that shows …`。E2E `a municipality and a prefecture get a wider range …` |
 | AC10 | `locations.sql`、`Explore` の `onChoose` | AC9と同じテスト。実データで渋谷区2,456m、高崎市8,209m、群馬県35,500m、箱根町6,417m。画面の観測 |
-| AC11 | `schema.ts` の既定値 | `serves the rows from before they had an area` |
+| AC11 | `schema.ts` の既定値 | `serves the rows from before they had an area`、`finds by ヶ the rows from before the migration` |
 | AC12 | `spec/`、`docs/runtime_cloudflare.md` | 差分。`pnpm check:testcases` |
 
 ## 変異

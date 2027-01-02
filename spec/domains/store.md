@@ -385,7 +385,7 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
   - リンクの比べ方: 正規化した `query` を、リンクの `key` と比べる（`key` は大文字を持たない）
   - `findByLinkKey`: その `key` のリンクを持つ店
   - `listListedInBounds`: `Store.isExplorable` を満たす店のうち、`place.location` が `bounds` の中（境界上を含む）にあり、`categories` が `null` でなければそのどれかのカテゴリーの店。`center` からの大圏距離の近い順、同じ距離は `id` の順。`limit` 件まで（1〜500）。条件に合う店がほかにもあれば `hasMore: true`
-  - `searchListedByName`: `Store.isExplorable` を満たす店のうち、`query` を空白で区切ったどの語も店名か住所に含み、1 つ以上の語を店名に含む店（語の分け方は `PlaceDirectory.searchLocations` と同じ）。住所では、空白を除いて比べ、都道府県・郡・市区町村の名前の途中から始まる語は含むとみなさない（「京都」は「東京都」に、「津市」は「大津市」に含まれない）。住所も店名と同じに正規化して比べる。店名が `query` と同じ店、`query` で始まる店、残りの順に並べる。それぞれの中は、`near` があれば大圏距離の近い順、次に店名の順、同じなら `id` の順。`limit` は 1〜20
+  - `searchListedByName`: `Store.isExplorable` を満たす店のうち、`query` を空白で区切ったどの語も店名か住所に含み、1 つ以上の語を店名に含む店（語の分け方は `PlaceDirectory.searchLocations` と同じ）。住所では、空白と見えない字を除いて比べ、住所のどこにあっても、都道府県と、その住所の郡・市区町村の名前の途中から始まる語は含むとみなさない（「京都」は「東京都」に、「津市」は「大津市」に含まれない）。住所も店名と同じに正規化して比べる。店名が `query` と同じ店、`query` で始まる店、残りの順に並べる。それぞれの中は、`near` があれば大圏距離の近い順、次に店名の順、同じなら `id` の順。`limit` は 1〜20
   - `searchForAdmin`: まとめた店以外で、店名が `query` を含むか、リンクの `key` が `query` を含む店。並びは店名の順で、店名のない店は最後、同じなら `id` の順。`limit` は 1〜50
   - `listReviewQueue`: `Store.isInReviewQueue` を満たす店。`createdAt` の古い順、同じなら `id` の順。`limit` は 1〜100。`nextCursor` を渡すと続きを返し、続きがなければ `null`。カーソルは最後に返した店の（`createdAt`, `id`）を持ち、続きはそれより後ろから返す（間に条件から外れた店があっても、残りを飛ばさない）
   - `findByPlaceRef`: まとめた店以外で、`placeRef` がその値の店。状態は問わない。複数あれば `createdAt` の古い店、同じなら `id` の順で最初の店

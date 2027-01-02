@@ -202,6 +202,21 @@ describe("createD1PlaceDirectory", () => {
     expect(unwrap(found)).toHaveLength(1);
   });
 
+  it("finds by ヶ the rows from before the migration", async () => {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM locations"),
+      env.DB.prepare(
+        "INSERT INTO locations (id, kind, label, search_label, search_reading, lat, lng) VALUES (1, 'station', '茅ヶ崎駅', '茅ゖ崎駅', 'ちがさきえき', 35.33, 139.41), (2, 'area', '関ヶ原', '関', '関ゖ原', 35.36, 136.47)",
+      ),
+      ...env.MIGRATIONS.flatMap(({ queries }) => queries)
+        .filter((query) => query.includes("UPDATE `locations`"))
+        .map((query) => env.DB.prepare(query)),
+    ]);
+    expect(await labels("茅ヶ崎")).toEqual(["茅ヶ崎駅"]);
+    expect(await labels("茅ケ崎駅")).toEqual(["茅ヶ崎駅"]);
+    expect(await labels("関ヶ原")).toEqual(["関ヶ原"]);
+  });
+
   it("serves the rows from before they had an area", async () => {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM locations"),

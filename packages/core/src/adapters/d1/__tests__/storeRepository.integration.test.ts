@@ -795,6 +795,8 @@ describe("StoreRepository.searchListedByName", () => {
   it.each([
     "東京都東京都千代田区外神田3-14-5",
     "東京都千代田区〒東京都千代田区外神田3-14-5",
+    "東京都千代田区〒101-0021 東京都千代田区外神田3-14-5",
+    "東京都千代田区東芝ビル 東京都千代田区外神田3-14-5",
     "東京都\u200e千代田区外神田3-14-5",
   ])("TC-ports-storeRepository-118 tells the parts of %j apart", async (address) => {
     await placed(1, "Luna", 35, address);
@@ -802,7 +804,24 @@ describe("StoreRepository.searchListedByName", () => {
     expect(await search("代田区 Luna")).toEqual([]);
     expect(await search("東京 Luna")).toEqual([1]);
     expect(await search("千代田区 Luna")).toEqual([1]);
-    expect(await search("千代田区外神田 Luna")).toEqual([1]);
+    expect(await search("千代田区外神田3-14-5 Luna")).toEqual([1]);
+  });
+
+  it("TC-ports-storeRepository-120 finds what only one of two addresses in a row holds", async () => {
+    await placed(
+      1,
+      "Luna",
+      35,
+      "東京都千代田区〒101-0021 東京都千代田区外神田3",
+    );
+    await placed(
+      2,
+      "Luna",
+      35,
+      "東京都千代田区外神田3-14-5 (東京都千代田区外神田)",
+    );
+    expect(await search("101-0021 Luna")).toEqual([1]);
+    expect(await search("外神田3-14-5 Luna")).toEqual([2]);
   });
 
   it("finds a store behind more of its name than the limit", async () => {

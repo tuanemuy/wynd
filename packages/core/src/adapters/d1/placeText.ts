@@ -1,5 +1,5 @@
 import { municipalityParts } from "@repo/core/area";
-import { toSearchText } from "@repo/core/lib/searchText";
+import { toNameText, toSearchText } from "@repo/core/lib/searchText";
 
 const withoutSpaces = (text: string) => toSearchText(text).replace(/\s/g, "");
 
@@ -101,12 +101,10 @@ const withBlockEnds = (text: string) =>
 
 /**
  * The one form of what an address can be written with: digits, "1-2-3" for a
- * block, also for "1丁2-3" as in Sakai, "2丁目北7" also for "2北7-25", and "ケ"
- * for the small one.
+ * block, also for "1丁2-3" as in Sakai, "2丁目北7" also for "2北7-25".
  */
 const withPlainNumbers = (text: string) =>
   withBlockEnds(text.replace(KANJI_NUMBER, fromKanji))
-    .replaceAll("ゖ", "け")
     .replace(
       /(\d)(?:(?:丁目|丁|番地|番|号)[-‐‑–—−ーの]?|[‐‑–—−ーの])(?=\d)/g,
       "$1-",
@@ -115,7 +113,7 @@ const withPlainNumbers = (text: string) =>
 
 const withoutPostalCode = (address: string) =>
   withPlainNumbers(
-    toSearchText(address)
+    toNameText(address)
       .trim()
       .replace(new RegExp(`^〒? *\\d{3} *${DASH} *\\d{4}(?!\\d) *`), ""),
   ).replaceAll(" ", "");
@@ -170,7 +168,7 @@ export function isPartOfAddress(typed: string, full: string): boolean {
 
 /** Whether a text, such as the bio of an account, contains the address. */
 export function mentionsAddress(text: string, address: string): boolean {
-  const written = withPlainNumbers(toSearchText(text));
+  const written = withPlainNumbers(toNameText(text));
   const key = [...addressKey(address)]
     .map((char) => char.replace(/[\\^$.*+?()[\]{}|/]/, "\\$&"))
     .join(" ?");
