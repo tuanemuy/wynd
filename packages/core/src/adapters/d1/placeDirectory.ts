@@ -36,7 +36,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 import { distanceFrom, latStrip, STRIPS_PER_DEGREE } from "./distance";
 import { joined } from "./joined";
-import { toLocationText } from "./locationText";
+import { AREA_ENDS, toLocationText } from "./locationText";
 import { categoryOf } from "./placeCategory";
 import {
   addressKey,
@@ -66,11 +66,8 @@ const ADDRESS_METERS = [100, 1000];
 const NEARBY_METERS = 30_000;
 /** What a name ends with that is left out in a search. */
 const SUFFIXES = {
-  label: ["都", "道", "府", "県", "郡", "市", "区", "町", "村", "駅"],
-  reading: [
-    ...["と", "どう", "ふ", "けん", "ぐん", "し", "く"],
-    ...["まち", "ちょう", "むら", "そん", "えき"],
-  ],
+  label: [...AREA_ENDS.label, "郡", "駅"],
+  reading: [...AREA_ENDS.reading, "ぐん", "えき"],
 };
 /** Of a term that fits no name. */
 const NO_RANK = 3;
@@ -80,19 +77,18 @@ const oneOf = (texts: readonly string[]) =>
 
 /** How a term fits a location: by what, and how well by the name. */
 function fitOf(term: SQL) {
-  const {
-    kind,
-    searchLabel,
-    searchReading,
-    searchArea,
-    searchAreaReading,
-    searchAddress,
-  } = locations;
-  const has = (text: SQLWrapper) => sql`instr(${text}, ${term}) > 0`;
+  const { kind, searchLabel, searchReading, searchArea, searchAddress } =
+    locations;
+  const has = (text: SQLWrapper, part = term) =>
+    sql`instr(${text}, ${part}) > 0`;
   const isWithout = (suffixes: readonly string[], text: SQLWrapper) =>
     sql`(substr(${text}, 1, length(${term})) = ${term} AND substr(${text}, length(${term}) + 1) IN ${oneOf(suffixes)})`;
-  // The term leads from what the location is in to its name.
-  const leads = sql`(NOT ${has(searchArea)} AND NOT ${has(searchLabel)} AND instr(${searchAddress}, char(10) || ${term}) > 0)`;
+  const lineStart = sql`char(10) || ${term}`;
+  const isArea = has(searchArea, sql`${lineStart} || char(10)`);
+  // The term leads from what the location is in to its name. That it holds the
+  // start of the name is quick to tell, and spares most of the long texts.
+  const reaches = sql`(instr(${term}, substr(${searchLabel}, 1, 1)) > 0 OR instr(${term}, '字') > 0)`;
+  const leads = sql`(${reaches} AND NOT ${has(searchLabel)} AND ${has(searchAddress, lineStart)} AND NOT ${has(searchArea, lineStart)})`;
   const isSame = anyOf([
     sql`${term} IN (${searchLabel}, ${searchReading})`,
     sql`(${kind} <> 'area' AND ${anyOf([
@@ -107,9 +103,9 @@ function fitOf(term: SQL) {
       (text) => sql`instr(${text}, ${term}) = 1`,
     ),
   ]);
-  const inName = anyOf([searchLabel, searchReading].map(has));
+  const inName = anyOf([has(searchLabel), has(searchReading)]);
   return {
-    found: anyOf([inName, ...[searchArea, searchAreaReading].map(has), leads]),
+    found: anyOf([inName, isArea, leads]),
     rank: sql`CASE WHEN ${isSame} THEN 0 WHEN ${isStart} THEN 1 WHEN ${inName} THEN 2 ELSE ${NO_RANK} END`,
   };
 }

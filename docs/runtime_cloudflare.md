@@ -156,7 +156,7 @@ pnpm db:apply:production
 | --- | --- | --- | --- | --- |
 | `addresses` | 16,422,529 | 1.70 GB | 2.57 GB | 約4,900万 |
 | `places` | 1,315,335 | 391 MB | 0.63 GB | 約660万 |
-| `locations` | 139,383 | 63 MB | 0.06 GB | 約40万 |
+| `locations` | 139,383 | 74 MB | 0.08 GB | 約40万 |
 | 合計 | 約1,790万 | 2.1 GB | 約3.3 GB | 約5,600万 |
 
 D1の上限は、1つのデータベースが10 GB、取り込むファイルが5 GB、1つの文が100 kB。どれにも収まる。有料プランには月5,000万行の書き込みと5 GBの保存が含まれるので、最初の取り込みの超過は$6ほど。同じ月に入れ直すと、古い行を消す分も数えて$60〜110かかる。取り込みが終わると、数えられた行数（`rows written`）が出る。本物のD1にこの大きさを入れることは、まだ試していない。
@@ -413,7 +413,7 @@ All are data that a deployment needs and the repository does not hold. [手順5]
 | Data | File | Notes |
 | --- | --- | --- |
 | Map | One PMTiles archive with the layers of the [Protomaps basemap](https://docs.protomaps.com/basemaps/layers), under the key `map.pmtiles` of the `MAP` bucket | Served in ranges at `/map/tiles.pmtiles`. The `attribution` of its metadata is shown on the map and the preview images |
-| Locations | CSV with the header `kind,label,reading,area,area_reading,lat,lng,radius` | `kind` is `prefecture`, `municipality`, `area` (a town) or `station`. `area` is what it is in, with a space between the parts, such as `長野県 北佐久郡 軽井沢町`. Where stations of one name are apart in one municipality, the nearest town follows. The readings are in kana or empty. `radius` is that of the circle that the nearby screen shows for it, in meters: 80% of the towns of a municipality (within 1 to 30 km) or of a prefecture are in it, where each block (`丁目`) counts as a town because more people live there. The source has no reading for about half of the stations and of the towns, no wards (`区`) of the cities but those of Tokyo |
+| Locations | CSV with the header `kind,label,reading,area,area_reading,lat,lng,radius` | `kind` is `prefecture`, `municipality`, `area` (a town) or `station`. `area` is what it is in, with a space between the parts, such as `長野県 北佐久郡 軽井沢町`. Where stations of one name are apart in one municipality, the nearest town follows. The readings are in kana or empty, and `area_reading` has those of the parts that are known, with a space between them. `radius` is that of the circle that the nearby screen shows for it, in meters: 80% of the towns of a municipality (within 1 to 30 km) or of a prefecture are in it, where each block (`丁目`) counts as a town because more people live there. The source has no reading for about half of the stations and of the towns, no wards (`区`) of the cities but those of Tokyo |
 | Places | Lines of JSON such as `{"id":"…","name":"Cafe Luna","address":"東京都渋谷区神南1-1-1","lat":35.664,"lng":139.699,"type":"food_and_drink/casual_eatery/cafe","links":["https://cafe-luna.example"]}` | The stores that a save by URL can find an address and a category for, and that a survey finds. `type` is the path of the [taxonomy of Overture](https://docs.overturemaps.org/guides/places/) or `null`. A store keeps `id` as its reference to the place |
 | Addresses | CSV with the header `address,lat,lng` | What an address that is typed for a store is located by, and what names the area of a survey. `address` starts with the prefecture and goes down to a block or finer. An address with a finer end gets the location of the block that it is in. Numbers in kanji and in digits (`南一条西二丁目3`, `南1条西2-3`), `丁` for `丁目`, and `ケ` and `ヶ` are the same. A floor, a room or a building after the block is left out |
 

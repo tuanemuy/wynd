@@ -140,7 +140,7 @@ describe("createD1PlaceDirectory", () => {
   it("finds a location by the reading of its name without the last part", async () => {
     await load([
       "municipality,高崎台市,たかさきだいし,,,36,139,1000",
-      "station,高崎駅,たかさきえき,群馬県 高崎市,ぐんまけんたかさきし,36,139,1000",
+      "station,高崎駅,たかさきえき,群馬県 高崎市,ぐんまけん たかさきし,36,139,1000",
       "municipality,高崎市,たかさきし,群馬県,ぐんまけん,36,139,8209",
     ]);
     expect(await labels("たかさき")).toEqual(["高崎市", "高崎駅", "高崎台市"]);
@@ -174,14 +174,17 @@ describe("createD1PlaceDirectory", () => {
     expect(await labels("福島県郡山市本町")).toEqual(["本町"]);
     expect(await labels("郡山本町")).toEqual(["本町"]);
     expect(await labels("山市本町")).toEqual([]);
+    expect(await labels("福島県本町")).toEqual([]);
   });
 
   it("finds a location by the reading of what it is in", async () => {
     await load([
-      "area,本町,,群馬県 高崎市,ぐんまけんたかさきし,36,139,1000",
-      "area,本町,,大阪府 大阪市,おおさかふおおさかし,34,135,1000",
+      "area,本町,,群馬県 高崎市,ぐんまけん たかさきし,36,139,1000",
+      "area,本町,,東京都 中野区,とうきょうと なかのく,35,139,1000",
     ]);
     expect(await labels("タカサキ 本町")).toEqual(["本町"]);
+    expect(await labels("ぐんまけん 本町")).toEqual(["本町"]);
+    expect(await labels("きょうと 本町")).toEqual([]);
     expect(await labels("たかさき")).toEqual([]);
   });
 

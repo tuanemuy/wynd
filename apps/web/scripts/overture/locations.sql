@@ -99,7 +99,7 @@ GROUP BY ALL;
 -- How the prefecture, the district and the municipality of a place are read, as
 -- far as it is known.
 CREATE TABLE read_parts AS
-SELECT prefecture, label, max(reading) AS reading FROM divisions
+SELECT prefecture, label, regexp_replace(max(reading), '\s', '', 'g') AS reading FROM divisions
 WHERE kind <> 'area' GROUP BY ALL;
 CREATE MACRO reading_of(prefecture_of, part) AS coalesce(
   (SELECT reading FROM read_parts WHERE read_parts.prefecture = prefecture_of AND label = part), '');
@@ -110,8 +110,8 @@ SELECT
   label,
   reading,
   CASE kind WHEN 'prefecture' THEN '' ELSE concat_ws(' ', prefecture, nullif(district, ''), nullif(municipality, '')) END AS area,
-  CASE kind WHEN 'prefecture' THEN '' ELSE reading_of(prefecture, prefecture)
-    || reading_of(prefecture, district) || reading_of(prefecture, municipality) END AS area_reading,
+  CASE kind WHEN 'prefecture' THEN '' ELSE concat_ws(' ', nullif(reading_of(prefecture, prefecture), ''),
+    nullif(reading_of(prefecture, district), ''), nullif(reading_of(prefecture, municipality), '')) END AS area_reading,
   population AS weight,
   CASE kind WHEN 'prefecture' THEN extents.lat ELSE divisions.lat END AS lat,
   CASE kind WHEN 'prefecture' THEN extents.lng ELSE divisions.lng END AS lng,
@@ -174,8 +174,8 @@ SELECT row_number() OVER (ORDER BY lat, lng, reading DESC) AS id, * FROM (
   FROM stations
 )
 WHERE regexp_matches(label, '[ぁ-んァ-ヶ一-龠]')
-  AND NOT regexp_matches(label || reading || area_reading || town, '[,"\s]')
-  AND NOT contains(area, ',');
+  AND NOT regexp_matches(label || reading || town, '[,"\s]')
+  AND NOT regexp_matches(area || area_reading, '[,"]');
 
 COPY (
   -- The stations of several lines at one place are one, and so are a town and

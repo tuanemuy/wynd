@@ -18,36 +18,39 @@ export const areaParts = (area: string) =>
 const withoutDistrict = (parts: readonly string[]) =>
   parts.filter((part) => !part.endsWith("郡"));
 
-/** What may come before the name in an address. */
-function startsOf({ kind, area }: LocationCandidate): string[] {
-  const parts = areaParts(area);
-  const areas =
-    kind === "station" ? parts.map((_, i) => parts.slice(0, i + 1)) : [parts];
-  return [...areas, ...areas.map(withoutDistrict)]
-    .flatMap((each) => each.map((_, i) => each.slice(i)))
-    .flatMap((each) =>
-      each.reduce(
+/** The ways to write the parts in a row that `isTaken` takes. */
+const waysOf = (area: string, isTaken: (isWhole: boolean) => boolean) =>
+  [areaParts(area), withoutDistrict(areaParts(area))]
+    .flatMap((parts) =>
+      parts.flatMap((_, start) =>
+        parts
+          .map((_, last) => parts.slice(start, last + 1))
+          .filter((_, last) => last >= start && isTaken(!parts[last + 1])),
+      ),
+    )
+    .flatMap((parts) =>
+      parts.reduce(
         (starts, part) =>
           starts.flatMap((start) => [
             start + part,
-            start + (part.endsWith("郡") ? part : part.slice(0, -1)),
+            start + part.replace(/[都道府県市区町村]$/, ""),
           ]),
         [""],
       ),
     );
-}
 
 /** 0 to 2 for a fit by the name, 3 for one by what it is in, `null` for none. */
 function fitOf(location: LocationCandidate, term: string): number | null {
-  const { kind } = location;
-  const starts = startsOf(location);
+  const { kind, area } = location;
+  const within = waysOf(area, () => true);
+  const before = waysOf(area, (isWhole) => isWhole || kind === "station");
   const written = location.label.replaceAll("大字", "");
   const label = written.replace(/^字/, "");
-  const isIn = starts.some((start) => start.includes(term));
+  const isIn = within.includes(term);
   const leads =
-    !isIn &&
+    !within.some((each) => each.startsWith(term)) &&
     !label.includes(term) &&
-    ["", ...starts]
+    ["", ...before]
       .flatMap((each) => [`${each}${label}`, `${each}${written}`])
       .some((address) => address.startsWith(term));
   const isSame =

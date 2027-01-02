@@ -3,7 +3,7 @@ import {
   quoted,
   replaceStatements,
 } from "@repo/core/adapters/d1/loadStatements";
-import { toLocationText } from "@repo/core/adapters/d1/locationText";
+import { AREA_ENDS, toLocationText } from "@repo/core/adapters/d1/locationText";
 import { LOCATION_KINDS } from "@repo/core/domain/store/ports/placeDirectory";
 
 const HEADER = "kind,label,reading,area,area_reading,lat,lng,radius";
@@ -18,57 +18,36 @@ const COLUMNS = [
   "search_reading",
   "search_area",
   "search_address",
-  "search_area_reading",
   "lat",
   "lng",
   "radius_meters",
 ];
 
-const isDistrict = (part: string) => part.endsWith("郡");
+const AREA_END = new RegExp(
+  `(?:${[...AREA_ENDS.label, ...AREA_ENDS.reading].join("|")})$`,
+);
 
-const withoutDistrict = (parts: readonly string[]) =>
-  parts.filter((part) => !isDistrict(part));
 const unique = (texts: readonly string[]) => [...new Set(texts)];
+/** Addresses often leave out the district. */
+const withoutDistrict = (parts: readonly string[]) =>
+  parts.filter((part) => !part.endsWith("郡"));
+const from = (parts: readonly string[]) =>
+  parts.map((_, start) => parts.slice(start));
+const upTo = (parts: readonly string[]) =>
+  parts.map((_, last) => parts.slice(0, last + 1));
 
-/**
- * The parts of an area, with and without the district, which addresses often
- * leave out. For a station the prefecture is enough.
- */
-function areasOf(
-  kind: string,
-  parts: readonly string[],
-): (readonly string[])[] {
-  const areas =
-    kind === "station"
-      ? parts.map((_, last) => parts.slice(0, last + 1))
-      : [parts];
-  return [...areas, ...areas.map(withoutDistrict)];
-}
-
-/**
- * 群馬県高崎市 is 群馬高崎市, 群馬県高崎 and 群馬高崎 as well. A district keeps what
- * it ends with.
- */
+/** 群馬県高崎市 is 群馬高崎市, 群馬県高崎 and 群馬高崎 as well. */
 const writtenAs = (parts: readonly string[]): string[] =>
   parts.reduce(
-    (starts, part) => {
-      const short = isDistrict(part) ? [] : [part.slice(0, -1)];
-      return starts.flatMap((start) =>
-        [part, ...short].map((each) => `${start}${each}`),
-      );
-    },
+    (starts, part) =>
+      starts.flatMap((start) =>
+        [part, part.replace(AREA_END, "")].map((each) => `${start}${each}`),
+      ),
     [""],
   );
 
-/** The names as an address leads to them from each part of an area on. */
-const addressesOf = (
-  areas: readonly (readonly string[])[],
-  names: readonly string[],
-) =>
-  areas
-    .flatMap((parts) => parts.map((_, start) => parts.slice(start)))
-    .flatMap(writtenAs)
-    .flatMap((area) => names.map((name) => `${area}${name}`));
+/** Each between line breaks, which tell where one starts and ends. */
+const lines = (texts: readonly string[]) => `\n${unique(texts).join("\n")}\n`;
 
 function toValues(line: string, number: number): string {
   const [kind, label, reading, area, areaReading, ...numbers] = line.split(",");
@@ -87,21 +66,25 @@ function toValues(line: string, number: number): string {
     throw new Error(`Line ${number} is not a location: ${line}`);
   }
   const parts = (area ?? "").split(" ");
+  const ways = [parts, withoutDistrict(parts)];
+  const within = ways.flatMap(upTo).flatMap(from).flatMap(writtenAs);
+  // For a station the prefecture is enough.
+  const before =
+    kind === "station" ? within : ways.flatMap(from).flatMap(writtenAs);
   const written = toLocationText(label);
   // 字 is a part of other names as well, so it only goes from the start.
   const name = written.replace(/^字/, "");
   const searched = [
     name,
     reading ?? "",
-    unique([parts, withoutDistrict(parts)].flatMap(writtenAs)).join("\n"),
-    // Each after a line break, which tells where one starts.
-    unique([
-      ...addressesOf(areasOf(kind ?? "", parts), unique([name, written])),
-      ...(written === name ? [] : [written]),
-    ])
-      .map((address) => `\n${address}`)
-      .join(""),
-    areaReading ?? "",
+    lines([
+      ...within,
+      ...(areaReading ?? "").split(" ").flatMap((part) => writtenAs([part])),
+    ]),
+    lines([
+      ...before.flatMap((start) => [`${start}${name}`, `${start}${written}`]),
+      written,
+    ]),
   ].map(toLocationText);
   const texts = [kind ?? "", label, parts.join(""), ...searched].map(quoted);
   return `(${[number - 1, ...texts, lat, lng, radius].join(", ")})`;

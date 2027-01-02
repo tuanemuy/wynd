@@ -35,7 +35,7 @@ import {
 import { distanceFrom } from "../distance";
 import { storeLinks, stores } from "../schema";
 import type { Scope } from "../scope";
-import { searchTermsOf } from "../searchTerms";
+import { isInAddress, searchTermsOf } from "../searchTerms";
 import { after, oldestFirst, toPage } from "./cursor";
 import { limitWithin } from "./limit";
 import { type StoreRow, toStore, toStoreRow } from "./storeRow";
@@ -261,12 +261,12 @@ export function createStoreRepository(scope: Scope): StoreRepository {
       });
       // Addresses are compared here, because the database holds them as written.
       return rows
-        .filter((row) => {
-          const texts = [row.searchName ?? "", toSearchText(row.address ?? "")];
-          return terms.every((term) =>
-            texts.some((text) => text.includes(term)),
-          );
-        })
+        .filter(({ searchName, address }) =>
+          terms.every(
+            (term) =>
+              searchName?.includes(term) || isInAddress(term, address ?? ""),
+          ),
+        )
         .slice(0, count)
         .map(toPublishedStore);
     },

@@ -746,6 +746,19 @@ describe("StoreRepository.searchListedByName", () => {
     expect(await search("高崎 本町")).toEqual([]);
   });
 
+  it("TC-ports-storeRepository-115 does not take a part of a name in an address for a place", async () => {
+    await placed(1, "Cafe Luna", 35, "東京都台東区谷中1-2");
+    await placed(2, "Bar Luna", 35, "520-0001 滋賀県大津市 中央1");
+    await placed(3, "Luna", 35, "東京都 渋谷区神南1");
+    expect(await search("京都 Luna")).toEqual([]);
+    expect(await search("津市 Luna")).toEqual([]);
+    expect(await search("東京 Luna")).toEqual([1, 3]);
+    expect(await search("台東区谷中 Luna")).toEqual([1]);
+    expect(await search("中1 Luna")).toEqual([1]);
+    expect(await search("大津市 Luna")).toEqual([2]);
+    expect(await search("渋谷 Luna")).toEqual([3]);
+  });
+
   it("finds a store behind more of its name than the limit", async () => {
     await addNumbered(20);
     await placed(21, "Luna 21", 35, "群馬県高崎市本町1");

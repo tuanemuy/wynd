@@ -673,12 +673,16 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
           "北海道川上郡弟子屈町字熊牛原野",
         ]);
       }
+      expect(await found(locations, "弟子屈町字")).toHaveLength(1);
       for (const query of ["名古屋市天白町植田", "天白町大字植田"]) {
         expect(await found(locations, query)).toEqual([
           "愛知県名古屋市天白町大字植田",
         ]);
       }
-      expect(await found(locations, "長倉 大字")).toHaveLength(2);
+      expect(await found(locations, "長倉 大字")).toEqual([
+        `${KARUIZAWA}大字長倉`,
+        `${KARUIZAWA}長倉山`,
+      ]);
       expect(await found(locations, "大字")).toEqual([]);
     });
 
@@ -715,6 +719,35 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       ];
       const [first] = await found(locations, query);
       expect(first).toBe("兵庫県尼崎市潮江尼崎駅");
+    });
+
+    it.each([
+      "長野県北佐久郡軽井沢町軽井沢駅",
+      "長野県軽井沢町軽井沢駅",
+      "長野県軽井沢駅",
+    ])("TC-ports-placeDirectory-54 finds %j, a station in a district", async (query) => {
+      const area = "長野県北佐久郡軽井沢町";
+      const locations = [located("station", area, "軽井沢駅", TAKASAKI)];
+      expect(await found(locations, query)).toEqual([`${area}軽井沢駅`]);
+    });
+
+    it.each([
+      ["京都 本町", "京都府亀岡市本町"],
+      ["千葉市 本町", "千葉県千葉市本町"],
+      ["津市 本町", "三重県津市本町"],
+    ])("TC-ports-placeDirectory-55 finds %j only in a place of that whole name", async (query, expected) => {
+      const areas = [
+        "東京都中野区",
+        "京都府亀岡市",
+        "千葉県市原市",
+        "千葉県千葉市",
+        "滋賀県大津市",
+        "三重県津市",
+      ];
+      const locations = areas.map((area) =>
+        located("area", area, "本町", TAKASAKI),
+      );
+      expect(await found(locations, query)).toEqual([expected]);
     });
 
     it("TC-ports-placeDirectory-53 does not find a town in an address without the municipality", async () => {

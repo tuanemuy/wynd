@@ -1,3 +1,4 @@
+import { addressParts } from "@repo/core/area";
 import { toSearchText } from "@repo/core/lib/searchText";
 import { type SQL, sql } from "drizzle-orm";
 
@@ -12,6 +13,20 @@ export function searchTermsOf(query: string): string[] {
   const terms = toSearchText(query).trim().split(/\s+/);
   const rest = terms.slice(MAX_TERMS - 1).join(" ");
   return [...terms.slice(0, MAX_TERMS - 1), ...(rest ? [rest] : [])];
+}
+
+/**
+ * Whether an address holds a term. It does not start within the name of a
+ * prefecture or a municipality: 京都 is not in 東京都.
+ */
+export function isInAddress(term: string, address: string): boolean {
+  const parts = addressParts(toSearchText(address));
+  return (
+    parts.at(-1)?.includes(term) ||
+    parts.some((_, start) =>
+      parts.slice(start).join("").trimStart().startsWith(term),
+    )
+  );
 }
 
 /** A row that holds each text once, however often a statement uses it. */
