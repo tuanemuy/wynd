@@ -7,7 +7,7 @@ E2Eは `e2e/explore/map.spec.ts`、component testは `components/explore/__tests
 | AC1 | `MapView` | `grep -r "ここを中心に" apps/web/app spec` が0件。画面の観測 |
 | AC2 | `map/index.tsx` の `onEnd`、`Explore` の `onRangeMove` | E2E `moving the map looks for …`、`the range is all that the map shows …`、`without a location, the map can be moved …`。0件は画面の観測 |
 | AC3 | 同上 | E2E `every way to move the map …`、`pins that cover each other …`。ピンチは画面の観測 |
-| AC4 | `Explore` の `tookOver`、`MapView` の `shownKey`、`map/index.tsx` の `onStart` | component test `stops looking once there is a range …`、`stops waiting when the map is led elsewhere`。`goes where it is led while a finger only rests on it`。E2E `a late location does not take back a map …`、`the locate button ends a slide …`、`a hand that holds the map …`、`a screen that turns …`、`a map that fails while it is moved …`、`a map that slides on does not call back …` |
+| AC4 | `Explore` の `tookOver`、`MapView` の `shownKey`、`map/index.tsx` の `onStart` | component test `stops looking once there is a range …`、`stops waiting when the map is led elsewhere`。`goes where it is led while a finger only rests on it`。E2E `a late location does not take back a map …`、`the locate button ends a slide …`、`a hand that holds the map …`、`a screen that turns …`、`a map that fails while it is moved …`、`a map that slides on does not call back …`、`a move that ends before/after the screen of a store …`、`the locate button takes the map out of the hand …` |
 | AC5 | `map/index.tsx` の `isBack` と `fit` | E2E `a range taken from the map comes back as it was …`（4つの幅）、`the range is all that the map shows …` |
 | AC6 | `map/index.tsx` の `isBack` | `MapCanvas.test.tsx` の `stays where the person moved it …`。E2E `a new range leaves the map to the person …` |
 | AC7 | `map/index.tsx` の `onEnd` | `MapCanvas.test.tsx` の `tells where the person moved the map …`、`keeps what the person moved it to …`、`leaves a slide where it is led elsewhere …`、`slides on when something else covers it`。E2E `a selected pin comes out …`、`a filter changes what covers the map …`、`the locate button …` |
@@ -60,6 +60,7 @@ component test（`MapCanvas.test.tsx`）:
 - `movedTo` を空にする行を消すと、`goes to a range that it was once moved to …` が赤
 - 利用者の動きの途中で、ほかの `movestart` が `isMoving` を戻すと、`tells where a move was when a new size …` と E2E `a screen that turns …` が赤
 - ホイール1目盛りの判定を外すと、`knows the person by the gesture …` が赤
+- 利用者が動かしている間の `map.stop()` を外すと、`leaves a slide where it is led elsewhere …` が赤
 - アプリの動きでも `onMoveStart` を呼ぶと、`tells where the person moved the map …` が赤
 
 E2E:
@@ -71,5 +72,6 @@ E2E:
 - 地図が失敗したときに `tookOver` を戻さないと、`a map that fails while it is moved …` が赤
 - `ViewTransition` が始まる実装（`default="none"`）では、`moving the map looks for …` が赤。`every way to move the map …` は24回のうち4回落ち、外した後は20回とも通る
 - `routes/index.tsx` の場所の確かめを外すと、`a map that slides on does not call back …` が赤
+- `routes/index.tsx` が戻ったときに持っていた変更を反映しないと、`a move that ends before the screen of a store …` が赤
 - 地図の聞き手を `useEffect` で外すと、`a map that fails while it is moved …` が12回のうち5回落ち、`useLayoutEffect` では12回とも通る
 - `useVisit` がいつも数えると、`a new range leaves the map to the person …` が赤

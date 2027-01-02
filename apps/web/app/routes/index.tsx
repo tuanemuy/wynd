@@ -1,11 +1,19 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  useLocation,
+  useRouter,
+} from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { Explore } from "@/components/explore/Explore";
 import {
   destinationsInputSchema,
   nearbyInputSchema,
 } from "@/components/explore/schema";
-import { validateExploreSearch } from "@/components/explore/search";
+import {
+  type ExploreSearchChange,
+  validateExploreSearch,
+} from "@/components/explore/search";
 import { Screen } from "@/components/ui/Screen";
 import { errorResponseMiddleware } from "@/presentation/errorResponseMiddleware";
 import { buildHead } from "@/presentation/head";
@@ -92,6 +100,31 @@ function ExplorePage() {
   const router = useRouter();
   const navigate = Route.useNavigate();
   const search = Route.useSearch();
+  const { pathname, search: next } = useLocation();
+  const late = useRef<ExploreSearchChange>(null);
+  const change = (changed: ExploreSearchChange) => {
+    // The map can slide on, or the location come, while another page that was
+    // opened meanwhile loads.
+    if (router.history.location.pathname !== Route.fullPath) {
+      late.current = { ...late.current, ...changed };
+      return;
+    }
+    navigate({
+      search: (previous) => validateExploreSearch({ ...previous, ...changed }),
+      replace: true,
+      resetScroll: false,
+    });
+  };
+  // This screen is still there when the person comes back before that page is.
+  const catchUp = useEffectEvent(() => {
+    const changed = late.current;
+    late.current = null;
+    const { range } = validateExploreSearch(next);
+    if (changed && range === search.range) change(changed);
+  });
+  useEffect(() => {
+    if (pathname === Route.fullPath) catchUp();
+  }, [pathname]);
   return (
     <Screen
       current="explore"
@@ -108,17 +141,7 @@ function ExplorePage() {
         search={search}
         result={stores}
         onRetry={reload}
-        onChange={(change) => {
-          // The map can slide on, or the location come, while another page
-          // that was opened meanwhile loads.
-          if (router.history.location.pathname !== Route.fullPath) return;
-          navigate({
-            search: (previous) =>
-              validateExploreSearch({ ...previous, ...change }),
-            replace: true,
-            resetScroll: false,
-          });
-        }}
+        onChange={change}
         findStores={(request) => loadNearbyStores({ data: request })}
         findDestinations={(query) => findDestinations({ data: { query } })}
       />

@@ -232,9 +232,8 @@ export function MapCanvas({
     // A move of the person can go on after the hand is off. Where this ends it
     // is not where the map goes.
     fitting.current = true;
-    // A fit ends a slide, but not a zoom of the wheel. A hand that holds the map
-    // would lose it.
-    if (shown.scrollZoom.isActive()) shown.stop();
+    // A hand that only rests on the map would lose it.
+    if (isMoving.current || shown.scrollZoom.isActive()) shown.stop();
     fit(shown, range, covered, duration);
     fitting.current = false;
     isMoving.current = false;

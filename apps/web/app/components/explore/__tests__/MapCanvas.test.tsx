@@ -181,7 +181,10 @@ it.each([
   onMove.mockClear();
   map.fitBounds.mockImplementation(() => map.fire("moveend", BY_HAND));
   map.fire("movestart", BY_HAND);
+  // A hand that moves the map would go on.
+  map.stop.mockImplementation(() => map.fire("moveend", BY_HAND));
   update({ range: STATION, follows });
+  expect(map.stop).toHaveBeenCalledTimes(1);
   expect(map.fitBounds).toHaveBeenCalledTimes(1);
   map.move(A, {});
   expect(onRangeMove).not.toHaveBeenCalled();
