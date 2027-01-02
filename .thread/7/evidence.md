@@ -77,7 +77,7 @@ E2E:
 - `StorePins` が地図の止まるのを待たずにピンを動かすと、`the locate button goes back to the location from a selected store` が赤。店を選んだときだけ動かすと、`a selected pin stays clear of the card when a filter …`（390×600、幅768・1280）と `the map of the saves opens with the whole pin …`（幅375・390）が赤
 - 利用者が動かした地図でもピンを動かすと、`the stores of the location / a filter / a retry leave the map …` の3件が、待つ間に利用者が動かしたかを見ないと、`the stores of the location on the way there …` が赤
 - 利用者が動かした地図で店を選んだときに止まるのを待つと、`a map that is moved right after a store is chosen …` が、ピンを動かさないと `a selected pin comes out from under the card` が赤
-- `map/index.tsx` が地図の外で離したマウスを伝えないと、`a map that is let go on the card / the credits …` が赤
+- `map/index.tsx` がcanvasの外で離したマウスを伝えないと、`a map that is let go on the card / the credits …` が赤
 - 止まった次のフレームを待たないと、`a selected pin comes out from under the card after one move that follows another` が赤
 - 地図の聞き手を `useEffect` で外すと、`a map that fails while it is moved …` が12回のうち5回落ち、`useLayoutEffect` では12回とも通る
 - `useVisit` がいつも数えると、`a new range leaves the map to the person …` が赤

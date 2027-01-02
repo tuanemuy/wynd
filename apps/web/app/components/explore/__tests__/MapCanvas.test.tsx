@@ -27,6 +27,7 @@ const { maps, FakeMap } = vi.hoisted(() => {
     stop = vi.fn();
     remove = () => {};
     getContainer = () => ({ clientHeight: 800 });
+    getCanvasContainer = () => document.createElement("div");
     getCenter = () => this.camera;
     getZoom = () => this.camera.zoom;
     getBounds = () => ({
