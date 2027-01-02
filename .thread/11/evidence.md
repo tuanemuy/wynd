@@ -30,6 +30,7 @@
 | `rangeAround` を使う `SavesMap`・`Surveys`・`useFirstRange` | 変えていない |
 | `goTo` を使う現在地と最初の範囲 | `useFirstRange.test.tsx`、`e2e/explore/nearby.spec.ts`・`map.spec.ts` |
 | `place` を作る `fixtures.ts` を使うテスト | 住所の既定値は同じ。`pnpm test:integration` |
+| `area.ts` の `PREFECTURE` を使う `areaOf`・`municipalityOf`・`placeNameOf` と、`PREFECTURES` を使う `placeText.ts` | 一覧は同じ47都道府県。`area.test.ts`・`placeText.test.ts`、画面の単体テスト |
 | `locationStatements` を使う `dataSql.ts` と `db:seed` | 実データの取り込み、E2Eの準備 |
 
 ## 画面の観測
