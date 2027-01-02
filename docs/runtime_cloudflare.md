@@ -10,6 +10,7 @@ One Worker serves HTTP and runs the crons, over one D1 database and two R2 bucke
 ## Quick start
 
 ```bash
+mise trust && mise install             # Node.js, pnpm and the other tools of mise.toml
 pnpm install
 pnpm db:migrate                        # apply the migrations to the local D1
 pnpm db:seed                           # optional: made-up stores, see below
@@ -39,17 +40,20 @@ Secrets for local dev go in `apps/web/.dev.vars` (copy `apps/web/.dev.vars.examp
 
 ### 1. 道具をそろえる
 
+[mise](https://mise.jdx.dev/getting-started.html)を入れ、シェルで有効にする。下の道具は、`mise install` が決まった版でそろえる。版は `mise.toml` に、pnpmだけは `package.json` の `packageManager` にある。
+
 | 道具 | 使う所 |
 | --- | --- |
-| Node.js 22.18以上、pnpm | すべて |
-| [Pulumi CLI](https://www.pulumi.com/docs/iac/download-install/) | D1・R2・ドメインを作る |
-| [DuckDB CLI](https://duckdb.org/docs/installation/) | 住所・地名・店のデータを取り出す |
+| Node.js、pnpm | すべて |
+| [Pulumi CLI](https://www.pulumi.com/docs/iac/) | D1・R2・ドメインを作る |
+| [DuckDB CLI](https://duckdb.org/docs/) | 住所・地名・店のデータを取り出す |
 | [pmtiles CLI](https://docs.protomaps.com/pmtiles/cli) | 地図を切り出す |
-| [rclone](https://rclone.org/install/) | 地図をR2に上げる |
+| [rclone](https://rclone.org/docs/) | 地図をR2に上げる |
 
 Cloudflareのアカウントには、Workersの有料プラン、R2の契約、ドメイン `maku-ja.com` が要る。空きディスクは20 GBほど見ておく。
 
 ```bash
+mise trust && mise install
 pnpm install
 pnpm --filter @repo/web exec wrangler login
 pnpm --filter @repo/web exec wrangler whoami   # アカウントIDを控える

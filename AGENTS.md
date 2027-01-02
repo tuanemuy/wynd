@@ -24,6 +24,8 @@ A future app (MCP server, CLI, …) is a new `apps/*` package that declares `"@r
 
 ## Development Commands
 
+The versions of Node.js and the other tools are in `mise.toml`, the one of pnpm in `packageManager` of `package.json`. CI reads both files.
+
 Run from the repo root — root scripts delegate to `@repo/web` where relevant:
 
 - `pnpm dev` / `pnpm build` / `pnpm start`

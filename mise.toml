@@ -1,0 +1,22 @@
+min_version = "2026.12.0"
+
+[settings]
+# pnpm comes in the version of `packageManager` in package.json
+idiomatic_version_file_enable_tools = ["pnpm"]
+
+[tools]
+node = "24.22.3"
+
+# For a release: docs/runtime_cloudflare.md
+pulumi = "3.237.0"
+duckdb = "1.5.2"
+"github:protomaps/go-pmtiles" = "1.31.1"
+rclone = "1.76.0"
+
+# For editors
+"npm:@tailwindcss/language-server" = "0.16.0"
+"npm:@vtsls/language-server" = "0.3.0"
+
+[env]
+# Puts the Biome that pnpm installs on the PATH, for editors
+_.path = ["{{ config_root }}/node_modules/.bin"]
