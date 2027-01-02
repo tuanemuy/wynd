@@ -48,7 +48,7 @@ const { maps, FakeMap } = vi.hoisted(() => {
       for (const listener of this.listeners.get(type) ?? []) listener(event);
     }
     move(camera: Camera, end: End) {
-      this.fire("movestart");
+      this.fire("movestart", end);
       this.camera = camera;
       this.fire("moveend", end);
     }
@@ -69,6 +69,7 @@ const HOME = rangeAround({ lat: 34, lng: 134 });
 const STATION = rangeAround({ lat: 36, lng: 136 });
 
 const onRangeMove = vi.fn<(range: Range) => void>();
+const onMoveStart = vi.fn();
 const onMove = vi.fn<(range: Range | null) => void>();
 type Props = Partial<ComponentProps<typeof MapCanvas>> & { follows?: boolean };
 /** `follows`: the range goes where the person moves the map. */
@@ -104,12 +105,14 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 it("tells where the person moved the map, and not where the app did", () => {
-  const { map } = show();
+  const { map } = show({ onMoveStart });
   map.move(A, {});
+  expect(onMoveStart).not.toHaveBeenCalled();
   expect(onRangeMove).not.toHaveBeenCalled();
   map.move(A, BY_HAND);
   map.move(B, { byPerson: true });
   map.move(A, {});
+  expect(onMoveStart).toHaveBeenCalledTimes(2);
   expect(onRangeMove.mock.calls.map(([{ center }]) => center.lat)).toEqual([
     A.lat,
     B.lat,
@@ -148,15 +151,35 @@ it("goes to a range that it was once moved to, after it was led elsewhere", () =
   expect(map.easeTo).toHaveBeenCalledTimes(1);
 });
 
-it("is not taken out of the hand of the person", () => {
+it("goes where it is led while a finger only rests on it", () => {
   const { map, update } = show();
   map.dragPan.isActive = () => true;
   update({ range: STATION });
-  expect(map.fitBounds).not.toHaveBeenCalled();
-
-  map.dragPan.isActive = () => false;
-  update({ range: HOME });
   expect(map.fitBounds).toHaveBeenCalledTimes(1);
+  map.move(A, {});
+  expect(onRangeMove).not.toHaveBeenCalled();
+});
+
+it.each([
+  true,
+  false,
+])("leaves a slide where it is led elsewhere, without a word about it (the range follows: %s)", (follows) => {
+  const { map, update } = show({ follows });
+  onMove.mockClear();
+  map.fitBounds.mockImplementation(() => map.fire("moveend", BY_HAND));
+  map.fire("movestart", BY_HAND);
+  update({ range: STATION, follows });
+  expect(map.fitBounds).toHaveBeenCalledTimes(1);
+  map.move(A, {});
+  expect(onRangeMove).not.toHaveBeenCalled();
+  expect(onMove.mock.calls).toEqual(follows ? [] : [[null]]);
+});
+
+it("slides on when something else covers it", () => {
+  const { map, update } = show();
+  map.fire("movestart", BY_HAND);
+  update({ covered: { top: 10, side: 0, bottom: 0 } });
+  expect(map.fitBounds).not.toHaveBeenCalled();
 });
 
 it("keeps what the person moved it to when something else covers it", () => {
@@ -182,7 +205,6 @@ it("tells every move after one of the person until the next fit, where the range
     "35,135,34.99,134.99,35.01,135.01,14",
     "35.1,135,35.09,134.99,35.11,135.01,14",
   ]);
-  map.dragPan.isActive = () => true;
   update({ range: STATION, follows: false });
   expect(map.fitBounds).toHaveBeenCalledTimes(1);
   expect(onMove).toHaveBeenLastCalledWith(null);

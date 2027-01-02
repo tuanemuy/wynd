@@ -78,7 +78,10 @@ export function Explore({
     if (next === search.range) setFitRequest((request) => request + 1);
     onChange({ range: next, place });
   };
-  const firstRange = useFirstRange(range === null, goTo);
+  // A move of the map ends the search for the first range, and leads to one.
+  const [tookOver, setTookOver] = useState(false);
+  if (tookOver && range !== null) setTookOver(false);
+  const firstRange = useFirstRange(range === null && !tookOver, goTo);
   const visit = useVisit(range);
 
   useEffect(() => {
@@ -185,6 +188,10 @@ export function Explore({
           viewSwitch={viewSwitch}
           toast={toast}
           fitRequest={fitRequest}
+          visit={visit}
+          onMoveStart={() => {
+            if (range === null) setTookOver(true);
+          }}
           onRangeMove={(shown) =>
             onChange({ range: formatRange(shown), place: undefined })
           }
