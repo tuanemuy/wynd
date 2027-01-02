@@ -177,6 +177,7 @@ export function PrivacyPolicy() {
           </div>
         </dl>
       </Section>
+      <p className="mt-6">制定日：2027年1月2日</p>
     </div>
   );
 }
