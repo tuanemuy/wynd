@@ -107,6 +107,9 @@ export const formatRange = ({ center, bounds, zoom }: Range): string =>
 
 const isWithin = (value: number, limit: number) => Math.abs(value) <= limit;
 
+export const isLocation = ({ lat, lng }: Location): boolean =>
+  isWithin(lat, 90) && isWithin(lng, 180);
+
 /** Reads what `formatRange` wrote. `null` for anything else. */
 export function parseRange(raw: unknown): Range | null {
   if (typeof raw !== "string") return null;

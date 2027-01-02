@@ -11,7 +11,12 @@ import { PMTiles, Protocol, ResolvedValueCache } from "pmtiles";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { LocationDot } from "../LocationDot";
 import { MapMarker } from "../MapMarker";
-import { MapContext, type MapHandle } from "../mapHandle";
+import {
+  isByPerson,
+  MapContext,
+  type MapHandle,
+  type MoveEvent,
+} from "../mapHandle";
 import { formatRange, type Location, type Range, rangeShown } from "../range";
 import { mapStyle, TILES_SOURCE } from "./style";
 
@@ -102,11 +107,6 @@ function fit(
     });
   }
 }
-
-type MoveEvent = Readonly<{ originalEvent?: unknown; byPerson?: true }>;
-
-const isByPerson = ({ originalEvent, byPerson }: MoveEvent): boolean =>
-  Boolean(originalEvent ?? byPerson);
 
 /** Throws where the browser cannot draw it. */
 function createMap(container: HTMLElement, interactive: boolean): MapLibreMap {

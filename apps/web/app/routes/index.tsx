@@ -59,7 +59,15 @@ const findDestinations = createServerFn({ method: "GET" })
     const { container, module } = await loadServerDeps(
       () => import("@repo/core/application/store/searchDestinations"),
     );
-    return module.searchDestinations({ container, input: data });
+    const { GeoPoint } = await import("@repo/core/domain/shared/geo");
+    const near = data.near && GeoPoint.create(data.near);
+    if (near?.ok === false) {
+      throw new Error("The schema accepted an invalid location");
+    }
+    return module.searchDestinations({
+      container,
+      input: { query: data.query, near: near?.value ?? null },
+    });
   });
 
 export const Route = createFileRoute("/")({
@@ -116,7 +124,7 @@ function ExplorePage() {
           })
         }
         findStores={(request) => loadNearbyStores({ data: request })}
-        findDestinations={(query) => findDestinations({ data: { query } })}
+        findDestinations={(request) => findDestinations({ data: request })}
       />
     </Screen>
   );

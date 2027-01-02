@@ -1,4 +1,5 @@
 import { env } from "cloudflare:test";
+import type { GeoPoint } from "@repo/core/domain/shared/geo";
 import type { StoreId } from "@repo/core/domain/shared/id";
 import type { Store } from "@repo/core/domain/store/entity";
 import type { Category } from "@repo/core/domain/store/valueObject";
@@ -614,8 +615,8 @@ describe("StoreRepository", () => {
 const named = (n: number, name: string, publication = LISTED) =>
   add(publishedStore(n, name, {}, publication));
 
-const search = async (query: string, limit = 20) =>
-  numbers(await stores.searchListedByName(query, limit));
+const search = async (query: string, near: GeoPoint | null = null) =>
+  numbers(await stores.searchListedByName(query, near, 20));
 
 const addNumbered = async (count: number) => {
   for (let n = 1; n <= count; n++) {
@@ -667,7 +668,7 @@ describe("StoreRepository.searchListedByName", () => {
   it("TC-ports-storeRepository-56 finds a single store", async () => {
     const luna = await named(1, "Luna");
     await named(2, "Sol");
-    expect(await stores.searchListedByName("Luna", 20)).toEqual([luna]);
+    expect(await stores.searchListedByName("Luna", null, 20)).toEqual([luna]);
   });
 
   it("TC-ports-storeRepository-57 finds as many as the limit", async () => {
@@ -697,9 +698,43 @@ describe("StoreRepository.searchListedByName", () => {
 
   it("TC-ports-storeRepository-94 refuses a limit over 20", async () => {
     await named(1, "Luna");
-    await expect(stores.searchListedByName("Luna", 21)).rejects.toThrow(
+    await expect(stores.searchListedByName("Luna", null, 21)).rejects.toThrow(
       "limit",
     );
+  });
+
+  const placed = (n: number, name: string, lat: number, address?: string) =>
+    add(publishedStore(n, name, { place: place(lat, 139, address) }));
+
+  it("TC-ports-storeRepository-110 puts the near ones first among equal fits", async () => {
+    await placed(1, "Luna A", 36);
+    await placed(2, "Cafe Luna", 35);
+    await placed(3, "Luna B", 35.1);
+    await placed(4, "Luna", 37);
+    await placed(5, "Bar Luna", 35.2);
+    expect(await search("Luna", point(35, 139))).toEqual([4, 3, 1, 2, 5]);
+  });
+
+  it("TC-ports-storeRepository-111 orders by name, then by id, at the same distance", async () => {
+    await placed(3, "Luna A", 35);
+    await placed(1, "Luna B", 35);
+    await placed(2, "Luna A", 35);
+    expect(await search("Luna", point(35.5, 139))).toEqual([2, 3, 1]);
+  });
+
+  it("TC-ports-storeRepository-112 finds what every part of the query fits, by the name or the address", async () => {
+    await placed(1, "カフェ ルナ", 35, "東京都台東区谷中1-2");
+    await placed(2, "カフェ ルナ", 35, "群馬県高崎市本町1");
+    await placed(3, "本町珈琲", 35, "群馬県高崎市本町1");
+    expect(await search("高崎 ルナ")).toEqual([2]);
+    expect(await search("ルナ　カフェ")).toEqual([1, 2]);
+    expect(await search("カフェ ルナ 大阪")).toEqual([]);
+  });
+
+  it("TC-ports-storeRepository-113 does not find a store by its address alone", async () => {
+    await placed(1, "Luna", 35, "群馬県高崎市本町1");
+    expect(await search("高崎")).toEqual([]);
+    expect(await search("高崎 本町")).toEqual([]);
   });
 
   it("finds a store by its new name only", async () => {

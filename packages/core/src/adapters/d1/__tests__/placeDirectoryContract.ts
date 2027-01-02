@@ -27,26 +27,46 @@ type Setup = Readonly<{
 
 const SHIBUYA_WARD: LocationCandidate = {
   label: "渋谷区",
-  kind: "area",
+  kind: "municipality",
+  area: "東京都",
   location: point(35.664, 139.6982),
+  radiusMeters: 2456,
 };
 const SHIBUYA_STATION: LocationCandidate = {
   label: "渋谷駅",
   kind: "station",
+  area: "東京都渋谷区",
   location: point(35.658, 139.7016),
+  radiusMeters: 1000,
 };
 const DAIKANYAMA: LocationCandidate = {
   label: "代官山駅",
   kind: "station",
+  area: "東京都渋谷区",
   location: point(35.648, 139.7032),
+  radiusMeters: 1000,
 };
 
 const inShinjuku = (count: number): LocationCandidate[] =>
   Array.from({ length: count }, (_, i) => ({
     label: `新宿${i + 1}丁目`,
     kind: "area",
+    area: "東京都新宿区",
     location: point(35.69, 139.7 + i / 1000),
+    radiusMeters: 1000,
   }));
+
+const TAKASAKI = point(36.3216, 139.0124);
+const OSAKA = point(34.7024, 135.4959);
+const located = (
+  kind: LocationCandidate["kind"],
+  area: string,
+  label: string,
+  location: GeoPoint,
+): LocationCandidate => ({ kind, area, label, location, radiusMeters: 1000 });
+/** `meters` to the north of Takasaki, give or take a few. */
+const north = (meters: number) =>
+  point(TAKASAKI.lat + meters / 111_195, TAKASAKI.lng);
 
 const matchOf = (
   id: string,
@@ -102,7 +122,7 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       SHIBUYA_WARD,
       ...inShinjuku(stored),
     ]);
-    return unwrap(await directory.searchLocations("新宿", limit)).length;
+    return unwrap(await directory.searchLocations("新宿", null, limit)).length;
   };
 
   const lookUp = async (
@@ -263,7 +283,7 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
         SHIBUYA_STATION,
         DAIKANYAMA,
       ]);
-      const found = unwrap(await directory.searchLocations("渋谷", 10));
+      const found = unwrap(await directory.searchLocations("渋谷", null, 10));
       expect(found).toHaveLength(2);
       expect(found).toEqual(
         expect.arrayContaining([SHIBUYA_WARD, SHIBUYA_STATION]),
@@ -272,7 +292,7 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
 
     it("TC-ports-placeDirectory-15 finds nothing", async () => {
       const directory = await setup.holding([SHIBUYA_WARD]);
-      expect(await directory.searchLocations("zzqqxx", 10)).toEqual({
+      expect(await directory.searchLocations("zzqqxx", null, 10)).toEqual({
         ok: true,
         value: [],
       });
@@ -280,7 +300,7 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
 
     it("TC-ports-placeDirectory-16 finds a single station", async () => {
       const directory = await setup.holding([SHIBUYA_WARD, DAIKANYAMA]);
-      expect(await directory.searchLocations("代官山", 10)).toEqual({
+      expect(await directory.searchLocations("代官山", null, 10)).toEqual({
         ok: true,
         value: [DAIKANYAMA],
       });
@@ -299,13 +319,13 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
     });
 
     it("TC-ports-placeDirectory-20 is unavailable when it cannot be reached", async () => {
-      expect(await setup.unreachable().searchLocations("渋谷", 5)).toEqual(
-        failure("DirectoryUnavailable"),
-      );
+      expect(
+        await setup.unreachable().searchLocations("渋谷", null, 5),
+      ).toEqual(failure("DirectoryUnavailable"));
     });
 
     it("TC-ports-placeDirectory-21 is unavailable when it refuses", async () => {
-      expect(await setup.refusing().searchLocations("渋谷", 5)).toEqual(
+      expect(await setup.refusing().searchLocations("渋谷", null, 5)).toEqual(
         failure("DirectoryUnavailable"),
       );
     });
@@ -443,12 +463,125 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
 
     it("TC-ports-placeDirectory-30 refuses a limit over 10", async () => {
       const directory = await setup.holding([SHIBUYA_WARD]);
-      await expect(directory.searchLocations("渋谷", 11)).rejects.toThrow();
+      await expect(
+        directory.searchLocations("渋谷", null, 11),
+      ).rejects.toThrow();
+    });
+
+    const found = async (
+      locations: readonly LocationCandidate[],
+      query: string,
+      near: GeoPoint | null = null,
+    ) => {
+      const directory = await setup.holding(locations);
+      return unwrap(await directory.searchLocations(query, near, 10)).map(
+        ({ area, label }) => `${area}${label}`,
+      );
+    };
+    const HONCHO = ["群馬県高崎市", "大阪府大阪市"].map((area) =>
+      located("area", area, "本町", area.includes("高崎") ? TAKASAKI : OSAKA),
+    );
+
+    it("TC-ports-placeDirectory-38 puts the one that is the query first, then those that start with it", async () => {
+      const at = (label: string) =>
+        located("area", "京都府京都市", label, TAKASAKI);
+      expect(
+        await found([at("東町三条"), at("三条通"), at("三条")], "三条"),
+      ).toEqual([
+        "京都府京都市三条",
+        "京都府京都市三条通",
+        "京都府京都市東町三条",
+      ]);
+    });
+
+    it("TC-ports-placeDirectory-39 takes a name without its last part for the same", async () => {
+      const locations = [
+        located("area", "千葉県佐倉市", "高崎", TAKASAKI),
+        located("station", "群馬県高崎市", "高崎駅", TAKASAKI),
+        located("municipality", "群馬県", "高崎市", TAKASAKI),
+        located("area", "愛知県豊田市", "高崎町", TAKASAKI),
+      ];
+      expect(await found(locations, "高崎", TAKASAKI)).toEqual([
+        "群馬県高崎市",
+        "群馬県高崎市高崎駅",
+        "千葉県佐倉市高崎",
+        "愛知県豊田市高崎町",
+      ]);
+    });
+
+    it("TC-ports-placeDirectory-40 orders by the kind and by what is near", async () => {
+      const locations = [
+        located("area", "遠", "本町", north(30_100)),
+        located("station", "遠", "本町駅", north(30_050)),
+        located("area", "近", "本町", north(29_950)),
+        located("area", "隣", "本町", TAKASAKI),
+        located("station", "近", "本町駅", north(29_900)),
+        located("municipality", "遠", "本町市", OSAKA),
+        located("prefecture", "", "本町県", TAKASAKI),
+      ];
+      expect(await found(locations, "本町", TAKASAKI)).toEqual([
+        "本町県",
+        "遠本町市",
+        "近本町駅",
+        "隣本町",
+        "近本町",
+        "遠本町駅",
+        "遠本町",
+      ]);
+    });
+
+    it("TC-ports-placeDirectory-41 orders by the kind alone without a place to be near to", async () => {
+      const locations = [
+        located("area", "群馬県高崎市", "本町", TAKASAKI),
+        located("station", "大阪府大阪市", "本町駅", OSAKA),
+        located("municipality", "三重県", "本町市", OSAKA),
+      ];
+      expect(await found(locations, "本町")).toEqual([
+        "三重県本町市",
+        "大阪府大阪市本町駅",
+        "群馬県高崎市本町",
+      ]);
+    });
+
+    it.each([
+      "高崎 本町",
+      "本町　高崎市",
+      "群馬 高崎 本町",
+    ])("TC-ports-placeDirectory-42 finds what every part of %j fits", async (query) => {
+      expect(await found(HONCHO, query)).toEqual(["群馬県高崎市本町"]);
+    });
+
+    it("TC-ports-placeDirectory-43 does not list what is only in a place of the name", async () => {
+      const CITY = located("municipality", "群馬県", "高崎市", TAKASAKI);
+      expect(await found([...HONCHO, CITY], "高崎市")).toEqual([
+        "群馬県高崎市",
+      ]);
+      expect(await found(HONCHO, "群馬県 高崎市")).toEqual([]);
+    });
+
+    it.each([
+      "高崎市本町",
+      "群馬県高崎市本町",
+      "高崎本町",
+    ])("TC-ports-placeDirectory-44 finds %j, written as in an address", async (query) => {
+      const other = located("area", "群馬県高崎市", "本町通", TAKASAKI);
+      expect(await found([other, ...HONCHO], query)).toEqual([
+        "群馬県高崎市本町",
+        "群馬県高崎市本町通",
+      ]);
+    });
+
+    it("TC-ports-placeDirectory-45 does not take a part of a name for an address", async () => {
+      const FUCHU = located("municipality", "東京都", "府中市", TAKASAKI);
+      expect(await found([FUCHU], "京都府")).toEqual([]);
+      expect(await found([FUCHU], "東京都府中")).toEqual(["東京都府中市"]);
     });
 
     it.each([0, 1.5])("refuses a limit of %s", async (limit) => {
       const directory = await setup.holding([SHIBUYA_WARD]);
-      await expect(directory.searchLocations("渋谷", limit)).rejects.toThrow();
+      await expect(
+        directory.searchLocations("渋谷", null, limit),
+      ).rejects.toThrow();
     });
   });
 }

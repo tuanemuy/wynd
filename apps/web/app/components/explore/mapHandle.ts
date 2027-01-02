@@ -32,3 +32,8 @@ export function useCamera(read: (map: MapLibreMap) => number): number {
 
 /** The data of an event that moves the map as the person asked for. */
 export const BY_PERSON = { byPerson: true } as const;
+
+export type MoveEvent = Readonly<{ originalEvent?: unknown; byPerson?: true }>;
+
+export const isByPerson = ({ originalEvent, byPerson }: MoveEvent): boolean =>
+  Boolean(originalEvent ?? byPerson);

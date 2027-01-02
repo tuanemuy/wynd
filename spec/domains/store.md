@@ -353,7 +353,7 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
 | `findByOwner` | `owner: OwnerIdentity` | `PublishedStore \| null` |
 | `listMergedInto` | `id: StoreId` | `StoreId[]` |
 | `listListedInBounds` | `bounds: GeoBounds`, `center: GeoPoint`, `categories: Category[] \| null`, `limit: number` | `{ stores: PublishedStore[]; hasMore: boolean }` |
-| `searchListedByName` | `query: string`, `limit: number` | `PublishedStore[]` |
+| `searchListedByName` | `query: string`, `near: GeoPoint \| null`, `limit: number` | `PublishedStore[]` |
 | `searchForAdmin` | `query: string`, `limit: number` | `LiveStore[]` |
 | `listReviewQueue` | `cursor: string \| null`, `limit: number` | `{ stores: LiveStore[]; nextCursor: string \| null }` |
 | `isImageReferenced` | `key: ImageKey` | `boolean` |
@@ -385,7 +385,7 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
   - リンクの比べ方: 正規化した `query` を、リンクの `key` と比べる（`key` は大文字を持たない）
   - `findByLinkKey`: その `key` のリンクを持つ店
   - `listListedInBounds`: `Store.isExplorable` を満たす店のうち、`place.location` が `bounds` の中（境界上を含む）にあり、`categories` が `null` でなければそのどれかのカテゴリーの店。`center` からの大圏距離の近い順、同じ距離は `id` の順。`limit` 件まで（1〜500）。条件に合う店がほかにもあれば `hasMore: true`
-  - `searchListedByName`: `Store.isExplorable` を満たす店のうち、店名が `query` を含む店。店名が `query` で始まる店を先、残りを後にし、それぞれの中は店名の順、同じなら `id` の順。`limit` は 1〜20
+  - `searchListedByName`: `Store.isExplorable` を満たす店のうち、`query` を空白で区切ったどの語も店名か住所に含み、1 つ以上の語を店名に含む店。店名が `query` と同じ店、`query` で始まる店、残りの順に並べる。それぞれの中は、`near` があれば大圏距離の近い順、次に店名の順、同じなら `id` の順。`limit` は 1〜20
   - `searchForAdmin`: まとめた店以外で、店名が `query` を含むか、リンクの `key` が `query` を含む店。並びは店名の順で、店名のない店は最後、同じなら `id` の順。`limit` は 1〜50
   - `listReviewQueue`: `Store.isInReviewQueue` を満たす店。`createdAt` の古い順、同じなら `id` の順。`limit` は 1〜100。`nextCursor` を渡すと続きを返し、続きがなければ `null`。カーソルは最後に返した店の（`createdAt`, `id`）を持ち、続きはそれより後ろから返す（間に条件から外れた店があっても、残りを飛ばさない）
   - `findByPlaceRef`: まとめた店以外で、`placeRef` がその値の店。状態は問わない。複数あれば `createdAt` の古い店、同じなら `id` の順で最初の店
@@ -419,15 +419,18 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
 | --- | --- | --- |
 | `lookup` | `hint: { name: string \| null; address: string \| null; text: string \| null; near: GeoPoint \| null }` | `Result<PlaceMatch \| null, DirectoryUnavailable>` |
 | `geocode` | `address: Address` | `Result<GeoPoint \| null, DirectoryUnavailable>` |
-| `searchLocations` | `query: string`, `limit: number` | `Result<LocationCandidate[], DirectoryUnavailable>` |
+| `searchLocations` | `query: string`, `near: GeoPoint \| null`, `limit: number` | `Result<LocationCandidate[], DirectoryUnavailable>` |
 | `searchArea` | `area: Circle`, `pageToken: string \| null` | `Result<{ places: PlaceMatch[]; nextPageToken: string \| null }, DirectoryUnavailable>` |
 | `addressNear` | `point: GeoPoint` | `Result<Address \| null, DirectoryUnavailable>` |
 
 - `PlaceMatch = { placeRef: PlaceRef; name: StoreName; place: Place; categoryHint: Category | null; links: string[] }`。`links` は場所に登録されたサイトやSNSのURL。`categoryHint` は、場所の種類に当たるカテゴリーがなければ `null`（`"other"` にしない）
-- `LocationCandidate = { label: string; kind: "area" | "station"; location: GeoPoint }`
+- `LocationCandidate = { label: string; kind: "prefecture" | "municipality" | "area" | "station"; area: string; location: GeoPoint; radiusMeters: number }`。`area` の種類は町など市区町村の中の地名。項目の `area` は、それがある都道府県・郡・市区町村を大きい順に続けた名前で、都道府県とわからないときは空。`radiusMeters` は `location` を中心にそのおおよそが入る円の半径で、町と駅は 1000
 - `lookup`: 手がかりに合う場所を、確かなものが 1 つあるときだけ返す。確かでなければ `null`。`name` と `address` がどちらも `null` なら `null`
 - `geocode`: 住所の位置。漢数字と算用数字、「丁目」と「-」、都道府県の有無だけが違う住所は、同じ住所とみなす。番地の後の建物・階・部屋は使わない。見つからなければ `null`
-- `searchLocations`: 地名と駅を `limit` 件まで（1〜10）。並びは検索サービスの順で、契約は並びを定めない
+- `searchLocations`: 地名と駅を `limit` 件まで（1〜10）
+  - 合うもの: `query` を空白で区切ったどの語も、名前か `area` に合い、1 つ以上の語が名前に合うもの。語は、名前か `area` に含まれるとき（読みがわかればその読みでも）と、`area` の途中の区切りから名前まで続けた形に含まれるときに合う。続けた形では、`area` の最後の 1 文字を省ける（「高崎市本町」「高崎本町」）。続けた形で合う語は、名前に合う語として数える
+  - 合い方の順: 名前と同じもの、名前が語で始まるもの、残り。複数の語では、最もよく合う語で決める。町以外で「市」「県」「駅」などの末尾だけを省いた語と、続けた形で名前の最後まで合う語は、名前と同じものとして扱う。続けた形で名前の途中まで合う語は、名前が語で始まるものとして扱う
+  - 同じ合い方の中の順: 都道府県と市区町村、`near` から 30km 以内の駅、30km 以内の町、それより遠い駅、遠い町。それぞれの中は `near` からの近い順。`near` が `null` なら、都道府県と市区町村、駅、町の順
 - `searchArea`: `area` の中の場所を、1 回に最大 20 件。続きがあれば `nextPageToken`。トークンは発行から 5 分以上使える。使えなくなったトークンを渡すと `DirectoryUnavailable`
 - `addressNear`: `point` から大圏距離で 1km 以内の、最も近い住所。なければ `null`
 - 届かない・制限で断られたときは `DirectoryUnavailable`

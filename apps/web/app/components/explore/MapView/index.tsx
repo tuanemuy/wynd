@@ -50,6 +50,8 @@ export function MapView({
   toast,
   fitRequest,
   visit,
+  selectedId,
+  onSelect,
   onMoveStart,
   onRangeMove,
   onLocateStart,
@@ -67,6 +69,9 @@ export function MapView({
   fitRequest: number;
   /** Counts the places that the app led the map to. */
   visit: number;
+  /** The store whose card is shown. */
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
   /** The person starts to move the map. */
   onMoveStart: () => void;
   /** The person moved the map to this range. */
@@ -81,7 +86,6 @@ export function MapView({
   const location = useCurrentLocation();
   const [handle, setHandle] = useState<MapHandle | null>(null);
   const [moves, setMoves] = useState(0);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
   const slot = () => {
@@ -103,7 +107,8 @@ export function MapView({
                       stores={result.stores.map(pinOf)}
                       margin={PIN_MARGIN}
                       selectedId={selectedId}
-                      onSelect={setSelectedId}
+                      fitRequest={fitRequest}
+                      onSelect={onSelect}
                       bottomOf={() =>
                         bottom.current?.getBoundingClientRect().top ?? 0
                       }
@@ -138,7 +143,7 @@ export function MapView({
             onMoveStart();
           }}
           onRangeMove={onRangeMove}
-          onTap={() => setSelectedId(null)}
+          onTap={() => onSelect(null)}
           onFail={onFail}
         />
         {shown.range === null ? null : (

@@ -1,0 +1,46 @@
+# 根拠
+
+「実データ」は、Overture Maps 2026-12-16.0 の日本全体から `scripts/overture/locations.sql` で作った139,383行。
+
+| AC | 満たす箇所 | 確かめた結果 |
+| --- | --- | --- |
+| AC1 | `placeDirectory.ts` の `search`、`storeRepository.ts` の `searchListedByName` | `TC-ports-placeDirectory-38`・`40`・`41`、`TC-ports-storeRepository-110`・`111`、`TC-store-searchDestinations-05`。実データで、高崎からの「本町」の1件目が高崎市の本町 |
+| AC2 | `searchTerms.ts`、`fitOf` | `TC-ports-placeDirectory-42`・`43`、`TC-ports-storeRepository-112`・`113`、`searches for a query of many parts`。実データで「高崎 本町」「本町 高崎」は高崎市の本町だけ、「高崎市」は高崎市だけ |
+| AC3 | `fitOf` の `leads` | `TC-ports-placeDirectory-44`・`45`。実データで4つの語とも1件 |
+| AC4 | `SearchPanel` の `caption`、`locations.sql` | `SearchPanel.test.tsx` の `tells where a … is`。実データで「府中駅」は東京都府中市・京都府宮津市・徳島県徳島市・広島県府中市、「尼崎駅」は尼崎市潮江・尼崎市神田中通。名前と2行目がどちらも同じ駅は0組 |
+| AC5 | `fitOf` の `isSame` | `TC-ports-placeDirectory-39`、`finds a location by the reading of …`。実データで「高崎」「たかさき」とも、高崎・東京のどちらからも高崎市、高崎駅の順 |
+| AC6 | `locations.sql` | 実データで「群馬」「ぐんま」「群馬県」の1件目が群馬県。都道府県は47行で、すべて読みを持つ |
+| AC7 | `Explore` の `goTo`、`StorePins` | `StorePins.test.tsx`。E2E `a store is selected with its card on a …px high map`、`a store of the chosen categories keeps them …`。画面の観測 |
+| AC8 | `Explore` の `goTo` | `Explore.test.tsx` の `with the categories …`。AC7のE2E |
+| AC9 | `Explore` の `onChoose` | `Explore.test.tsx` の `goes to a range that shows …`。E2E `a municipality and a prefecture get a wider range …` |
+| AC10 | `locations.sql`、`Explore` の `onChoose` | AC9と同じテスト。実データで渋谷区2,456m、高崎市8,209m、群馬県35,500m。画面の観測 |
+| AC11 | `schema.ts` の既定値 | `serves the rows from before they had an area` |
+| AC12 | `spec/`、`docs/runtime_cloudflare.md` | 差分。`pnpm check:testcases` |
+
+## 変異
+
+`placeDirectory.ts`・`searchTerms.ts`・`storeRepository.ts`・`locationData.ts`・`Explore`・`StorePins`・`SearchPanel` の条件反転・境界±1・ガード削除を38件入れ、すべてで上のテストのどれかが赤くなった。
+
+## 変更が届く箇所
+
+| 箇所 | 確かめ方 |
+| --- | --- |
+| `StorePins` を使う `SavesMap` | `fitRequest` を渡さない。`components/saves/__tests__`、`e2e/bookmark` |
+| `isByPerson` を使う `map/index.tsx` | 移しただけ。`MapCanvas.test.tsx` |
+| `rangeAround` を使う `SavesMap`・`Surveys`・`useFirstRange` | 変えていない |
+| `goTo` を使う現在地と最初の範囲 | `useFirstRange.test.tsx`、`e2e/explore/nearby.spec.ts`・`map.spec.ts` |
+| `place` を作る `fixtures.ts` を使うテスト | 住所の既定値は同じ。`pnpm test:integration` |
+| `locationStatements` を使う `dataSql.ts` と `db:seed` | 実データの取り込み、E2Eの準備 |
+
+## 画面の観測
+
+ビルドしたWorkerを `wrangler dev` で動かし、種データの店と実データの地名を入れて、幅375・390・768・1280、高さ851で見た。比べた既存画面は、店の候補の行と、ピンを押して出したカード。
+
+| 観測 | 期待 | 実際 |
+| --- | --- | --- |
+| 高崎の近くで「本町」 | 高崎市の本町が先頭で、2行目に「地名 · 群馬県高崎市」 | 期待どおり |
+| 「府中駅」 | 4件の2行目が違う | 期待どおり |
+| 「たかさき」 | 高崎市、高崎駅の順 | 期待どおり |
+| 高崎市、群馬県、渋谷区を選ぶ | 緯度の幅が16.4km、71.0km、4.9km | 期待どおり |
+| 「お酒」でしぼり込んだまま「中京区 レコード」から六角レコードを選ぶ | しぼり込みが外れ、ピンとカードが出て、ピンが隠れない | 期待どおり |
+| 続けて京都駅を選ぶ | カードが消え、1kmの範囲になる | 期待どおり |

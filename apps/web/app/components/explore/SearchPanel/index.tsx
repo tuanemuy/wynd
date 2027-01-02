@@ -2,6 +2,8 @@
 
 import type { SearchDestinationsResult } from "@repo/core/application/store/searchDestinations";
 import { placeNameOf } from "@repo/core/area";
+import type { StoreId } from "@repo/core/domain/shared/id";
+import type { Category } from "@repo/core/domain/store/valueObject";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { summaryOf } from "@/components/store/category";
 import { buttonClass } from "@/components/ui/Button";
@@ -21,7 +23,13 @@ import { MAX_QUERY_LENGTH } from "../schema";
 
 const TYPING_PAUSE_MS = 250;
 
-export type Destination = Readonly<{ name: string; location: Location }>;
+export type Destination = Readonly<{
+  name: string;
+  location: Location;
+  /** Of what is to be shown around the location. Absent for a store. */
+  radiusMeters?: number;
+  store?: Readonly<{ id: StoreId; category: Category }>;
+}>;
 
 type Props = Readonly<{
   search: (query: string) => Promise<SearchDestinationsResult>;
@@ -141,7 +149,12 @@ function Search({ search, onChoose, onClose }: Props) {
   );
 }
 
-const KIND_LABELS = { area: "地名", station: "駅" } as const;
+const KIND_LABELS = {
+  prefecture: "地名",
+  municipality: "地名",
+  area: "地名",
+  station: "駅",
+} as const;
 
 function Candidates({
   found: { locations, stores },
@@ -178,15 +191,17 @@ function Candidates({
       )}
       {found?.length ? (
         <Section title="Areas & stations">
-          {found.map(({ kind, label, location }, index) => (
+          {found.map(({ kind, label, area, location, radiusMeters }, index) => (
             // The same name can stand for several places.
             // biome-ignore lint/suspicious/noArrayIndexKey: the rows have no state
             <li key={index}>
               <OptionRow
                 icon={LocationIcon}
                 title={label}
-                caption={KIND_LABELS[kind]}
-                onSelect={() => onChoose({ name: label, location })}
+                caption={[KIND_LABELS[kind], area].filter(Boolean).join(" · ")}
+                onSelect={() =>
+                  onChoose({ name: label, location, radiusMeters })
+                }
               />
             </li>
           ))}
@@ -200,7 +215,9 @@ function Candidates({
                 icon={ShopIcon}
                 title={name}
                 caption={summaryOf(category, placeNameOf(address))}
-                onSelect={() => onChoose({ name, location })}
+                onSelect={() =>
+                  onChoose({ name, location, store: { id, category } })
+                }
               />
             </li>
           ))}

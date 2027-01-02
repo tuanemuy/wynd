@@ -132,8 +132,12 @@ export const bounds = (
   east: number,
 ) => unwrap(GeoBounds.create({ south, west, north, east }));
 
-export const place = (lat = 35.664, lng = 139.699): Place => ({
-  address: unwrap(Address.parse("東京都渋谷区1-2-3")),
+export const place = (
+  lat = 35.664,
+  lng = 139.699,
+  address = "東京都渋谷区1-2-3",
+): Place => ({
+  address: unwrap(Address.parse(address)),
   location: point(lat, lng),
 });
 

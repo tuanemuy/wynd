@@ -3,40 +3,53 @@ import {
   quoted,
   replaceStatements,
 } from "@repo/core/adapters/d1/loadStatements";
+import { LOCATION_KINDS } from "@repo/core/domain/store/ports/placeDirectory";
 import { toSearchText } from "@repo/core/lib/searchText";
 
-const HEADER = "kind,label,reading,lat,lng";
+const HEADER = "kind,label,reading,area,area_reading,lat,lng,radius";
+/** More than any prefecture needs. */
+const MAX_RADIUS_METERS = 200_000;
 const COLUMNS = [
   "id",
   "kind",
   "label",
+  "area",
   "search_label",
   "search_reading",
+  "search_area",
+  "search_area_reading",
   "lat",
   "lng",
+  "radius_meters",
 ];
 
 function toValues(line: string, number: number): string {
-  const [kind, label, reading = "", lat, lng, ...rest] = line.split(",");
-  const [latitude, longitude] = [
-    Number(lat || Number.NaN),
-    Number(lng || Number.NaN),
-  ];
+  const [kind, label, reading, area, areaReading, ...numbers] = line.split(",");
+  const [lat, lng, radius, ...rest] = numbers.map((text) =>
+    Number(text || Number.NaN),
+  );
   if (
-    (kind !== "area" && kind !== "station") ||
+    !LOCATION_KINDS.some((known) => known === kind) ||
     !label?.trim() ||
-    !(Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) ||
+    !(Math.abs(lat ?? Number.NaN) <= 90) ||
+    !(Math.abs(lng ?? Number.NaN) <= 180) ||
+    !(Number.isInteger(radius) && Number(radius) >= 1) ||
+    Number(radius) > MAX_RADIUS_METERS ||
     rest.length > 0
   ) {
     throw new Error(`Line ${number} is not a location: ${line}`);
   }
-  const texts = [kind, label, toSearchText(label), toSearchText(reading)];
-  return `(${[number - 1, ...texts.map(quoted), latitude, longitude].join(", ")})`;
+  const searched = [label, reading, area, areaReading].map((text = "") =>
+    toSearchText(text),
+  );
+  const texts = [kind ?? "", label, area ?? "", ...searched].map(quoted);
+  return `(${[number - 1, ...texts, lat, lng, radius].join(", ")})`;
 }
 
 /**
  * The SQL that replaces all locations with those of the lines of a CSV without
- * quotes, `kind,label,reading,lat,lng`. Among equal matches the first line comes first.
+ * quotes, with the columns of `HEADER`. Among equal matches the first line comes
+ * first.
  */
 export function* locationStatements(csv: Iterable<string>): Generator<string> {
   yield* replaceStatements("locations", COLUMNS, locationRows(csv));

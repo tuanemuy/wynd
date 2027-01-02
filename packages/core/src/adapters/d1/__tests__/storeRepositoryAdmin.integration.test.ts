@@ -205,7 +205,7 @@ describe("StoreRepository.searchForAdmin", () => {
       publishedStore(3, "ルナ Luna"),
       publishedStore(4, "るな Luna"),
     );
-    expect(numbers(await stores.searchListedByName("luna", 20))).toEqual([
+    expect(numbers(await stores.searchListedByName("luna", null, 20))).toEqual([
       2, 1, 3, 4,
     ]);
   });

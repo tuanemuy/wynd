@@ -17,14 +17,14 @@
 | TC-ports-placeDirectory-11 | 住所 "存在しない県存在しない市" が検索サービスで見つからない | `geocode("存在しない県存在しない市")` | ok で null を返す |
 | TC-ports-placeDirectory-12 | 検索サービスに届かない | `geocode("東京都渋谷区神南1-1-1")` | `DirectoryUnavailable` を返す |
 | TC-ports-placeDirectory-13 | 検索サービスが制限で検索を断る | `geocode("東京都渋谷区神南1-1-1")` | `DirectoryUnavailable` を返す |
-| TC-ports-placeDirectory-14 | "渋谷" に合う地名（渋谷区、(35.6640, 139.6982)）と駅（渋谷駅、(35.6580, 139.7016)）の 2 件だけがある | `searchLocations("渋谷", 10)` | ok で 2 件を返す。`kind: "area"` の候補（`label` 渋谷区、その位置）と `kind: "station"` の候補（`label` 渋谷駅、その位置）を含む |
-| TC-ports-placeDirectory-15 | "zzqqxx" に合う地名・駅がない | `searchLocations("zzqqxx", 10)` | ok で `[]` を返す |
-| TC-ports-placeDirectory-16 | "代官山" に合う地名・駅が 1 件だけある | `searchLocations("代官山", 10)` | ok で 1 件を返す |
-| TC-ports-placeDirectory-17 | "新宿" に合う地名・駅がちょうど 10 件ある | `searchLocations("新宿", 10)` | ok で 10 件を返す |
-| TC-ports-placeDirectory-18 | "新宿" に合う地名・駅が 11 件以上ある | `searchLocations("新宿", 10)` | ok で 10 件を返す |
-| TC-ports-placeDirectory-19 | "新宿" に合う地名・駅が 11 件以上ある | `searchLocations("新宿", 5)` | ok で 5 件を返す |
-| TC-ports-placeDirectory-20 | 検索サービスに届かない | `searchLocations("渋谷", 5)` | `DirectoryUnavailable` を返す |
-| TC-ports-placeDirectory-21 | 検索サービスが制限で検索を断る | `searchLocations("渋谷", 5)` | `DirectoryUnavailable` を返す |
+| TC-ports-placeDirectory-14 | "渋谷" に合う市区町村（渋谷区、東京都、(35.6640, 139.6982)、半径 2456）と駅（渋谷駅、東京都渋谷区、(35.6580, 139.7016)、半径 1000）の 2 件だけがある | `searchLocations("渋谷", null, 10)` | ok で 2 件を返す。`kind: "municipality"` の候補（`label` 渋谷区）と `kind: "station"` の候補（`label` 渋谷駅）を含み、どちらも `area`・位置・`radiusMeters` がその値 |
+| TC-ports-placeDirectory-15 | "zzqqxx" に合う地名・駅がない | `searchLocations("zzqqxx", null, 10)` | ok で `[]` を返す |
+| TC-ports-placeDirectory-16 | "代官山" に合う地名・駅が 1 件だけある | `searchLocations("代官山", null, 10)` | ok で 1 件を返す |
+| TC-ports-placeDirectory-17 | "新宿" に合う地名・駅がちょうど 10 件ある | `searchLocations("新宿", null, 10)` | ok で 10 件を返す |
+| TC-ports-placeDirectory-18 | "新宿" に合う地名・駅が 11 件以上ある | `searchLocations("新宿", null, 10)` | ok で 10 件を返す |
+| TC-ports-placeDirectory-19 | "新宿" に合う地名・駅が 11 件以上ある | `searchLocations("新宿", null, 5)` | ok で 5 件を返す |
+| TC-ports-placeDirectory-20 | 検索サービスに届かない | `searchLocations("渋谷", null, 5)` | `DirectoryUnavailable` を返す |
+| TC-ports-placeDirectory-21 | 検索サービスが制限で検索を断る | `searchLocations("渋谷", null, 5)` | `DirectoryUnavailable` を返す |
 | TC-ports-placeDirectory-22 | 円 A1 = 中心 (35.6640, 139.6990)・半径 1000 の中に場所が 3 件あり、A1 の外 2km の位置に場所が 1 件ある | `searchArea(A1, null)` | ok で A1 の中の 3 件の `PlaceMatch` を返し、`nextPageToken` が null。どの `place.location` も A1 の中 |
 | TC-ports-placeDirectory-23 | A1 の中に場所がない | `searchArea(A1, null)` | ok で `places` が `[]`、`nextPageToken` が null |
 | TC-ports-placeDirectory-24 | A1 の中に場所が 1 件だけある | `searchArea(A1, null)` | ok で `places` が 1 件、`nextPageToken` が null |
@@ -33,7 +33,7 @@
 | TC-ports-placeDirectory-27 | 検索サービスに届かない | `searchArea(A1, null)` | `DirectoryUnavailable` を返す |
 | TC-ports-placeDirectory-28 | 検索サービスが制限で検索を断る | `searchArea(A1, null)` | `DirectoryUnavailable` を返す |
 | TC-ports-placeDirectory-29 | 場所の種類がどのカテゴリーにも当たらない場所 P3（名前 "渋谷区役所"）があり、その名前の場所はほかにない | `lookup({ name: "渋谷区役所", address: null, text: null, near: null })` | ok で `PlaceMatch` を返し、`categoryHint` が null |
-| TC-ports-placeDirectory-30 | "渋谷" に合う地名・駅がある | `searchLocations("渋谷", 11)` | 例外を投げる |
+| TC-ports-placeDirectory-30 | "渋谷" に合う地名・駅がある | `searchLocations("渋谷", null, 11)` | 例外を投げる |
 | TC-ports-placeDirectory-31 | A1 の中に場所が 21 件ある | `searchArea(A1, null)` で `nextPageToken` t を得て、その 5 分後に `searchArea(A1, t)` | 2 回目が ok で 1 件と `nextPageToken` null を返す |
 | TC-ports-placeDirectory-32 | A1 の中に場所が 21 件あり、`searchArea(A1, null)` で得た `nextPageToken` t を、検索サービスがもう受け付けない | `searchArea(A1, t)` | `DirectoryUnavailable` を返す |
 | TC-ports-placeDirectory-33 | 住所 "京都府京都市中京区木屋町三条1-2"（位置 (35.0090, 135.7710)）があり、(35.0091, 135.7710) から 1km 以内に、これより近い住所はほかにない | `addressNear((35.0091, 135.7710))` | ok で "京都府京都市中京区木屋町三条" で始まる `Address` を返す |
@@ -41,3 +41,11 @@
 | TC-ports-placeDirectory-35 | 検索サービスに届かない | `addressNear((35.0091, 135.7710))` | `DirectoryUnavailable` を返す |
 | TC-ports-placeDirectory-36 | 住所 "北海道札幌市中央区南一条西二丁目3" があり、位置は L | `geocode("北海道札幌市中央区南1条西2丁目3")`、`geocode("札幌市中央区南1条西2-3")`、`geocode("北海道札幌市中央区南一条西二丁目3")` | どれも ok で L を返す（漢数字と算用数字、「丁目」と「-」、都道府県の有無の違いを、同じ住所とみなす） |
 | TC-ports-placeDirectory-37 | 住所 "沖縄県那覇市おもろまち四丁目1"（位置 L1）と "沖縄県那覇市おもろまち四丁目12"（位置 L2）がある | `geocode("那覇市おもろまち4丁目1 2F")`、`geocode("沖縄県那覇市おもろまち四丁目1 新都心ビル201号室")` | どちらも ok で L1 を返す（番地の後の建物・階・部屋は位置を決めるのに使わない） |
+| TC-ports-placeDirectory-38 | 同じ市の同じ位置に、町「東町三条」「三条通」「三条」がある | `searchLocations("三条", null, 10)` | 「三条」「三条通」「東町三条」の順 |
+| TC-ports-placeDirectory-39 | 同じ位置 T に、町「高崎」（千葉県佐倉市）、駅「高崎駅」（群馬県高崎市）、市「高崎市」（群馬県）、町「高崎町」（愛知県豊田市）がある | `searchLocations("高崎", T, 10)` | 「高崎市」「高崎駅」「高崎」「高崎町」の順（町の「町」は省いた形とみなさない） |
+| TC-ports-placeDirectory-40 | T に町「本町」と県「本町県」、T の北 29,900m に駅「本町駅」、29,950m に町「本町」、30,050m に駅「本町駅」、30,100m に町「本町」、大阪に市「本町市」がある | `searchLocations("本町", T, 10)` | 県、市、29,900m の駅、T の町、29,950m の町、30,050m の駅、30,100m の町の順 |
+| TC-ports-placeDirectory-41 | 町「本町」（群馬県高崎市）、駅「本町駅」（大阪府大阪市）、市「本町市」（三重県）がある | `searchLocations("本町", null, 10)` | 市、駅、町の順 |
+| TC-ports-placeDirectory-42 | 町 H1「本町」（群馬県高崎市）と町 H2「本町」（大阪府大阪市）がある | `searchLocations(q, null, 10)`。q は "高崎 本町"、"本町　高崎市"（全角の空白）、"群馬 高崎 本町" | どれも H1 だけ |
+| TC-ports-placeDirectory-43 | 町 H1「本町」（群馬県高崎市）と町 H2「本町」（大阪府大阪市）、市「高崎市」（群馬県）がある。2 つ目の操作では市がない | `searchLocations("高崎市", null, 10)`、`searchLocations("群馬県 高崎市", null, 10)` | 1 つ目は「高崎市」だけ、2 つ目は `[]` |
+| TC-ports-placeDirectory-44 | 町 H1「本町」（群馬県高崎市）と町 H2「本町」（大阪府大阪市）、町「本町通」（群馬県高崎市）がある | `searchLocations(q, null, 10)`。q は "高崎市本町"、"群馬県高崎市本町"、"高崎本町" | どれも H1、「本町通」の順 |
+| TC-ports-placeDirectory-45 | 市「府中市」（東京都）だけがある | `searchLocations("京都府", null, 10)`、`searchLocations("東京都府中", null, 10)` | 1 つ目は `[]`、2 つ目は「府中市」 |

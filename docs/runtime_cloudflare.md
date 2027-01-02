@@ -128,7 +128,7 @@ pnpm db:apply:production
    cd -
    ```
 
-2. SQLにする。住所の書き方をそろえた形も、ここで一緒に書き込む。そろえ方（`packages/core/src/adapters/d1/placeText.ts`）を変えた版を公開するときは、`addresses`と`places`のSQLを作り直して入れ直す。古い形のままの行は、住所から見つからない
+2. SQLにする。住所の書き方をそろえた形も、ここで一緒に書き込む。そろえ方（`packages/core/src/adapters/d1/placeText.ts`）を変えた版を公開するときは、`addresses`と`places`のSQLを作り直して入れ直す。古い形のままの行は、住所から見つからない。`locations`の列を変えた版を公開するときは、公開した後に`locations`を取り出し直して入れ直す。それまでは、ある場所が候補に出ず、どこを選んでも半径1kmの範囲になる
 
    ```bash
    node apps/web/scripts/dataSql.ts addresses /tmp/wynd-data/addresses.csv > /tmp/wynd-data/addresses.sql
@@ -156,7 +156,7 @@ pnpm db:apply:production
 | --- | --- | --- | --- | --- |
 | `addresses` | 16,422,529 | 1.70 GB | 2.57 GB | 約4,900万 |
 | `places` | 1,315,335 | 391 MB | 0.63 GB | 約660万 |
-| `locations` | 140,466 | 13 MB | 0.01 GB | 約40万 |
+| `locations` | 139,383 | 25 MB | 0.02 GB | 約40万 |
 | 合計 | 約1,790万 | 2.1 GB | 約3.2 GB | 約5,600万 |
 
 D1の上限は、1つのデータベースが10 GB、取り込むファイルが5 GB、1つの文が100 kB。どれにも収まる。有料プランには月5,000万行の書き込みと5 GBの保存が含まれるので、最初の取り込みの超過は$6ほど。同じ月に入れ直すと、古い行を消す分も数えて$60〜110かかる。取り込みが終わると、数えられた行数（`rows written`）が出る。本物のD1にこの大きさを入れることは、まだ試していない。
@@ -413,7 +413,7 @@ All are data that a deployment needs and the repository does not hold. [手順5]
 | Data | File | Notes |
 | --- | --- | --- |
 | Map | One PMTiles archive with the layers of the [Protomaps basemap](https://docs.protomaps.com/basemaps/layers), under the key `map.pmtiles` of the `MAP` bucket | Served in ranges at `/map/tiles.pmtiles`. The `attribution` of its metadata is shown on the map and the preview images |
-| Locations | CSV with the header `kind,label,reading,lat,lng` | `kind` is `area` or `station`, and `reading` is in kana or empty |
+| Locations | CSV with the header `kind,label,reading,area,area_reading,lat,lng,radius` | `kind` is `prefecture`, `municipality`, `area` (a town) or `station`. `area` is what it is in, such as `群馬県高崎市`. The readings are in kana or empty. `radius` is that of the circle that the nearby screen shows for it, in meters: 80% of the towns of a municipality (within 1 to 30 km) or of a prefecture are in it. The source has no reading for about half of the stations and of the towns, no wards (`区`) of the cities but those of Tokyo |
 | Places | Lines of JSON such as `{"id":"…","name":"Cafe Luna","address":"東京都渋谷区神南1-1-1","lat":35.664,"lng":139.699,"type":"food_and_drink/casual_eatery/cafe","links":["https://cafe-luna.example"]}` | The stores that a save by URL can find an address and a category for, and that a survey finds. `type` is the path of the [taxonomy of Overture](https://docs.overturemaps.org/guides/places/) or `null`. A store keeps `id` as its reference to the place |
 | Addresses | CSV with the header `address,lat,lng` | What an address that is typed for a store is located by, and what names the area of a survey. `address` starts with the prefecture and goes down to a block or finer. An address with a finer end gets the location of the block that it is in. Numbers in kanji and in digits (`南一条西二丁目3`, `南1条西2-3`), `丁` for `丁目`, and `ケ` and `ヶ` are the same. A floor, a room or a building after the block is left out |
 

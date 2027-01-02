@@ -8,63 +8,110 @@ CREATE MACRO distance(lat1, lng1, lat2, lng2) AS 2 * 6371008.8 * asin(sqrt(least
   + cos(radians(lat1)) * cos(radians(lat2)) * pow(sin(radians(lng1 - lng2) / 2), 2))));
 -- About 10 km high, and 8 km or more wide.
 CREATE MACRO cell(degrees) AS CAST(floor(degrees * 10) AS INTEGER);
+-- 上川郡(十勝国) is one of several districts with the name.
+CREATE MACRO plain(name) AS regexp_replace(name, '郡\(.*\)$', '郡');
 CREATE MACRO levels(hierarchy, wanted) AS
-  list_transform(list_filter(hierarchy, lambda each: each.subtype = wanted), lambda each: each.name);
+  list_transform(list_filter(hierarchy, lambda each: each.subtype = wanted), lambda each: plain(each.name));
 
 CREATE TABLE divisions AS
-SELECT
-  CASE
-    WHEN subtype = 'region' THEN 'prefecture'
-    WHEN subtype = 'locality' AND class IS DISTINCT FROM 'hamlet' THEN 'municipality'
-    ELSE 'town'
-  END AS level,
-  names."primary" AS label,
-  coalesce(names.common['ja-Hira'], '') AS reading,
-  levels(hierarchies[1], 'region')[1] AS prefecture,
-  -- What a municipality or a town is in below the prefecture: "高崎市" or
-  -- "加茂郡八百津町".
-  array_to_string(
-    list_filter(levels(hierarchies[1], 'locality'), lambda each: each <> names."primary"), ''
-  ) AS city,
-  coalesce(population, 0) AS population,
-  bbox.ymin AS lat,
-  bbox.xmin AS lng
-FROM read_parquet(getvariable('source') || '/theme=divisions/type=division/*.parquet')
-WHERE is_inside(bbox) AND country = 'JP'
-  AND subtype IN ('region', 'locality', 'macrohood', 'neighborhood', 'microhood');
--- The data has 東京都 as a municipality as well.
-DELETE FROM divisions WHERE level = 'municipality' AND label = prefecture;
-CREATE TABLE towns AS SELECT * FROM divisions WHERE level = 'town';
+WITH named AS (
+  SELECT
+    CASE
+      WHEN subtype = 'region' THEN 'prefecture'
+      WHEN subtype = 'locality' AND class IS DISTINCT FROM 'hamlet'
+        AND regexp_matches(plain(names."primary"), '[市区町村郡]$') THEN 'municipality'
+      ELSE 'area'
+    END AS kind,
+    plain(names."primary") AS label,
+    coalesce(names.common['ja-Hira'], '') AS reading,
+    levels(hierarchies[1], 'region')[1] AS prefecture,
+    list_filter(levels(hierarchies[1], 'locality'), lambda each: each <> plain(names."primary")) AS within,
+    coalesce(population, 0) AS population,
+    bbox.ymin AS lat,
+    bbox.xmin AS lng
+  FROM read_parquet(getvariable('source') || '/theme=divisions/type=division/*.parquet')
+  WHERE is_inside(bbox) AND country = 'JP'
+    AND subtype IN ('region', 'locality', 'macrohood', 'neighborhood', 'microhood')
+)
+SELECT kind, label,
+  CASE WHEN kind = 'prefecture' AND label LIKE '%都' THEN regexp_replace(reading, 'と$', '') || 'と' ELSE reading END AS reading,
+  prefecture,
+  -- Some have the district (郡) after the municipality, or in one.
+  CASE WHEN label LIKE '%郡' AND kind = 'municipality' THEN '' ELSE coalesce(list_filter(within, lambda each: each LIKE '%郡')[1], '') END AS district,
+  CASE WHEN kind = 'area' THEN coalesce(list_filter(within, lambda each: each NOT LIKE '%郡')[1], '') ELSE '' END AS municipality,
+  population, lat, lng
+FROM named
+-- 東京都 is there as a municipality as well.
+WHERE NOT (kind = 'municipality' AND label = prefecture);
+
+-- Of some municipalities the towns are only known to be in the district, and of
+-- some the district is only known to the towns.
+UPDATE divisions SET municipality = found.label FROM (
+  SELECT town.prefecture, town.district, town.label AS town, town.lat, town.lng,
+    arg_min(municipality.label, distance(town.lat, town.lng, municipality.lat, municipality.lng)) AS label
+  FROM divisions AS town JOIN divisions AS municipality USING (prefecture)
+  WHERE town.kind = 'area' AND town.municipality = '' AND town.district <> ''
+    AND municipality.kind = 'municipality' AND regexp_matches(municipality.label, '[町村]$')
+    AND municipality.district IN ('', town.district)
+  GROUP BY ALL
+) AS found
+WHERE kind = 'area' AND municipality = '' AND divisions.prefecture = found.prefecture
+  AND divisions.district = found.district AND divisions.label = found.town
+  AND divisions.lat = found.lat AND divisions.lng = found.lng;
+UPDATE divisions SET district = found.district FROM (
+  SELECT prefecture, municipality, mode(district) AS district FROM divisions
+  WHERE kind = 'area' AND district <> '' GROUP BY ALL
+) AS found
+WHERE kind <> 'prefecture' AND divisions.prefecture = found.prefecture
+  AND CASE kind WHEN 'area' THEN divisions.municipality ELSE label END = found.municipality;
+-- Some are there several times.
+DELETE FROM divisions WHERE kind = 'municipality' AND rowid NOT IN (
+  SELECT arg_max(rowid, (population, -rowid)) FROM divisions WHERE kind = 'municipality' GROUP BY prefecture, label
+);
+
+CREATE TABLE towns AS SELECT * FROM divisions WHERE kind = 'area';
 
 -- People are where the towns are, so these tell where the middle of a
 -- prefecture is, and how far it or a municipality reaches.
 CREATE TABLE extents AS
 WITH centers AS (
-  SELECT 'prefecture' AS level, prefecture, '' AS city, prefecture AS label,
+  SELECT 'prefecture' AS kind, prefecture, '' AS district, prefecture AS label,
     median(lat) AS lat, median(lng) AS lng
   FROM towns GROUP BY prefecture
   UNION ALL
-  SELECT level, prefecture, city, label, lat, lng FROM divisions WHERE level = 'municipality'
+  SELECT kind, prefecture, district, label, lat, lng FROM divisions WHERE kind = 'municipality'
 )
 SELECT centers.*,
   quantile_cont(distance(centers.lat, centers.lng, towns.lat, towns.lng), 0.8) AS radius
 FROM centers JOIN towns ON towns.prefecture = centers.prefecture
-  AND (centers.level = 'prefecture' OR towns.city = centers.city || centers.label)
+  AND (centers.kind = 'prefecture'
+    OR towns.municipality = centers.label
+    OR towns.district = centers.label)
 GROUP BY ALL;
+
+-- How the prefecture, the district and the municipality of a place are read, as
+-- far as it is known.
+CREATE TABLE read_parts AS
+SELECT prefecture, label, max(reading) AS reading FROM divisions
+WHERE kind <> 'area' GROUP BY ALL;
+CREATE MACRO reading_of(prefecture_of, part) AS coalesce(
+  (SELECT reading FROM read_parts WHERE read_parts.prefecture = prefecture_of AND label = part), '');
 
 CREATE TABLE areas AS
 SELECT
-  CASE level WHEN 'prefecture' THEN 0 WHEN 'municipality' THEN 1 ELSE 3 END AS rank,
+  kind,
   label,
   reading,
-  CASE level WHEN 'prefecture' THEN '' ELSE prefecture || city END AS area,
+  CASE kind WHEN 'prefecture' THEN '' ELSE prefecture || district || municipality END AS area,
+  CASE kind WHEN 'prefecture' THEN '' ELSE reading_of(prefecture, prefecture)
+    || reading_of(prefecture, district) || reading_of(prefecture, municipality) END AS area_reading,
   population AS weight,
-  CASE level WHEN 'prefecture' THEN extents.lat ELSE divisions.lat END AS lat,
-  CASE level WHEN 'prefecture' THEN extents.lng ELSE divisions.lng END AS lng,
-  CASE level WHEN 'prefecture' THEN radius
+  CASE kind WHEN 'prefecture' THEN extents.lat ELSE divisions.lat END AS lat,
+  CASE kind WHEN 'prefecture' THEN extents.lng ELSE divisions.lng END AS lng,
+  CASE kind WHEN 'prefecture' THEN radius
     WHEN 'municipality' THEN least(30000, greatest(1000, coalesce(radius, 1000)))
     ELSE 1000 END AS radius
-FROM divisions LEFT JOIN extents USING (level, prefecture, city, label);
+FROM divisions LEFT JOIN extents USING (kind, prefecture, district, label);
 
 CREATE TABLE stations AS
 WITH named AS (
@@ -77,31 +124,33 @@ WITH named AS (
   WHERE is_inside(bbox) AND class IN ('railway_station', 'subway_station', 'railway_halt')
     AND names."primary" IS NOT NULL
 )
--- A station is in the municipality of the nearest town. The range holds parts
--- of other countries, where no town is near.
+-- A station is where the nearest town is. The range holds parts of other
+-- countries, where no town is near.
 SELECT named.*,
-  arg_min(prefecture || city, distance(named.lat, named.lng, towns.lat, towns.lng)) AS area
-FROM named JOIN towns
-  ON cell(towns.lat) BETWEEN cell(named.lat) - 1 AND cell(named.lat) + 1
-  AND cell(towns.lng) BETWEEN cell(named.lng) - 1 AND cell(named.lng) + 1
+  arg_min({'label': regexp_replace(label, '[一二三四五六七八九十]+丁目$', ''), 'area': area, 'area_reading': area_reading},
+    distance(named.lat, named.lng, areas.lat, areas.lng)) AS town
+FROM named JOIN areas
+  ON cell(areas.lat) BETWEEN cell(named.lat) - 1 AND cell(named.lat) + 1
+  AND cell(areas.lng) BETWEEN cell(named.lng) - 1 AND cell(named.lng) + 1
+WHERE areas.kind = 'area'
 GROUP BY ALL;
 
--- Most stations come without a reading. One nearby has the same name as the
+-- Many stations come without a reading. One nearby has the same name as the
 -- municipality, the town or another line's station that it is called after.
-CREATE TABLE readings AS
+CREATE TABLE known AS
 SELECT name, reading, lat, lng FROM stations WHERE reading <> ''
 UNION ALL
 SELECT label, reading, lat, lng FROM areas WHERE reading <> ''
 UNION ALL
 SELECT regexp_replace(label, '[市区町村]$', ''),
   regexp_replace(reading, '(し|く|まち|ちょう|むら|そん)$', ''), lat, lng
-FROM areas WHERE rank = 1 AND reading <> '';
+FROM areas WHERE kind = 'municipality' AND reading <> '';
 UPDATE stations SET reading = found.reading FROM (
   SELECT stations.name, stations.lat, stations.lng,
-    arg_min(readings.reading, distance(stations.lat, stations.lng, readings.lat, readings.lng)) AS reading
-  FROM stations JOIN readings USING (name)
+    arg_min(known.reading, distance(stations.lat, stations.lng, known.lat, known.lng)) AS reading
+  FROM stations JOIN known USING (name)
   WHERE stations.reading = ''
-    AND distance(stations.lat, stations.lng, readings.lat, readings.lng) < 20000
+    AND distance(stations.lat, stations.lng, known.lat, known.lng) < 20000
   GROUP BY ALL
 ) AS found
 WHERE stations.reading = '' AND stations.name = found.name
@@ -109,16 +158,16 @@ WHERE stations.reading = '' AND stations.name = found.name
 
 CREATE TABLE named AS
 SELECT row_number() OVER (ORDER BY lat, lng, reading DESC) AS id, * FROM (
-  SELECT 'area' AS kind, * FROM areas
+  SELECT *, '' AS town FROM areas
   -- The town is enough to go to one of its blocks (丁目).
   WHERE NOT regexp_matches(label, '丁目$')
   UNION ALL
-  SELECT 'station', 2, name || '駅', CASE reading WHEN '' THEN '' ELSE reading || 'えき' END,
-    area, 0, lat, lng, 1000
+  SELECT 'station', name || '駅', CASE reading WHEN '' THEN '' ELSE reading || 'えき' END,
+    town.area, town.area_reading, 0, lat, lng, 1000, town.label
   FROM stations
 )
 WHERE regexp_matches(label, '[ぁ-んァ-ヶ一-龠]')
-  AND NOT regexp_matches(label || reading || area, '[,"\s]');
+  AND NOT regexp_matches(label || reading || area || area_reading || town, '[,"\s]');
 
 COPY (
   -- The stations of several lines at one place are one, and so are a town and
@@ -128,10 +177,20 @@ COPY (
     FROM named JOIN named AS other USING (kind, label, area)
     WHERE distance(named.lat, named.lng, other.lat, other.lng) < 1500
     GROUP BY ALL
+  ), merged AS (
+    SELECT kind, label, max(reading) AS reading, area, any_value(area_reading) AS area_reading,
+      min(town) AS town, max(weight) AS weight, count(*) AS size,
+      avg(lat) AS lat, avg(lng) AS lng, max(radius) AS radius
+    FROM placed
+    GROUP BY kind, label, area, place
   )
-  SELECT kind, label, max(reading) AS reading, area,
-    round(avg(lat), 5) AS lat, round(avg(lng), 5) AS lng, CAST(round(max(radius)) AS INTEGER) AS radius
-  FROM placed
-  GROUP BY kind, label, area, place
-  ORDER BY min(rank), max(weight) DESC, count(*) DESC, label, area, lat, lng
+  SELECT kind, label, reading,
+    -- Two stations of one name in one municipality are told apart by the town.
+    area || CASE WHEN kind = 'station' AND count(*) OVER (PARTITION BY kind, label, area) > 1
+      THEN town ELSE '' END AS area,
+    area_reading,
+    round(lat, 5) AS lat, round(lng, 5) AS lng, CAST(round(radius) AS INTEGER) AS radius
+  FROM merged
+  ORDER BY CASE kind WHEN 'prefecture' THEN 0 WHEN 'municipality' THEN 1 WHEN 'station' THEN 2 ELSE 3 END,
+    weight DESC, size DESC, label, area, lat, lng
 ) TO 'locations.csv' (FORMAT csv, HEADER, QUOTE '');

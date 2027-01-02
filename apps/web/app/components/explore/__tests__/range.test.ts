@@ -219,6 +219,18 @@ describe("destinationsInputSchema", () => {
       destinationsInputSchema.safeParse({ query: "a".repeat(length) }).success;
     expect([accepts(100), accepts(101)]).toEqual([true, false]);
   });
+
+  it.each([
+    [{ lat: 90, lng: -180 }, true],
+    [{ lat: 90.1, lng: 0 }, false],
+    [{ lat: 0, lng: 180.1 }, false],
+    [{ lat: 0 }, false],
+    [null, true],
+  ])("takes %o as where the user looks: %s", (near, valid) => {
+    expect(
+      destinationsInputSchema.safeParse({ query: "a", near }).success,
+    ).toBe(valid);
+  });
 });
 
 describe("nearbyInputSchema", () => {

@@ -20,6 +20,7 @@ import {
   and,
   asc,
   between,
+  desc,
   eq,
   getTableColumns,
   gt,
@@ -34,6 +35,7 @@ import {
 import { distanceFrom } from "../distance";
 import { storeLinks, stores } from "../schema";
 import type { Scope } from "../scope";
+import { searchTermsOf } from "../searchTerms";
 import { after, oldestFirst, toPage } from "./cursor";
 import { limitWithin } from "./limit";
 import { type StoreRow, toStore, toStoreRow } from "./storeRow";
@@ -229,18 +231,31 @@ export function createStoreRepository(scope: Scope): StoreRepository {
       };
     },
 
-    searchListedByName: async (query, limit) => {
+    searchListedByName: async (query, near, limit) => {
       const count = limitWithin(limit, 20);
-      const position = sql<number>`instr(${stores.searchName}, ${toSearchText(query)})`;
+      const whole = toSearchText(query).trim();
+      const terms = searchTermsOf(query);
+      const inName = (term: string) =>
+        sql`instr(${stores.searchName}, ${term}) > 0`;
+      const fitting = terms.map(
+        (term) =>
+          sql`(${inName(term)} OR instr(${stores.address}, ${term}) > 0)`,
+      );
       const rows = await scope.read((db) =>
         db
           .select()
           .from(stores)
           .where(
-            and(inArray(stores.status, EXPLORABLE_STATUSES), gt(position, 0)),
+            and(
+              inArray(stores.status, EXPLORABLE_STATUSES),
+              ...fitting,
+              or(...terms.map(inName)),
+            ),
           )
           .orderBy(
-            asc(sql`${position} > 1`),
+            desc(eq(stores.searchName, whole)),
+            desc(sql`instr(${stores.searchName}, ${whole}) = 1`),
+            ...(near ? [asc(distanceFrom(stores, near))] : []),
             asc(stores.searchName),
             asc(stores.id),
           )

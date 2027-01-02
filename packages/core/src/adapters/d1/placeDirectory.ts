@@ -16,17 +16,20 @@ import {
   StoreName,
 } from "@repo/core/domain/store/valueObject";
 import { err, ok } from "@repo/core/lib/result";
-import { toSearchText } from "@repo/core/lib/searchText";
 import {
   and,
   asc,
   between,
   desc,
   eq,
+  getTableColumns,
   gt,
   inArray,
+  lt,
   lte,
   or,
+  type SQL,
+  type SQLWrapper,
   sql,
 } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -45,6 +48,7 @@ import {
 import { limitWithin } from "./repositories/limit";
 import { valid } from "./repositories/rehydrate";
 import { addresses, locations, places } from "./schema";
+import { anyOf, boundTexts, searchTermsOf } from "./searchTerms";
 
 /** Branches of a name farther away than this are not the ones a user means. */
 const NEAR_METERS = 1000;
@@ -56,6 +60,61 @@ const PAGE_SIZE = 20;
  * one, and the many of the second one are not read.
  */
 const ADDRESS_METERS = [100, 1000];
+
+/** What is farther away is not where a user of the nearby screen is. */
+const NEARBY_METERS = 30_000;
+/** What a name ends with that is left out in a search. */
+const SUFFIXES = {
+  label: ["都", "道", "府", "県", "郡", "市", "区", "町", "村", "駅"],
+  reading: [
+    ...["と", "どう", "ふ", "けん", "ぐん", "し", "く"],
+    ...["まち", "ちょう", "むら", "そん", "えき"],
+  ],
+};
+/** Of a term that fits no name. */
+const NO_RANK = 3;
+
+/** How a term fits a location: by what, and how well by the name. */
+function fitOf(term: SQL) {
+  const { kind, searchLabel, searchReading, searchArea, searchAreaReading } =
+    locations;
+  const has = (text: SQLWrapper) => sql`instr(${text}, ${term}) > 0`;
+  const isWithout = (suffixes: readonly string[], text: SQLWrapper) =>
+    sql`${text} IN (${sql.join(
+      suffixes.map((suffix) => sql`${term} || ${sql.raw(`'${suffix}'`)}`),
+      sql`, `,
+    )})`;
+  // A term can lead from what a location is in, whose last letter may be left
+  // out, to its name: 「高崎市本町」 and 「高崎本町」.
+  const addresses = [
+    sql`(${searchArea} || ${searchLabel})`,
+    sql`(substr(${searchArea}, 1, length(${searchArea}) - 1) || ${searchLabel})`,
+  ];
+  const leads = sql`(NOT ${has(searchArea)} AND NOT ${has(searchLabel)} AND ${anyOf(addresses.map((address) => startsPart(address, term)))})`;
+  const isSame = anyOf([
+    sql`${term} IN (${searchLabel}, ${searchReading})`,
+    sql`(${kind} <> 'area' AND ${anyOf([
+      isWithout(SUFFIXES.label, searchLabel),
+      isWithout(SUFFIXES.reading, searchReading),
+    ])})`,
+    sql`(${leads} AND substr(${term}, -length(${searchLabel})) = ${searchLabel})`,
+  ]);
+  const isStart = anyOf([
+    leads,
+    ...[searchLabel, searchReading].map(
+      (text) => sql`instr(${text}, ${term}) = 1`,
+    ),
+  ]);
+  const inName = anyOf([searchLabel, searchReading].map(has));
+  return {
+    found: anyOf([inName, ...[searchArea, searchAreaReading].map(has), leads]),
+    rank: sql`CASE WHEN ${isSame} THEN 0 WHEN ${isStart} THEN 1 WHEN ${inName} THEN 2 ELSE ${NO_RANK} END`,
+  };
+}
+
+/** Whether the text has the term, and it starts where a part of an address does. */
+const startsPart = (text: SQL, term: SQL) =>
+  sql`(instr(${text}, ${term}) = 1 OR (instr(${text}, ${term}) > 1 AND substr(${text}, instr(${text}, ${term}) - 1, 1) IN ('都', '道', '府', '県', '郡', '市', '区', '町', '村')))`;
 
 const degreesOf = (meters: number) =>
   (meters / EARTH_RADIUS_METERS) * (180 / Math.PI);
@@ -118,17 +177,34 @@ export function createD1PlaceDirectory(
   logger: Logger,
 ): PlaceDirectory {
   const db = drizzle(d1);
-  const search = async (query: string, limit: number) => {
-    const { searchLabel, searchReading } = locations;
-    const text = toSearchText(query);
-    const inLabel = sql<number>`instr(${searchLabel}, ${text})`;
-    const inReading = sql<number>`instr(${searchReading}, ${text})`;
-    const rank = sql`CASE WHEN ${text} IN (${searchLabel}, ${searchReading}) THEN 0 WHEN ${inLabel} = 1 OR ${inReading} = 1 THEN 1 ELSE 2 END`;
+  const search = async (
+    query: string,
+    near: GeoPoint | null,
+    limit: number,
+  ) => {
+    const terms = boundTexts(searchTermsOf(query));
+    const fits = terms.columns.map(fitOf);
+    const rank = sql`min(${sql.join(
+      [...fits.map(({ rank }) => rank), sql`${NO_RANK}`],
+      sql`, `,
+    )})`;
+    const { kind } = locations;
+    const isWide = inArray(kind, ["prefecture", "municipality"]);
+    const isStation = eq(kind, "station");
+    const byKind = near
+      ? sql`CASE WHEN ${isWide} THEN 0 ELSE 2 * (${distanceFrom(locations, near)} > ${NEARBY_METERS}) + iif(${isStation}, 1, 2) END`
+      : sql`CASE WHEN ${isWide} THEN 0 WHEN ${isStation} THEN 1 ELSE 2 END`;
     return db
-      .select()
+      .select(getTableColumns(locations))
       .from(locations)
-      .where(or(gt(inLabel, 0), gt(inReading, 0)))
-      .orderBy(asc(rank), asc(locations.id))
+      .innerJoin(terms.row, sql`true`)
+      .where(and(...fits.map(({ found }) => found), lt(rank, NO_RANK)))
+      .orderBy(
+        asc(rank),
+        asc(byKind),
+        ...(near ? [asc(distanceFrom(locations, near))] : []),
+        asc(locations.id),
+      )
       .limit(limit);
   };
 
@@ -263,15 +339,17 @@ export function createD1PlaceDirectory(
         return err({ kind: "DirectoryUnavailable" });
       }
     },
-    searchLocations: async (query, limit) => {
+    searchLocations: async (query, near, limit) => {
       const count = limitWithin(limit, 10);
       try {
-        const rows = await search(query, count);
+        const rows = await search(query, near, count);
         return ok(
-          rows.map(({ label, kind, lat, lng }) => ({
+          rows.map(({ label, kind, area, lat, lng, radiusMeters }) => ({
             label,
             kind,
+            area,
             location: valid(GeoPoint.create({ lat, lng })),
+            radiusMeters,
           })),
         );
       } catch (cause) {

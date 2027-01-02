@@ -1,3 +1,4 @@
+import type { GeoPoint } from "@repo/core/domain/shared/geo";
 import type { StoreId } from "@repo/core/domain/shared/id";
 import type { PublishedStore } from "@repo/core/domain/store/entity";
 import type { LocationCandidate } from "@repo/core/domain/store/ports/placeDirectory";
@@ -6,14 +7,20 @@ import type { ServiceArgs } from "../types";
 
 const CANDIDATES_LIMIT = 5;
 
-export type SearchDestinationsInput = Readonly<{ query: string }>;
+export type SearchDestinationsInput = Readonly<{
+  query: string;
+  /** Where the user looks, if anywhere. */
+  near: GeoPoint | null;
+}>;
 
 type Location = Readonly<{ lat: number; lng: number }>;
 
 export type LocationDestination = Readonly<{
   label: string;
   kind: LocationCandidate["kind"];
+  area: string;
   location: Location;
+  radiusMeters: number;
 }>;
 
 export type StoreDestination = Readonly<{
@@ -50,17 +57,19 @@ export async function searchDestinations({
     return { locations: { kind: "Found", candidates: [] }, stores: [] };
   }
   const [locations, stores] = await Promise.all([
-    places.searchLocations(query, CANDIDATES_LIMIT),
-    repositories.stores.searchListedByName(query, CANDIDATES_LIMIT),
+    places.searchLocations(query, input.near, CANDIDATES_LIMIT),
+    repositories.stores.searchListedByName(query, input.near, CANDIDATES_LIMIT),
   ]);
   return {
     locations: locations.ok
       ? {
           kind: "Found",
-          candidates: locations.value.map(({ label, kind, location }) => ({
-            label,
-            kind,
-            location: toLocation(location),
+          candidates: locations.value.map((candidate) => ({
+            label: candidate.label,
+            kind: candidate.kind,
+            area: candidate.area,
+            location: toLocation(candidate.location),
+            radiusMeters: candidate.radiusMeters,
           })),
         }
       : { kind: "LocationsUnavailable" },

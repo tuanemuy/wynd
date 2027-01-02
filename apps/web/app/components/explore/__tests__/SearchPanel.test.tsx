@@ -17,7 +17,9 @@ const NOTHING: SearchDestinationsResult = {
 const STATION = {
   label: "六角駅",
   kind: "station",
+  area: "京都府京都市中京区",
   location: { lat: 35, lng: 135 },
+  radiusMeters: 1000,
 } as const;
 const STORE = {
   id: StoreId.create("records"),
@@ -104,9 +106,33 @@ it("shows both kinds of candidates, and gives the chosen one", async () => {
   tap(/六角駅/);
   tap(/六角レコード/);
   expect(onChoose.mock.calls).toEqual([
-    [{ name: "六角駅", location: STATION.location }],
-    [{ name: "六角レコード", location: STORE.location }],
+    [{ name: "六角駅", location: STATION.location, radiusMeters: 1000 }],
+    [
+      {
+        name: "六角レコード",
+        location: STORE.location,
+        store: { id: STORE.id, category: "shopping" },
+      },
+    ],
   ]);
+});
+
+it.each([
+  ["station", "東京都府中市", "駅 · 東京都府中市"],
+  ["area", "東京都府中市", "地名 · 東京都府中市"],
+  ["municipality", "東京都", "地名 · 東京都"],
+  ["prefecture", "", "地名"],
+] as const)("tells where a %s in %j is", async (kind, area, caption) => {
+  type("六角");
+  await pause();
+  const location = { ...STATION, label: "府中", kind, area };
+  await settle(0, {
+    locations: { kind: "Found", candidates: [location] },
+    stores: [],
+  });
+  expect(screen.getByRole("button", { name: /府中/ }).textContent).toBe(
+    `府中${caption}`,
+  );
 });
 
 it("keeps the text when nothing is found, and clears it on request", async () => {

@@ -13,7 +13,13 @@ import { OptionRow } from "@/components/ui/OptionRow";
 import { Sheet } from "@/components/ui/Sheet";
 import { groupPins } from "../groupPins";
 import { MapMarker } from "../MapMarker";
-import { BY_PERSON, useCamera, useMap } from "../mapHandle";
+import {
+  BY_PERSON,
+  isByPerson,
+  type MoveEvent,
+  useCamera,
+  useMap,
+} from "../mapHandle";
 import type { Location } from "../range";
 
 export type PinnedStore = Readonly<{
@@ -37,12 +43,15 @@ const GROUP_PADDING = 100;
 export function StorePins({
   stores: pins,
   selectedId,
+  fitRequest,
   onSelect,
   margin,
   bottomOf,
 }: {
   stores: readonly PinnedStore[];
   selectedId: string | null;
+  /** The map went back to its range when it changes. */
+  fitRequest?: number;
   onSelect: (id: string) => void;
   /** What the selected pin keeps clear of. In pixels. */
   margin: Readonly<{ top: number; side: number; bottom: number }>;
@@ -63,7 +72,8 @@ export function StorePins({
   const marks: readonly Pins[] = selected ? [...groups, [selected]] : groups;
 
   const selectedPin = useRef<HTMLButtonElement>(null);
-  const chosenInList = useRef(false);
+  /** What the person chose the selected store with, unless it was elsewhere. */
+  const chosenWith = useRef<"pin" | "list" | null>(null);
 
   const reveal = useEffectEvent((id: string) => {
     const pin = pins.find((shown) => shown.id === id);
@@ -78,14 +88,32 @@ export function StorePins({
     ] satisfies [number, number];
     if (by.some((distance) => distance !== 0)) map.panBy(by);
   });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new request takes the map away from the pin
   useEffect(() => {
-    if (selectedId !== null) reveal(selectedId);
+    const chosen = chosenWith.current;
+    chosenWith.current = null;
     // The pin that opened the list can be gone, and the focus with it.
-    if (chosenInList.current) {
-      selectedPin.current?.focus({ preventScroll: true });
+    if (chosen === "list") selectedPin.current?.focus({ preventScroll: true });
+    if (selectedId === null) return;
+    if (chosen !== null || !map.isMoving()) {
+      reveal(selectedId);
+      return;
     }
-    chosenInList.current = false;
-  }, [selectedId]);
+    // The map is on its way to the store. Where the person takes it then is not
+    // to be changed.
+    const onEnd = (event: MoveEvent) => {
+      if (!isByPerson(event) && !map.dragPan.isActive()) reveal(selectedId);
+    };
+    map.once("moveend", onEnd);
+    return () => {
+      map.off("moveend", onEnd);
+    };
+  }, [selectedId, fitRequest, map]);
+
+  const choose = (id: string, control: "pin" | "list") => {
+    if (id !== selectedId) chosenWith.current = control;
+    onSelect(id);
+  };
 
   const open = (group: Pins) => {
     if (groupPins(group, map.getMaxZoom()).length === 1) {
@@ -117,7 +145,7 @@ export function StorePins({
             <StorePin
               pin={group[0]}
               selected={group[0] === selected}
-              onSelect={onSelect}
+              onSelect={(id) => choose(id, "pin")}
               ref={group[0] === selected ? selectedPin : undefined}
             />
           ) : (
@@ -143,9 +171,8 @@ export function StorePins({
                 title={name}
                 caption={caption}
                 onSelect={() => {
-                  chosenInList.current = true;
                   setListed(null);
-                  onSelect(id);
+                  choose(id, "list");
                 }}
               />
             </li>
