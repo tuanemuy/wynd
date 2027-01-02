@@ -76,8 +76,26 @@ describe("addressParts", () => {
       ["", "長野県", "北佐久郡", "軽井沢町", "長倉"],
     ],
     ["渋谷区神南1", ["", "", "渋谷区", "神南1"]],
+    ["長野市県町484", ["", "", "長野市", "県町484"]],
+    ["北諸県郡三股町樺山1", ["", "", "北諸県郡", "三股町", "樺山1"]],
+    ["福島県郡山市駅前1", ["", "福島県", "郡山市", "駅前1"]],
+    [
+      "東京都八丈島八丈町大賀郷1",
+      ["", "東京都", "八丈島", "八丈町", "大賀郷1"],
+    ],
     ["somewhere", ["", "", "somewhere"]],
   ])("splits %j", (address, parts) => {
     expect(addressParts(address)).toEqual(parts);
+  });
+
+  it("splits each municipality like `municipalityParts`, without its prefecture as well", () => {
+    for (const name of Object.values(MUNICIPALITIES).join(" ").split(" ")) {
+      expect(addressParts(`${name}本町1`)).toEqual([
+        "",
+        "",
+        ...municipalityParts(name),
+        "本町1",
+      ]);
+    }
   });
 });
