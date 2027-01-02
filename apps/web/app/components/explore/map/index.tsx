@@ -212,7 +212,20 @@ export function MapCanvas({
     });
     const fillGaps = () => map.refreshTiles(TILES_SOURCE);
     addEventListener("online", fillGaps);
+    // MapLibre only hears of a button that is released on the map.
+    const release = (event: MouseEvent) => {
+      const { target } = event;
+      const isOnMap =
+        target instanceof Node && map.getContainer().contains(target);
+      if (!isOnMap && map.dragPan.isActive()) {
+        map
+          .getCanvasContainer()
+          .dispatchEvent(new MouseEvent("mouseup", event));
+      }
+    };
+    addEventListener("mouseup", release);
     return () => {
+      removeEventListener("mouseup", release);
       removeEventListener("online", fillGaps);
       provide(null);
       map.remove();

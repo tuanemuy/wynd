@@ -117,7 +117,7 @@ test("a selected pin comes out from under the card", async ({ page }) => {
   await expect(pins(page)).toHaveCount(5);
   await page.waitForTimeout(700);
   // Also after the person has moved it once.
-  await moveRange(page, () => pushMap(page, 10, 0));
+  await moveRange(page, () => pushMap(page, 10, 20));
   await expect(loading(page)).toHaveCount(0);
   await expect(pins(page)).toHaveCount(5);
   const opened = rangeOf(page);
@@ -213,7 +213,7 @@ for (const late of [
       release = resolve;
     });
     if (late === "the location") {
-      await page.route("**/_serverFn/**", async (route) => {
+      await page.route(SERVER_FUNCTIONS, async (route) => {
         await held;
         await route.continue();
       });
@@ -252,6 +252,49 @@ for (const late of [
     await expectSameView(page, moved);
   });
 }
+
+test("a map that is moved right after a store is chosen stays there", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  await page.waitForTimeout(700);
+  await moveRange(page, () => pushMap(page, 20, 0));
+  await expect(loading(page)).toHaveCount(0);
+  const range = rangeOf(page);
+  await pin(page, "喫茶 水音").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  for (let i = 0; i < 4; i++) {
+    await page.waitForTimeout(40);
+    await page.keyboard.press("ArrowUp");
+  }
+  await expect.poll(() => rangeOf(page)).not.toBe(range);
+  await page.waitForTimeout(1500);
+  const moved = await viewOf(page);
+  await page.reload();
+  await expectSameView(page, moved);
+});
+
+test("a map that is let go beside it is searched at once", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  await page.waitForTimeout(700);
+  await pin(page, "喫茶 水音").click();
+  await page.waitForTimeout(700);
+  const card = await page.getByRole("article").boundingBox();
+  if (!card) throw new Error("No card");
+  await moveRange(page, async () => {
+    await page.mouse.move(60, 250);
+    await page.mouse.down();
+    await page.mouse.move(card.x + 60, card.y + 20, { steps: 10 });
+    await page.mouse.up();
+  });
+});
 
 test("what is below the map keeps its distance to the navigation", async ({
   page,
@@ -778,7 +821,7 @@ for (const leaves of ["a move", "the location"] as const) {
       await expect(loading(page)).toHaveCount(0);
       await page.waitForTimeout(700);
       const left = await viewOf(page);
-      await page.route("**/_serverFn/**", () => {});
+      await page.route(SERVER_FUNCTIONS, () => {});
       const link = page.getByRole("article").getByRole("link");
       if (leaves === "the location") {
         await location.hold();

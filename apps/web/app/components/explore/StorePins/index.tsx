@@ -83,14 +83,17 @@ export function StorePins({
     // The pins of a new place come with the store that stays selected.
     const isChosen = selectedId !== lastSelected.current;
     lastSelected.current = selectedId;
-    const wasMoved = isMoved();
+    if (selectedId === null) return;
     // What the person moved the map to stays, until a store is chosen.
-    if (selectedId === null || (wasMoved && !isChosen)) return;
+    if (isMoved()) {
+      if (isChosen) reveal(selectedId);
+      return;
+    }
 
     let frame = 0;
     // On its way to a place the map would stop for the pin.
     const revealAtRest = () => {
-      if (isMoved() && !wasMoved) return;
+      if (isMoved()) return;
       if (map.isMoving()) map.once("moveend", waitForRest);
       else reveal(selectedId);
     };
