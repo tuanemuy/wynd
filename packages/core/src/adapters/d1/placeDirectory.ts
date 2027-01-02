@@ -36,6 +36,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 import { distanceFrom, latStrip, STRIPS_PER_DEGREE } from "./distance";
 import { joined } from "./joined";
+import { toLocationText } from "./locationText";
 import { categoryOf } from "./placeCategory";
 import {
   addressKey,
@@ -44,7 +45,6 @@ import {
   mentionsAddress,
   nameKey,
   prefectureOf,
-  withoutSection,
 } from "./placeText";
 import { limitWithin } from "./repositories/limit";
 import { valid } from "./repositories/rehydrate";
@@ -175,12 +175,8 @@ export function createD1PlaceDirectory(
   logger: Logger,
 ): PlaceDirectory {
   const db = drizzle(d1);
-  const search = async (
-    query: string,
-    near: GeoPoint | null,
-    limit: number,
-  ) => {
-    const terms = boundTexts(searchTermsOf(withoutSection(query)));
+  const search = async (text: string, near: GeoPoint | null, limit: number) => {
+    const terms = boundTexts(searchTermsOf(text));
     const fits = terms.columns.map(fitOf);
     const rank = sql`min(${sql.join(
       [...fits.map(({ rank }) => rank), sql`${NO_RANK}`],
@@ -343,8 +339,10 @@ export function createD1PlaceDirectory(
     },
     searchLocations: async (query, near, limit) => {
       const count = limitWithin(limit, 10);
+      const text = toLocationText(query);
+      if (!text.trim()) return ok([]);
       try {
-        const rows = await search(query, near, count);
+        const rows = await search(text, near, count);
         return ok(
           rows.map(({ label, kind, area, lat, lng, radiusMeters }) => ({
             label,

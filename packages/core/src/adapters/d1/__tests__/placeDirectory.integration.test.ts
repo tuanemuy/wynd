@@ -174,7 +174,6 @@ describe("createD1PlaceDirectory", () => {
     expect(await labels("福島県郡山市本町")).toEqual(["本町"]);
     expect(await labels("郡山本町")).toEqual(["本町"]);
     expect(await labels("山市本町")).toEqual([]);
-    expect(await labels("福島県本町")).toEqual([]);
   });
 
   it("finds a location by the reading of what it is in", async () => {
@@ -191,6 +190,13 @@ describe("createD1PlaceDirectory", () => {
     expect(await labels("一 二 三 四 五 六")).toEqual(["一二三四五 六"]);
     expect(await labels("一 二 三 四 五 七")).toEqual([]);
     expect(await labels(Array(50).fill("一").join(" "))).toEqual([]);
+    const near = point(35, 135);
+    const found = await directory.searchLocations(
+      "一 二 三 四 五 六",
+      near,
+      10,
+    );
+    expect(unwrap(found)).toHaveLength(1);
   });
 
   it("serves the rows from before they had an area", async () => {

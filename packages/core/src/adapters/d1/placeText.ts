@@ -3,12 +3,6 @@ import { toSearchText } from "@repo/core/lib/searchText";
 
 const withoutSpaces = (text: string) => toSearchText(text).replace(/\s/g, "");
 
-/**
- * 大字 before the name of a town adds nothing to it, and addresses often leave it
- * out.
- */
-export const withoutSection = (text: string) => text.replace(/大字(?=.)/g, "");
-
 /** Two names with the same key are the same name. */
 export const nameKey = withoutSpaces;
 

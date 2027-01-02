@@ -128,7 +128,7 @@ pnpm db:apply:production
    cd -
    ```
 
-2. SQLにする。住所の書き方をそろえた形も、ここで一緒に書き込む。そろえ方（`packages/core/src/adapters/d1/placeText.ts`）を変えた版を公開するときは、`addresses`と`places`のSQLを作り直して入れ直す。古い形のままの行は、住所から見つからない。`locations`の列か、値の作り方（`packages/core/src/adapters/d1/locationData.ts`）を変えた版を公開するときは、公開した後に`locations`を取り出し直して入れ直す。それまでは、ある場所が候補に出ず、どこを選んでも半径1kmの範囲になる
+2. SQLにする。住所の書き方をそろえた形も、ここで一緒に書き込む。そろえ方（`packages/core/src/adapters/d1/placeText.ts`）を変えた版を公開するときは、`addresses`と`places`のSQLを作り直して入れ直す。古い形のままの行は、住所から見つからない。`locations`の列か、値の作り方（`packages/core/src/adapters/d1/`の`locationData.ts`と`locationText.ts`）を変えた版を公開するときは、公開した後に`locations`を取り出し直して入れ直す。それまでは、ある場所が候補に出ず、どこを選んでも半径1kmの範囲になる
 
    ```bash
    node apps/web/scripts/dataSql.ts addresses /tmp/wynd-data/addresses.csv > /tmp/wynd-data/addresses.sql
@@ -156,8 +156,8 @@ pnpm db:apply:production
 | --- | --- | --- | --- | --- |
 | `addresses` | 16,422,529 | 1.70 GB | 2.57 GB | 約4,900万 |
 | `places` | 1,315,335 | 391 MB | 0.63 GB | 約660万 |
-| `locations` | 139,383 | 44 MB | 0.04 GB | 約40万 |
-| 合計 | 約1,790万 | 2.1 GB | 約3.2 GB | 約5,600万 |
+| `locations` | 139,383 | 63 MB | 0.06 GB | 約40万 |
+| 合計 | 約1,790万 | 2.1 GB | 約3.3 GB | 約5,600万 |
 
 D1の上限は、1つのデータベースが10 GB、取り込むファイルが5 GB、1つの文が100 kB。どれにも収まる。有料プランには月5,000万行の書き込みと5 GBの保存が含まれるので、最初の取り込みの超過は$6ほど。同じ月に入れ直すと、古い行を消す分も数えて$60〜110かかる。取り込みが終わると、数えられた行数（`rows written`）が出る。本物のD1にこの大きさを入れることは、まだ試していない。
 

@@ -587,6 +587,7 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       "高崎 本町",
       "本町　高崎市",
       "群馬 高崎 本町",
+      "群馬高崎 本町",
     ])("TC-ports-placeDirectory-42 finds what every part of %j fits", async (query) => {
       expect(await found(HONCHO, query)).toEqual(["群馬県高崎市本町"]);
     });
@@ -603,6 +604,8 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       "高崎市本町",
       "群馬県高崎市本町",
       "高崎本町",
+      "群馬高崎市本町",
+      "群馬高崎本町",
     ])("TC-ports-placeDirectory-44 finds %j, written as in an address", async (query) => {
       const other = located("area", "群馬県高崎市", "本町通", TAKASAKI);
       expect(await found([other, ...HONCHO], query)).toEqual([
@@ -637,7 +640,11 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       ];
       for (const query of ["群馬吉岡町", "群馬県吉岡町"]) {
         expect(await found(locations, query)).toEqual([`${area}吉岡町`]);
+        expect(await found(locations, `${query}漆原`)).toEqual([
+          `${area}吉岡町漆原`,
+        ]);
       }
+      expect(await found(locations, "北群馬吉岡町")).toEqual([]);
     });
 
     it("TC-ports-placeDirectory-49 finds a town with and without 大字 or 字", async () => {
@@ -671,24 +678,47 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
           "愛知県名古屋市天白町大字植田",
         ]);
       }
+      expect(await found(locations, "長倉 大字")).toHaveLength(2);
       expect(await found(locations, "大字")).toEqual([]);
     });
 
-    it("TC-ports-placeDirectory-50 finds a station in an address without the town", async () => {
+    it("TC-ports-placeDirectory-51 takes 字 in a name for a part of it", async () => {
+      const locations = [located("area", "京都府京都市", "大文字町", TAKASAKI)];
+      expect(await found(locations, "文字町")).toEqual([
+        "京都府京都市大文字町",
+      ]);
+      expect(await found(locations, "大文町")).toEqual([]);
+    });
+
+    it("TC-ports-placeDirectory-52 looks for a near municipality among equal fits", async () => {
+      const locations = [
+        located("municipality", "近", "三島台町", TAKASAKI),
+        located("area", "近", "三島", TAKASAKI),
+        located("municipality", "遠", "三島市", OSAKA),
+      ];
+      expect(await found(locations, "三島", TAKASAKI)).toEqual([
+        "遠三島市",
+        "近三島",
+        "近三島台町",
+      ]);
+    });
+
+    it.each([
+      "尼崎市尼崎駅",
+      "兵庫県尼崎駅",
+      "兵庫尼崎市尼崎駅",
+      "兵庫県尼崎市潮江尼崎駅",
+    ])("TC-ports-placeDirectory-50 finds %j, a station in an address", async (query) => {
       const locations = [
         located("station", "兵庫県尼崎市潮江", "尼崎駅", TAKASAKI),
-        located("area", "京都府京都市中京区", "六角通", TAKASAKI),
+        located("area", "兵庫県尼崎市", "尼崎駅前", TAKASAKI),
       ];
-      for (const query of [
-        "尼崎市尼崎駅",
-        "兵庫県尼崎市尼崎駅",
-        "兵庫県尼崎市潮江尼崎駅",
-      ]) {
-        expect(await found(locations, query)).toEqual([
-          "兵庫県尼崎市潮江尼崎駅",
-        ]);
-      }
-      expect(await found(locations, "京都市六角通")).toEqual([]);
+      const [first] = await found(locations, query);
+      expect(first).toBe("兵庫県尼崎市潮江尼崎駅");
+    });
+
+    it("TC-ports-placeDirectory-53 does not find a town in an address without the municipality", async () => {
+      expect(await found(HONCHO, "群馬県本町")).toEqual([]);
     });
 
     it("TC-ports-placeDirectory-45 does not take a part of a name for an address", async () => {

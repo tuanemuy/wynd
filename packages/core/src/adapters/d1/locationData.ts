@@ -3,9 +3,8 @@ import {
   quoted,
   replaceStatements,
 } from "@repo/core/adapters/d1/loadStatements";
-import { withoutSection } from "@repo/core/adapters/d1/placeText";
+import { toLocationText } from "@repo/core/adapters/d1/locationText";
 import { LOCATION_KINDS } from "@repo/core/domain/store/ports/placeDirectory";
-import { toSearchText } from "@repo/core/lib/searchText";
 
 const HEADER = "kind,label,reading,area,area_reading,lat,lng,radius";
 /** More than any prefecture needs. */
@@ -32,29 +31,43 @@ const withoutDistrict = (parts: readonly string[]) =>
 const unique = (texts: readonly string[]) => [...new Set(texts)];
 
 /**
- * The parts of an area, all of them and without those that addresses leave out:
- * the district, and the town that tells two stations of one name apart.
+ * The parts of an area, with and without the district, which addresses often
+ * leave out. For a station the prefecture is enough.
  */
 function areasOf(
   kind: string,
   parts: readonly string[],
 ): (readonly string[])[] {
-  const hasTown = kind === "station" && withoutDistrict(parts).length > 2;
-  const areas = hasTown ? [parts, parts.slice(0, -1)] : [parts];
+  const areas =
+    kind === "station"
+      ? parts.map((_, last) => parts.slice(0, last + 1))
+      : [parts];
   return [...areas, ...areas.map(withoutDistrict)];
 }
 
 /**
- * The names as an address leads to them from each part of an area on. Its last
- * letter may be left out: 高崎市本町 is 高崎本町 as well.
+ * 群馬県高崎市 is 群馬高崎市, 群馬県高崎 and 群馬高崎 as well. A district keeps what
+ * it ends with.
  */
+const writtenAs = (parts: readonly string[]): string[] =>
+  parts.reduce(
+    (starts, part) => {
+      const short = isDistrict(part) ? [] : [part.slice(0, -1)];
+      return starts.flatMap((start) =>
+        [part, ...short].map((each) => `${start}${each}`),
+      );
+    },
+    [""],
+  );
+
+/** The names as an address leads to them from each part of an area on. */
 const addressesOf = (
   areas: readonly (readonly string[])[],
   names: readonly string[],
 ) =>
   areas
-    .flatMap((parts) => parts.map((_, start) => parts.slice(start).join("")))
-    .flatMap((area) => [area, area.slice(0, -1)])
+    .flatMap((parts) => parts.map((_, start) => parts.slice(start)))
+    .flatMap(writtenAs)
     .flatMap((area) => names.map((name) => `${area}${name}`));
 
 function toValues(line: string, number: number): string {
@@ -74,23 +87,22 @@ function toValues(line: string, number: number): string {
     throw new Error(`Line ${number} is not a location: ${line}`);
   }
   const parts = (area ?? "").split(" ");
-  const areas = areasOf(kind ?? "", parts);
-  const written = withoutSection(label);
+  const written = toLocationText(label);
   // 字 is a part of other names as well, so it only goes from the start.
-  const name = written.replace(/^字(?=.)/, "");
+  const name = written.replace(/^字/, "");
   const searched = [
     name,
     reading ?? "",
-    unique(areas.map((each) => each.join(""))).join("\n"),
+    unique([parts, withoutDistrict(parts)].flatMap(writtenAs)).join("\n"),
     // Each after a line break, which tells where one starts.
     unique([
-      ...addressesOf(areas, unique([name, written])),
+      ...addressesOf(areasOf(kind ?? "", parts), unique([name, written])),
       ...(written === name ? [] : [written]),
     ])
       .map((address) => `\n${address}`)
       .join(""),
     areaReading ?? "",
-  ].map(toSearchText);
+  ].map(toLocationText);
   const texts = [kind ?? "", label, parts.join(""), ...searched].map(quoted);
   return `(${[number - 1, ...texts, lat, lng, radius].join(", ")})`;
 }

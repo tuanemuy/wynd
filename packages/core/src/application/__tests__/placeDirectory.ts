@@ -9,35 +9,45 @@ import { Address } from "@repo/core/domain/store/valueObject";
 import { err, ok } from "@repo/core/lib/result";
 
 const SUFFIX = /[都道府県郡市区町村駅]$/;
-const AREA = /^(.{2,3}[都道府県])?(.+郡)?(.+市(?=.))?(.*)$/;
+const AREA =
+  /^(東京都|北海道|京都府|大阪府|.{2,3}県)?(.+郡)?(.+市(?=[^市]))?(.*)$/;
 /** `長野県`, `北佐久郡` and `軽井沢町` of `長野県北佐久郡軽井沢町`. */
 export const areaParts = (area: string) =>
   (AREA.exec(area) ?? []).slice(1).filter((part) => part);
 
-/** With and without the district, and the town of a station. */
-function areasOf({ kind, area }: LocationCandidate): string[][] {
+const withoutDistrict = (parts: readonly string[]) =>
+  parts.filter((part) => !part.endsWith("郡"));
+
+/** What may come before the name in an address. */
+function startsOf({ kind, area }: LocationCandidate): string[] {
   const parts = areaParts(area);
-  const town = kind === "station" && parts[1]?.endsWith("市") ? parts[2] : null;
-  const areas = [parts, parts.filter((part) => part !== town)];
-  return [
-    ...areas,
-    ...areas.map((each) => each.filter((part) => !part.endsWith("郡"))),
-  ];
+  const areas =
+    kind === "station" ? parts.map((_, i) => parts.slice(0, i + 1)) : [parts];
+  return [...areas, ...areas.map(withoutDistrict)]
+    .flatMap((each) => each.map((_, i) => each.slice(i)))
+    .flatMap((each) =>
+      each.reduce(
+        (starts, part) =>
+          starts.flatMap((start) => [
+            start + part,
+            start + (part.endsWith("郡") ? part : part.slice(0, -1)),
+          ]),
+        [""],
+      ),
+    );
 }
 
 /** 0 to 2 for a fit by the name, 3 for one by what it is in, `null` for none. */
 function fitOf(location: LocationCandidate, term: string): number | null {
   const { kind } = location;
-  const written = location.label.replace(/大字(?=.)/g, "");
-  const label = written.replace(/^字(?=.)/, "");
-  const areas = areasOf(location);
-  const isIn = areas.some((each) => each.join("").includes(term));
+  const starts = startsOf(location);
+  const written = location.label.replaceAll("大字", "");
+  const label = written.replace(/^字/, "");
+  const isIn = starts.some((start) => start.includes(term));
   const leads =
     !isIn &&
     !label.includes(term) &&
-    [[""], ...areas]
-      .flatMap((parts) => parts.map((_, i) => parts.slice(i).join("")))
-      .flatMap((each) => [each, each.slice(0, -1)])
+    ["", ...starts]
       .flatMap((each) => [`${each}${label}`, `${each}${written}`])
       .some((address) => address.startsWith(term));
   const isSame =
@@ -75,10 +85,8 @@ function findLocations(
   query: string,
   near: GeoPoint | null,
 ): LocationCandidate[] {
-  const terms = query
-    .replace(/大字(?=.)/g, "")
-    .trim()
-    .split(/\s+/);
+  const terms = query.replaceAll("大字", "").trim().split(/\s+/);
+  if (!terms[0]) return [];
   const counts = new Map<string, number>();
   return locations
     .flatMap((location) => {
