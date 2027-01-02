@@ -71,7 +71,7 @@ export async function mergeStores({
         await saveInScope(tx, Store.redirect(pointer, targetId));
       }
       await tx.attachments.moveTo(sourceId, targetId);
-      await RegistrationReview.apply(tx, kept);
+      await RegistrationReview.apply(tx, kept, null);
       return { kind: "Merged" };
     },
   );

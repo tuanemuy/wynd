@@ -198,7 +198,7 @@ export const StoreIntake = {
       store.version,
     );
     return {
-      store: await RegistrationReview.apply(tx, extended),
+      store: await RegistrationReview.apply(tx, extended, origin),
       created: false,
     };
   },

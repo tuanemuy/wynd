@@ -504,13 +504,21 @@ export const Store = {
    * Lists a store that awaits confirmation once it meets the registration
    * policy. Returns any other store as it is.
    */
-  reconsider: (store: LiveStore, saverCount: number): LiveStore => {
+  reconsider: (
+    store: LiveStore,
+    saverCount: number,
+    origin: IntakeOrigin | null,
+  ): LiveStore => {
     if (store.kind !== "draft" || store.status.kind !== "awaitingConfirmation")
       return store;
     const { name, favored } = store;
     const facts = { name, place: store.status.place };
-    return RegistrationPolicy.decide({ ...facts, favored }, saverCount) ===
-      "listed" && RegistrationPolicy.hasListingFacts(facts)
+    const decided = RegistrationPolicy.decide(
+      { ...facts, favored },
+      saverCount,
+      origin,
+    );
+    return decided === "listed" && RegistrationPolicy.hasListingFacts(facts)
       ? listByPolicy(store, facts)
       : store;
   },
@@ -534,7 +542,8 @@ export const Store = {
       createdAt: now,
       version: 0,
     };
-    return Store.reconsider(draft, RegistrationPolicy.saversAtCreation(origin));
+    const savers = RegistrationPolicy.saversAtCreation(origin);
+    return Store.reconsider(draft, savers, origin);
   },
 
   /** What the first one has stays, and the second one adds to it. */

@@ -20,7 +20,7 @@
 | Savable store | 保存できる店 | 利用者が新しく保存できる店（`Store.isSavable`） |
 | Awaiting review | レビュー待ち | 自動で登録し、管理者のレビューを待つ掲載中の店の印 |
 | Registration policy | 登録の条件 | 新しく作った店を、掲載中・確認待ち・住所待ちのどれにするかの規則 |
-| Intake origin | 作った経路 | 登録の条件で店を作る経路。利用者のURLでの保存、管理者のURLからの追加、自動調査 |
+| Intake origin | 受け付けの経路 | 登録の条件で店を作るか、すでにある店に情報を足す経路。利用者のURLでの保存、管理者のURLからの追加、自動調査 |
 | Review queue | 管理者が確かめる店 | 管理者が確かめる店（`Store.isInReviewQueue`） |
 | Intake | 受け付け | URLから、それを持つ店を探すか、店の情報を自動で埋めること |
 | Ownership | 本人確認 | 店の人が、店のリンクのSNSアカウントの持ち主であると確かめた記録。掲載を始めた店が `ownership` として持つ |
@@ -203,8 +203,8 @@ type LiveStore = DraftStore | PublishedStore   // まとめた店ではない店
 | --- | --- | --- | --- |
 | `applyFacts` | `store: LiveStore`, `facts: StoreFacts` | `LiveStore` | `name`・場所・`category` を `facts` に置き換える。住所待ちの店は `RegistrationPolicy.waiting` で確認待ちになり、登録しないの店は `place` を置き換える。店の情報を当てる規則はここだけが定める |
 | `listByPolicy` | `store: LiveStore` | `LiveStore` | 登録の条件で掲載中にする: `review: "awaitingReview"`、本人確認なしの掲載中にする。登録の条件で掲載中にした店の形はここだけが定める |
-| `createFromIntake` | `id: StoreId`, `facts: IntakeFacts`, `origin: "userSave" \| "admin" \| "survey"`, `now: Instant` | `LiveStore` | `RegistrationPolicy.decide(facts, RegistrationPolicy.saversAtCreation(origin))` の結果で、`createdAt: now` の店を作る。`"listed"` なら登録の条件で掲載中にする |
-| `reconsider` | `store: LiveStore`, `saverCount: number` | `LiveStore` | 確認待ちの店で `RegistrationPolicy.decide({ name: store.name, place: 確認待ちの place, favored: store.favored }, saverCount)` が `"listed"` を返せば、登録の条件で掲載中にする。それ以外の店はそのまま返す |
+| `createFromIntake` | `id: StoreId`, `facts: IntakeFacts`, `origin: "userSave" \| "admin" \| "survey"`, `now: Instant` | `LiveStore` | `RegistrationPolicy.decide(facts, RegistrationPolicy.saversAtCreation(origin), origin)` の結果で、`createdAt: now` の店を作る。`"listed"` なら登録の条件で掲載中にする |
+| `reconsider` | `store: LiveStore`, `saverCount: number`, `origin: "userSave" \| "admin" \| "survey" \| null` | `LiveStore` | 確認待ちの店で `RegistrationPolicy.decide({ name: store.name, place: 確認待ちの place, favored: store.favored }, saverCount, origin)` が `"listed"` を返せば、登録の条件で掲載中にする。それ以外の店はそのまま返す |
 | `register` | `store: LiveStore`, `facts: StoreFacts \| null`, `admin: AdminActor` | `Result<PublishedStore, MissingFacts \| NotRegistrable>` | 登録されていない店を `review: "settled"` の掲載中にする。`facts` があれば `applyFacts` してから登録する。`RegistrationPolicy.hasListingFacts({ name, place: placeOf(store) })` を満たさなければ `MissingFacts`。掲載を始めた店は `NotRegistrable` |
 | `reject` | `store: LiveStore`, `admin: AdminActor` | `Result<DraftStore, NotRejectable>` | `isAdminRemovable` を満たす店を登録しないにする。`name` と `placeOf(store)` を保つ。登録しないの店と、`isAdminRemovable` を満たさない店は `NotRejectable` |
 | `markReviewed` | `store: LiveStore`, `facts: StoreFacts \| null` | `Result<PublishedStore, NotAwaitingReview>` | レビュー待ちの掲載中の店を `review: "settled"` にする。`facts` があれば `applyFacts` してからにする。管理者のレビューで使う |
@@ -271,7 +271,7 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
 - 責務: 登録の条件で、店を掲載中・確認待ち・住所待ちのどれにするかを決める
 - メソッド:
   - `hasListingFacts(facts: { name: StoreName | null; place: Place | null }): boolean` — 掲載に要る情報（店名と場所）がそろっていれば `true`。掲載に要る情報はここだけが定める
-  - `decide(facts: { name: StoreName | null; place: Place | null; favored: boolean }, saverCount: number): "listed" | "awaitingConfirmation" | "awaitingAddress"` — `hasListingFacts(facts)` を満たし、`favored` か `saverCount` が 2 以上なら `"listed"`。それ以外は `waiting(place)`
+  - `decide(facts: { name: StoreName | null; place: Place | null; favored: boolean }, saverCount: number, origin: "userSave" | "admin" | "survey" | null): "listed" | "awaitingConfirmation" | "awaitingAddress"` — `hasListingFacts(facts)` を満たし、`favored` か、`saverCount` が 2 以上か、`origin` が `"survey"` なら `"listed"`。`origin` は、受け付けの中で決めるならその経路、受け付けのほかで見直すなら `null`。それ以外は `waiting(place)`
   - `favorable(link: StoreLink): boolean` — 優遇の元になれるリンクか。`link.kind` が `instagram` なら `true`（TikTok やサイトのリンクは、プロアカウントでも優遇しない）
   - `favors(link: StoreLink, professional: boolean): boolean` — `favorable(link)` で `professional` なら `true`。登録の条件で優遇するアカウントは `favorable` と `favors` だけが定める
   - `waiting(place: Place | null): "awaitingConfirmation" | "awaitingAddress"` — `place` があれば `"awaitingConfirmation"`、なければ `"awaitingAddress"`。登録待ちの店を確認待ちと住所待ちに分ける規則はここだけが定める
@@ -308,7 +308,7 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
     - `links` は `link` と、`hints.extraLinks` のうち `key` が重ならないもの
   - `accept(tx: StoreTx, link: StoreLink, resolved: resolve の結果, origin: "userSave" | "admin" | "survey"): { store: LiveStore; created: boolean }` — `resolve` の結果（自動調査では `fill` の結果を `new` としたもの）を、スコープの中で確定する。URLと候補の受け付けを確定する規則はここだけが定める
     - `StoreIdentity.findExisting(tx.stores, …)` で読み直す（`existing` で `facts` がなければ `[link]`、それ以外は `facts.links` と `facts.placeRef` で）
-    - 店があり、`facts` があれば、`facts.links` のうちほかの店が持つリンク（`StoreRepository.findByLinkKey` が別の店を返すもの）を除いてから `Store.addSources(店, facts)` を `tx.stores.save`（読んだ `version`）で保存し（受け取ったURLを店のリンクに足す）、`RegistrationReview.apply` で見直す。`facts` がなければ店を変えない
+    - 店があり、`facts` があれば、`facts.links` のうちほかの店が持つリンク（`StoreRepository.findByLinkKey` が別の店を返すもの）を除いてから `Store.addSources(店, facts)` を `tx.stores.save`（読んだ `version`）で保存し（受け取ったURLを店のリンクに足す）、`RegistrationReview.apply`（`origin` を渡す）で見直す。`facts` がなければ店を変えない
     - 店がなく、`facts` もなければ（`resolve` の後に、見つけた店からそのリンクが外された）、`UnitOfWork` の `Conflict` を投げてスコープを終える（呼び直しても同じなので、ユースケースは `Conflict` を返す。利用者がやり直すと `resolve` が情報を埋め直す）
     - 店がなければ `Store.createFromIntake(新しい ID, facts, origin, now)` を `tx.stores.save`（`expectedVersion: null`）で作る（`created: true`）
   - `prefillForOwner(owner: OwnerActor): IntakeFacts` — `fill(StoreLink.forOwner(owner), すべて null・空のヒント)` の結果の `favored` を `RegistrationPolicy.favors(StoreLink.forOwner(owner), true)` にしたもの（店の人はプロアカウントなので、プロフィールが取れなくても変わらない）
@@ -316,9 +316,9 @@ isAdminRemovable を満たす店 ──mergeInto──▶ まとめた店（終�
 
 ### RegistrationReview
 
-- 責務: 確認待ちの店を、保存した人の数で見直す。登録の条件を満たした確認待ちの店を掲載中にすることはここだけが行う
-- メソッド: `apply(tx: StoreTx, store: LiveStore): LiveStore` — 店が確認待ちなら `Store.reconsider(store, tx.savers.count(store.id))` し、変わったら `tx.stores.save`（`store.version` を渡す）で保存する。返すのは保存後の店。確認待ちでなければ店を変えない
-- 確認待ちの店が掲載中の条件を新たに満たしうる書き込み（店を確認待ちにする、店の `favored` を `true` にする、店を保存した人を増やす）をしたユースケースは、同じスコープでその店に `apply` を呼ぶ。人を減らす書き込み（保存を外す、利用者の記録をまとめる）と、`favored` を `false` にする書き込みは呼ばない
+- 責務: 確認待ちの店を、保存した人の数と受け付けの経路で見直す。登録の条件を満たした確認待ちの店を掲載中にすることはここだけが行う
+- メソッド: `apply(tx: StoreTx, store: LiveStore, origin: "userSave" | "admin" | "survey" | null): LiveStore` — 店が確認待ちなら `Store.reconsider(store, tx.savers.count(store.id), origin)` し、変わったら `tx.stores.save`（`store.version` を渡す）で保存する。返すのは保存後の店。確認待ちでなければ店を変えない
+- 確認待ちの店が掲載中の条件を新たに満たしうる書き込み（店を確認待ちにする、店の `favored` を `true` にする、店を保存した人を増やす、自動調査の候補が店に当たる）をしたユースケースは、同じスコープでその店に `apply` を呼ぶ。人を減らす書き込み（保存を外す、利用者の記録をまとめる）と、`favored` を `false` にする書き込みは呼ばない
 - 依存するポート: `StoreRepository`, `SaverCounter`（スコープのものを使う）
 
 ### StoreIdentity

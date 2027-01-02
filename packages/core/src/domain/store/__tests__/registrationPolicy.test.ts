@@ -7,13 +7,16 @@ const place = { address: "東京都台東区谷中1-2-3" } as Place;
 
 describe("RegistrationPolicy.decide", () => {
   it.each([
-    [{ name, place, favored: false }, 1, "awaitingConfirmation"],
-    [{ name, place, favored: false }, 2, "listed"],
-    [{ name, place, favored: true }, 0, "listed"],
-    [{ name: null, place, favored: true }, 2, "awaitingConfirmation"],
-    [{ name, place: null, favored: true }, 2, "awaitingAddress"],
-  ] as const)("%o with %i savers: %s", (facts, savers, decided) => {
-    expect(RegistrationPolicy.decide(facts, savers)).toBe(decided);
+    [{ name, place, favored: false }, 1, null, "awaitingConfirmation"],
+    [{ name, place, favored: false }, 2, null, "listed"],
+    [{ name, place, favored: true }, 0, null, "listed"],
+    [{ name, place, favored: false }, 1, "userSave", "awaitingConfirmation"],
+    [{ name, place, favored: false }, 0, "admin", "awaitingConfirmation"],
+    [{ name, place, favored: false }, 0, "survey", "listed"],
+    [{ name: null, place, favored: true }, 2, "survey", "awaitingConfirmation"],
+    [{ name, place: null, favored: true }, 2, "survey", "awaitingAddress"],
+  ] as const)("%o with %i savers from %s: %s", (facts, savers, origin, decided) => {
+    expect(RegistrationPolicy.decide(facts, savers, origin)).toBe(decided);
   });
 });
 
