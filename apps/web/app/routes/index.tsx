@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { Explore } from "@/components/explore/Explore";
 import {
@@ -89,6 +89,7 @@ export const Route = createFileRoute("/")({
 function ExplorePage() {
   const { stores } = Route.useLoaderData();
   const reload = useReconcile();
+  const router = useRouter();
   const navigate = Route.useNavigate();
   const search = Route.useSearch();
   return (
@@ -107,14 +108,17 @@ function ExplorePage() {
         search={search}
         result={stores}
         onRetry={reload}
-        onChange={(change) =>
+        onChange={(change) => {
+          // The map can slide on, or the location come, while another page
+          // that was opened meanwhile loads.
+          if (router.history.location.pathname !== Route.fullPath) return;
           navigate({
             search: (previous) =>
               validateExploreSearch({ ...previous, ...change }),
             replace: true,
             resetScroll: false,
-          })
-        }
+          });
+        }}
         findStores={(request) => loadNearbyStores({ data: request })}
         findDestinations={(query) => findDestinations({ data: { query } })}
       />

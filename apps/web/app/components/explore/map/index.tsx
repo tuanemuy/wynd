@@ -8,7 +8,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
 import { PMTiles, Protocol, ResolvedValueCache } from "pmtiles";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { LocationDot } from "../LocationDot";
 import { MapMarker } from "../MapMarker";
 import { MapContext, type MapHandle } from "../mapHandle";
@@ -249,7 +249,9 @@ export function MapCanvas({
     move(null);
   }, [map, rangeKey, fitRequest]);
 
-  useEffect(() => {
+  // Not a passive effect: the map still takes the size of the page that it was
+  // removed from, and a move that this ends leads nowhere.
+  useLayoutEffect(() => {
     if (!map) return;
     const onStart = (event: MoveEvent) => {
       if (fitting.current) return;

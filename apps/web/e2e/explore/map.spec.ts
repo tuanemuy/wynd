@@ -614,6 +614,36 @@ test("the locate button ends a zoom of the wheel that began before it", async ({
   }
 });
 
+test("a map that slides on does not call back from a store that is opened", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  await page.waitForTimeout(700);
+  await pin(page, "喫茶 水音").click();
+  await page.waitForTimeout(700);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/assets/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await flickMap(page);
+  await page.getByRole("article").getByRole("link").dispatchEvent("click");
+  await expect(page).toHaveURL("/stores/seed-mizune");
+  // The slide ends on the map, which stays until the store is there.
+  await page.waitForTimeout(1500);
+  release();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "喫茶 水音" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL("/stores/seed-mizune");
+});
+
 test("a map that fails while it is moved leaves the search for the location", async ({
   page,
 }) => {
@@ -629,8 +659,6 @@ test("a map that fails while it is moved leaves the search for the location", as
   });
   await page.goto("/");
   await expect(mapOf(page).locator("canvas")).toBeVisible();
-  // The map takes its size once more, which would end the move.
-  await page.waitForTimeout(700);
   await page.mouse.move(200, 250);
   await page.mouse.down();
   await page.mouse.move(140, 330, { steps: 6 });
