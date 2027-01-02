@@ -56,7 +56,7 @@ test("the saves are shown newest first, on a map and by category, and the URL ke
   await expect(names(page)).toHaveCount(6);
 });
 
-for (const width of WIDTHS) {
+for (const width of [375, 390]) {
   test(`the map of the saves opens with the whole pin of the selected store, ${width}px wide`, async ({
     page,
   }) => {

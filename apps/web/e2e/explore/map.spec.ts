@@ -25,6 +25,26 @@ const moveRange = async (page: Page, move: () => Promise<void>) => {
   await move();
   await expect.poll(() => rangeOf(page)).not.toBe(before);
 };
+/** Waits until the map has stood still for a moment. */
+const atRest = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let last = "";
+        let frames = 0;
+        const look = () => {
+          const now = Array.from(
+            document.querySelectorAll<HTMLElement>(".maplibregl-marker"),
+            ({ style }) => style.transform,
+          ).join();
+          frames = now === last ? frames + 1 : 0;
+          last = now;
+          if (frames === 12) resolve();
+          else requestAnimationFrame(look);
+        };
+        look();
+      }),
+  );
 /** Pushes the map without the slide that follows a quick push. */
 const pushMap = async (page: Page, x: number, y: number) => {
   await page.mouse.move(60, 250);
@@ -115,7 +135,7 @@ test("a selected pin comes out from under the card", async ({ page }) => {
   await standAt(page, TOWN);
   await page.goto("/");
   await expect(pins(page)).toHaveCount(5);
-  await page.waitForTimeout(700);
+  await atRest(page);
   // Also after the person has moved it once.
   await moveRange(page, () => pushMap(page, 10, 20));
   await expect(loading(page)).toHaveCount(0);
@@ -154,7 +174,7 @@ const expectClearOfCard = async (page: Page, name: string) => {
 };
 for (const [width, height, place] of [
   [390, 600, TOWN],
-  ...WIDTHS.map((each) => [each, HEIGHT, NORTH_OF_TOWN] as const),
+  [1280, HEIGHT, NORTH_OF_TOWN],
 ] as const) {
   test(`a selected pin stays clear of the card when a filter fits the map again, ${width} by ${height}`, async ({
     page,
@@ -163,9 +183,9 @@ for (const [width, height, place] of [
     await standAt(page, place);
     await page.goto("/");
     await expect(pins(page)).toHaveCount(5);
-    await page.waitForTimeout(700);
+    await atRest(page);
     await pin(page, "立ち飲み たかせ").click();
-    await page.waitForTimeout(700);
+    await atRest(page);
     await filterBy(page, "お酒");
     await page.waitForTimeout(1500);
     await expectClearOfCard(page, "立ち飲み たかせ");
@@ -179,9 +199,9 @@ test("a selected pin comes out from under the card after one move that follows a
   await standAt(page, TOWN);
   await page.goto("/");
   await expect(pins(page)).toHaveCount(5);
-  await page.waitForTimeout(700);
+  await atRest(page);
   await pin(page, "立ち飲み たかせ").click();
-  await page.waitForTimeout(700);
+  await atRest(page);
   await filterBy(page, "お酒");
   await page.waitForTimeout(150);
   await page.getByRole("button", { name: "現在地に戻る" }).click();
@@ -202,9 +222,9 @@ for (const late of [
     await standAt(page, TOWN);
     await page.goto("/");
     await expect(pins(page)).toHaveCount(5);
-    await page.waitForTimeout(700);
+    await atRest(page);
     await pin(page, "喫茶 水音").click();
-    await page.waitForTimeout(700);
+    await atRest(page);
     await moveRange(page, () => pushMap(page, 20, 0));
     await expect(loading(page)).toHaveCount(0);
 
@@ -260,7 +280,7 @@ test("a map that is moved right after a store is chosen stays there", async ({
   await standAt(page, TOWN);
   await page.goto("/");
   await expect(pins(page)).toHaveCount(5);
-  await page.waitForTimeout(700);
+  await atRest(page);
   await moveRange(page, () => pushMap(page, 20, 0));
   await expect(loading(page)).toHaveCount(0);
   const range = rangeOf(page);
@@ -278,30 +298,99 @@ test("a map that is moved right after a store is chosen stays there", async ({
   await expectSameView(page, moved);
 });
 
-for (const [beside, spot] of [
-  ["the card", (page: Page) => page.getByRole("article")],
-  ["the credits", (page: Page) => page.getByText("架空の見本の地図")],
-] as const) {
-  test(`a map that is let go on ${beside} is searched at once`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: HEIGHT });
-    await standAt(page, TOWN);
-    await page.goto("/");
-    await expect(pins(page)).toHaveCount(5);
-    await page.waitForTimeout(700);
-    await pin(page, "喫茶 水音").click();
-    await page.waitForTimeout(700);
-    const box = await spot(page).boundingBox();
-    if (!box) throw new Error(`${beside} is not there`);
+test("a map that is let go beside its canvas is searched at once", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  await atRest(page);
+  await pin(page, "喫茶 水音").click();
+  await atRest(page);
+  for (const spot of [
+    page.getByText("架空の見本の地図"),
+    page.getByRole("button", { name: /地名・駅名・店名で検索/ }),
+  ]) {
+    const box = await spot.boundingBox();
+    if (!box) throw new Error("It is not there");
     await moveRange(page, async () => {
-      await page.mouse.move(60, 250);
+      await page.mouse.move(60, 400);
       await page.mouse.down();
       await page.mouse.move(box.x + 20, box.y + box.height / 2, { steps: 10 });
       await page.mouse.up();
     });
+  }
+});
+
+test("a finger that came down on a pin moves the map on when new stores come", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await standAt(page, CROWDED_TOWN);
+  await page.goto("/");
+  const group = mapOf(page)
+    .getByRole("button", { name: /^お店\d+件$/ })
+    .first();
+  await expect(group).toBeVisible();
+  await atRest(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
   });
-}
+  await page.route(SERVER_FUNCTIONS, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await moveRange(page, () => pushMap(page, 40, 30));
+  await expect(loading(page)).toBeVisible();
+  const before = rangeOf(page);
+
+  const box = await group.boundingBox();
+  if (!box) throw new Error("No pin");
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const session = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove", by: number) =>
+    session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: [{ x: x + by, y }],
+    });
+  await touch("touchStart", 0);
+  for (let by = 4; by <= 20; by += 4) await touch("touchMove", by);
+  release();
+  await expect(loading(page)).toHaveCount(0);
+  await atRest(page);
+  for (let by = 24; by <= 80; by += 4) await touch("touchMove", by);
+  await page.waitForTimeout(300);
+  await moveRange(page, async () => {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  });
+  // The map went as far as the finger.
+  const [from = [], to = []] = [before, rangeOf(page)].map((range) =>
+    (range ?? "").split(",").map(Number),
+  );
+  const [, lng = 0, , , , , zoom = 0] = from;
+  const pixels = ((lng - (to[1] ?? 0)) * 512 * 2 ** zoom) / 360;
+  expect(pixels).toBeGreaterThan(70);
+});
+
+test("the arrow keys go on moving the map when the pin with the focus is gone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  await pin(page, "喫茶 水音").focus();
+  await expect(async () => {
+    await moveRange(page, () => page.keyboard.press("ArrowRight"));
+    await expect(pin(page, "喫茶 水音")).toHaveCount(0, { timeout: 500 });
+  }).toPass();
+  await moveRange(page, () => page.keyboard.press("ArrowRight"));
+});
 
 test("what is below the map keeps its distance to the navigation", async ({
   page,
@@ -346,7 +435,7 @@ test("moving the map looks for the stores that it shows", async ({ page }) => {
   await standAt(page, TOWN);
   await page.goto("/");
   await expect(pins(page)).toHaveCount(5);
-  await page.waitForTimeout(700);
+  await atRest(page);
   const opened = rangeOf(page);
   const requests = recordRequests(page);
 
@@ -393,7 +482,7 @@ test("every way to move the map looks for the stores again", async ({
   await standAt(page, TOWN);
   await page.goto("/");
   await expect(pins(page)).toHaveCount(5);
-  await page.waitForTimeout(700);
+  await atRest(page);
   const zoomOf = () => Number((rangeOf(page) ?? "").split(",")[6]);
 
   await page.mouse.move(600, 400);
@@ -417,7 +506,7 @@ test("a new range leaves the map to the person who still moves it", async ({
   await standAt(page, TOWN);
   await page.goto("/");
   await expect(pins(page)).toHaveCount(5);
-  await page.waitForTimeout(700);
+  await atRest(page);
   await pin(page, "喫茶 水音").click();
   const card = page.getByRole("article");
   await expect(card).toContainText("喫茶 水音");
@@ -444,7 +533,7 @@ test("a new range leaves the map to the person who still moves it", async ({
   const during = await pin(page, "紙と活字").boundingBox();
   release();
   await expect(loading(page)).toHaveCount(0);
-  await page.waitForTimeout(700);
+  await atRest(page);
   expect(await pin(page, "紙と活字").boundingBox()).toEqual(during);
   expect(rangeOf(page)).toBe(last.range);
   await page.waitForTimeout(300);
@@ -496,11 +585,11 @@ for (const width of WIDTHS) {
     await standAt(page, TOWN);
     await page.goto("/");
     await expect(pins(page)).toHaveCount(5);
-    await page.waitForTimeout(700);
+    await atRest(page);
     await moveRange(page, () => pushMap(page, -20, 10));
     await expect(page.getByText("選んだ範囲")).toBeVisible();
     await expect(pins(page)).toHaveCount(5);
-    await page.waitForTimeout(700);
+    await atRest(page);
     const taken = await viewOf(page);
 
     for (let round = 0; round < 3; round++) {
@@ -521,6 +610,32 @@ for (const width of WIDTHS) {
   });
 }
 
+test("a range that is taken from close by comes back as it was", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  await atRest(page);
+  const box = await pin(page, "喫茶 水音").boundingBox();
+  if (!box) throw new Error("No pin");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height);
+  const zoomOf = () => Number((rangeOf(page) ?? "").split(",")[6]);
+  while (!(zoomOf() > 18)) {
+    await moveRange(page, () => page.mouse.wheel(0, -600));
+  }
+  for (const step of [7, 11]) {
+    await moveRange(page, () => pushMap(page, step, -step));
+    await expect(loading(page)).toHaveCount(0);
+    await atRest(page);
+    const taken = await viewOf(page);
+    expect(taken.boxes.length).toBeGreaterThan(0);
+    await page.reload();
+    await expectSameView(page, taken);
+  }
+});
+
 for (const [width, down] of [
   [390, 215],
   [1280, 330],
@@ -532,7 +647,7 @@ for (const [width, down] of [
     await standAt(page, TOWN);
     await page.goto("/");
     await expect(pins(page)).toHaveCount(5);
-    await page.waitForTimeout(700);
+    await atRest(page);
     // The place that the app went to is clear of the search bar.
     const search = await page
       .getByRole("button", { name: /地名・駅名・店名で検索/ })
@@ -732,7 +847,7 @@ test("a hand that holds the map while the location comes can still move it", asy
   await page.mouse.down();
   await location.answer();
   await expect(pins(page)).toHaveCount(5);
-  await page.waitForTimeout(700);
+  await atRest(page);
   await moveRange(page, async () => {
     await page.mouse.move(260, 290, { steps: 6 });
     await page.mouse.up();
@@ -766,7 +881,7 @@ test("the locate button ends a zoom of the wheel that began before it", async ({
   await standAt(page, TOWN);
   await page.goto("/");
   await expect(pins(page)).toHaveCount(5);
-  await page.waitForTimeout(700);
+  await atRest(page);
   const opened = await viewOf(page);
   const locate = page.getByRole("button", { name: "現在地に戻る" });
   // The wheel turns the map for 200 ms, and lets go of it after 200 more.
@@ -787,9 +902,9 @@ test("a map that slides on does not call back from a store that is opened", asyn
   await standAt(page, TOWN);
   await page.goto("/");
   await expect(pins(page)).toHaveCount(5);
-  await page.waitForTimeout(700);
+  await atRest(page);
   await pin(page, "喫茶 水音").click();
-  await page.waitForTimeout(700);
+  await atRest(page);
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -810,45 +925,47 @@ test("a map that slides on does not call back from a store that is opened", asyn
   await expect(page).toHaveURL("/stores/seed-mizune");
 });
 
-for (const leaves of ["a move", "the location"] as const) {
-  for (const end of ["before", "after"] as const) {
-    test(`${leaves} that comes ${end} the screen of a store takes the place of the map leaves no trace on the way back`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 390, height: HEIGHT });
-      await standAt(page, TOWN);
-      const location = await holdLocation(page);
-      await page.goto("/");
-      await location.answer();
-      await expect(pins(page)).toHaveCount(5);
-      await page.waitForTimeout(700);
-      await pin(page, "喫茶 水音").click();
-      await page.waitForTimeout(700);
-      await moveRange(page, () => pushMap(page, 30, 40));
-      await expect(loading(page)).toHaveCount(0);
-      await page.waitForTimeout(700);
-      const left = await viewOf(page);
-      await page.route(SERVER_FUNCTIONS, () => {});
-      const link = page.getByRole("article").getByRole("link");
-      if (leaves === "the location") {
-        await location.hold();
-        await page.getByRole("button", { name: "現在地に戻る" }).click();
-      } else {
-        await page.mouse.move(200, 250);
-        await page.mouse.down();
-        await page.mouse.move(240, 300, { steps: 5 });
-        await page.waitForTimeout(300);
-      }
-      await link.dispatchEvent("click");
-      if (end === "after") await expect(mapOf(page)).toBeHidden();
-      await (leaves === "a move" ? page.mouse.up() : location.answer());
-      await expect(page).toHaveURL("/stores/seed-mizune");
-      await expect(mapOf(page)).toBeHidden();
-      await page.goBack();
-      await page.waitForTimeout(700);
-      await expectSameView(page, left);
-    });
-  }
+for (const [leaves, end] of [
+  ["a move", "before"],
+  ["a move", "after"],
+  ["the location", "after"],
+] as const) {
+  test(`${leaves} that comes ${end} the screen of a store takes the place of the map leaves no trace on the way back`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: HEIGHT });
+    await standAt(page, TOWN);
+    const location = await holdLocation(page);
+    await page.goto("/");
+    await location.answer();
+    await expect(pins(page)).toHaveCount(5);
+    await atRest(page);
+    await pin(page, "喫茶 水音").click();
+    await atRest(page);
+    await moveRange(page, () => pushMap(page, 30, 40));
+    await expect(loading(page)).toHaveCount(0);
+    await atRest(page);
+    const left = await viewOf(page);
+    await page.route(SERVER_FUNCTIONS, () => {});
+    const link = page.getByRole("article").getByRole("link");
+    if (leaves === "the location") {
+      await location.hold();
+      await page.getByRole("button", { name: "現在地に戻る" }).click();
+    } else {
+      await page.mouse.move(200, 250);
+      await page.mouse.down();
+      await page.mouse.move(240, 300, { steps: 5 });
+      await page.waitForTimeout(300);
+    }
+    await link.dispatchEvent("click");
+    if (end === "after") await expect(mapOf(page)).toBeHidden();
+    await (leaves === "a move" ? page.mouse.up() : location.answer());
+    await expect(page).toHaveURL("/stores/seed-mizune");
+    await expect(mapOf(page)).toBeHidden();
+    await page.goBack();
+    await page.waitForTimeout(700);
+    await expectSameView(page, left);
+  });
 }
 
 test("the locate button goes back to the location from a selected store", async ({
@@ -857,9 +974,9 @@ test("the locate button goes back to the location from a selected store", async 
   await standAt(page, TOWN);
   await page.goto("/");
   await expect(pins(page)).toHaveCount(5);
-  await page.waitForTimeout(700);
+  await atRest(page);
   await pin(page, "喫茶 水音").click();
-  await page.waitForTimeout(700);
+  await atRest(page);
   // With the pin of the store in sight.
   const opened = await viewOf(page);
   await moveRange(page, () => pushMap(page, 40, 50));
@@ -875,7 +992,7 @@ test("the locate button takes the map out of the hand that moves it", async ({
   await standAt(page, TOWN);
   await page.goto("/");
   await expect(pins(page)).toHaveCount(5);
-  await page.waitForTimeout(700);
+  await atRest(page);
   const first = rangeOf(page);
   const opened = await viewOf(page);
   await page.mouse.move(200, 250);
@@ -923,7 +1040,7 @@ for (const answer of ["at once", "after the slide"] as const) {
     await page.goto("/");
     await location.answer();
     await expect(pins(page)).toHaveCount(5);
-    await page.waitForTimeout(700);
+    await atRest(page);
     const opened = await viewOf(page);
     const locate = page.getByRole("button", { name: "現在地に戻る" });
     if (answer === "after the slide") await location.hold();

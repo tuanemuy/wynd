@@ -19,6 +19,7 @@ import { ScaleBar } from "../ScaleBar";
 import { MoreStores, NoStores } from "../StoreCards";
 import { type PinnedStore, StorePins } from "../StorePins";
 import type { Shown } from "../shown";
+import { useHeldByFinger } from "../useHeldByFinger";
 
 /** What covers the map, with room for a pin, which stands on its location. */
 const COVERED = { top: 128, side: 24, bottom: 184 };
@@ -98,31 +99,35 @@ export function MapView({
             animated={false}
             fallback={null}
           >
-            {(result) =>
-              result === null ? (
-                <LoadFailure onRetry={shown.onRetry} />
-              ) : (
-                <>
-                  {handle ? (
-                    <StorePins
-                      stores={result.stores.map(pinOf)}
-                      margin={PIN_MARGIN}
-                      selectedId={selectedId}
-                      onSelect={setSelectedId}
-                      bottomOf={() =>
-                        bottom.current?.getBoundingClientRect().top ?? 0
-                      }
-                    />
-                  ) : null}
-                  <Below
-                    result={result}
-                    selectedId={selectedId}
-                    filtered={filtered}
-                    onClearFilter={onClearFilter}
-                  />
-                </>
-              )
-            }
+            {(result) => (
+              <Held value={result} map={handle?.map}>
+                {(result) =>
+                  result === null ? (
+                    <LoadFailure onRetry={shown.onRetry} />
+                  ) : (
+                    <>
+                      {handle ? (
+                        <StorePins
+                          stores={result.stores.map(pinOf)}
+                          margin={PIN_MARGIN}
+                          selectedId={selectedId}
+                          onSelect={setSelectedId}
+                          bottomOf={() =>
+                            bottom.current?.getBoundingClientRect().top ?? 0
+                          }
+                        />
+                      ) : null}
+                      <Below
+                        result={result}
+                        selectedId={selectedId}
+                        filtered={filtered}
+                        onClearFilter={onClearFilter}
+                      />
+                    </>
+                  )
+                }
+              </Held>
+            )}
           </Deferred>
         );
     }
@@ -192,6 +197,18 @@ export function MapView({
       </div>
     </MapContext>
   );
+}
+
+function Held<T>({
+  value,
+  map,
+  children,
+}: {
+  value: T;
+  map: MapHandle["map"] | undefined;
+  children: (value: T) => ReactNode;
+}) {
+  return children(useHeldByFinger(value, map));
 }
 
 function Below({
