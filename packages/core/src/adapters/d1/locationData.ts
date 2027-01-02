@@ -28,9 +28,13 @@ const AREA_END = new RegExp(
 );
 
 const unique = (texts: readonly string[]) => [...new Set(texts)];
-/** Addresses often leave out the district. */
-const withoutDistrict = (parts: readonly string[]) =>
-  parts.filter((part) => !part.endsWith("郡"));
+/** Addresses often leave out the district, and the ward of a city. */
+const withoutOptional = (parts: readonly string[]) =>
+  parts.filter(
+    (part, i) =>
+      !part.endsWith("郡") &&
+      !(part.endsWith("区") && parts[i - 1]?.endsWith("市")),
+  );
 const from = (parts: readonly string[]) =>
   parts.map((_, start) => parts.slice(start));
 const upTo = (parts: readonly string[]) =>
@@ -89,7 +93,7 @@ function toValues(line: string, number: number): string {
     throw new Error(`Line ${number} is not a location: ${line}`);
   }
   const parts = (area ?? "").split(" ");
-  const ways = [parts, withoutDistrict(parts)];
+  const ways = [parts, withoutOptional(parts)];
   const within = ways.flatMap(upTo).flatMap(from);
   // For a station the prefecture is enough.
   const before = kind === "station" ? within : ways.flatMap(from);

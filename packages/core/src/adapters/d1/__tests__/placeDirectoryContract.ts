@@ -781,6 +781,24 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       expect(await found(locations, query)).toEqual([expected]);
     });
 
+    it.each([
+      ["横浜市中区本牧元町", "神奈川県横浜市中区本牧元町"],
+      ["横浜市中区 本牧元町", "神奈川県横浜市中区本牧元町"],
+      ["神奈川県横浜市本牧元町", "神奈川県横浜市中区本牧元町"],
+      ["横浜市西区 横浜駅", "神奈川県横浜市西区横浜駅"],
+      ["横浜市西区", "神奈川県横浜市西区"],
+      ["横浜西区", "神奈川県横浜市西区"],
+      ["東京都本町", undefined],
+    ])("TC-ports-placeDirectory-58 finds %j, where a ward is in a city", async (query, expected) => {
+      const locations = [
+        located("municipality", "神奈川県横浜市", "西区", TAKASAKI),
+        located("station", "神奈川県横浜市西区", "横浜駅", TAKASAKI),
+        located("area", "神奈川県横浜市中区", "本牧元町", TAKASAKI),
+        located("area", "東京都中央区", "本町", TAKASAKI),
+      ];
+      expect(await found(locations, query)).toEqual(expected ? [expected] : []);
+    });
+
     it("TC-ports-placeDirectory-53 does not find a town in an address without the municipality", async () => {
       expect(await found(HONCHO, "群馬県本町")).toEqual([]);
     });

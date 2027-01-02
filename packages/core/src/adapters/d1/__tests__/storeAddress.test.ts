@@ -1,45 +1,48 @@
 import { municipalityParts } from "@repo/core/area";
+import { toNameText } from "@repo/core/lib/searchText";
 import { describe, expect, it } from "vitest";
 import { MUNICIPALITIES } from "../../../__tests__/municipalities";
-import { areaNamesOf, isInAddress } from "../storeAddress";
-
-describe("areaNamesOf", () => {
-  it.each([
-    ["〒602-0001京都府京都市上京区1-2", ["京都府", "京都市", "上京区"]],
-    ["日本、〒602ー0001京都府京都市上京区1-2", ["京都府", "京都市", "上京区"]],
-    ["〒150-0001渋谷区神南1", ["渋谷区"]],
-    ["長野市県町484", ["長野市"]],
-    ["福島県郡山市駅前1", ["福島県", "郡山市"]],
-    ["東京都府中市本町1", ["東京都", "府中市"]],
-    ["東京都八丈島八丈町大賀郷1", ["東京都", "八丈島", "八丈町"]],
-    ["東京都三宅島三宅村坪田1", ["東京都", "三宅島", "三宅村"]],
-    ["東京都東京都渋谷区神南1", ["東京都", "東京都", "渋谷区"]],
-    ["somewhere", []],
-  ])("finds those of %j", (address, names) => {
-    expect(areaNamesOf(address)).toEqual(names);
-  });
-
-  it("finds each municipality, without its prefecture as well", () => {
-    for (const name of Object.values(MUNICIPALITIES).join(" ").split(" ")) {
-      expect(areaNamesOf(`${name}本町1`)).toEqual(municipalityParts(name));
-    }
-  });
-});
+import { isInAddress } from "../storeAddress";
 
 describe("isInAddress", () => {
   it.each([
     ["三宅村", "東京都三宅島三宅村坪田1", true],
     ["宅村", "東京都三宅島三宅村坪田1", false],
+    ["八丈町大賀郷", "東京都八丈島八丈町大賀郷1", true],
     ["県町", "長野市県町484", true],
-    ["東京", "日本、〒150-0041 東京都渋谷区神南1", true],
-    ["京都", "日本、〒150-0041 東京都渋谷区神南1", false],
+    ["県町", "長野県長野市南長野県町477-15", true],
+    ["市役所", "群馬県前橋市大手町2-12-1前橋市役所内", true],
+    ["市役所", "前橋市大手町2-12-1前橋市役所内", true],
+    ["県庁", "静岡県somewhere静岡県庁西館", true],
+    ["県庁", "静岡県静岡市葵区追手町9-6静岡県庁西館", true],
+    ["市場", "東京都江東区豊洲6-5-1 東京都中央卸売市場", true],
+    ["東京", "日本、〒150ー0041 東京都渋谷区神南1", true],
+    ["京都", "日本、〒150ー0041 東京都渋谷区神南1", false],
+    ["谷区", "日本、〒150ー0041 東京都渋谷区神南1", false],
+    ["谷区", "〒150-0041 渋谷区神南1", false],
     ["都渋谷区", "東京都渋谷区神南1", false],
-    ["渋谷区", "東京都渋谷区神南1東京都ビル", true],
-    ["京都", "東京都渋谷区神南1東京都ビル", false],
-    ["谷区", "東京都渋谷区神南1 渋谷区民館", false],
+    ["京都", "東京都東京都渋谷区神南1", false],
+    ["東京都渋谷区", "東京都東京都渋谷区神南1", true],
+    ["谷区", "東京都東京都渋谷区神南1", false],
+    ["京都", "東京都渋谷区Aビル 東京都渋谷区神南1 東京都渋谷区", false],
+    ["谷区", "東京都渋谷区Aビル 東京都渋谷区神南1 東京都渋谷区", false],
+    ["渋谷区神南", "東京都渋谷区Aビル 東京都渋谷区神南1", true],
+    ["る東京都", "東京都渋谷区Aビル 東京都渋谷区神南1", true],
     ["東京都渋谷区", "東京都\u200e渋谷区神南1", true],
-    ["神南1東京都", "東京都渋谷区神南1東京都ビル", true],
+    ["1", "東京都渋谷区神南1", true],
+    ["神奈川", "東京都渋谷区神南1", false],
   ])("tells whether %j is in %j", (term, address, expected) => {
     expect(isInAddress(term, address)).toBe(expected);
+  });
+
+  it("takes each municipality from its start only, without its prefecture as well", () => {
+    for (const name of Object.values(MUNICIPALITIES).join(" ").split(" ")) {
+      const parts = municipalityParts(name).map(toNameText);
+      for (const part of parts) {
+        expect(isInAddress(part, `${name}1-2`)).toBe(true);
+        const end = part.slice(1);
+        expect(isInAddress(end, `${name}1-2`)).toBe(parts.includes(end));
+      }
+    }
   });
 });

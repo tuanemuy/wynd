@@ -15,12 +15,16 @@ const AREA =
 export const areaParts = (area: string) =>
   (AREA.exec(area) ?? []).slice(1).filter((part) => part);
 
-const withoutDistrict = (parts: readonly string[]) =>
-  parts.filter((part) => !part.endsWith("郡"));
+const withoutOptional = (parts: readonly string[]) =>
+  parts.filter(
+    (part, i) =>
+      !part.endsWith("郡") &&
+      !(part.endsWith("区") && parts[i - 1]?.endsWith("市")),
+  );
 
 /** The parts in a row that `isTaken` takes, from each one on. */
 const rowsOf = (area: string, isTaken: (isWhole: boolean) => boolean) =>
-  [areaParts(area), withoutDistrict(areaParts(area))].flatMap((parts) =>
+  [areaParts(area), withoutOptional(areaParts(area))].flatMap((parts) =>
     parts.flatMap((_, start) =>
       parts
         .map((_, last) => parts.slice(start, last + 1))

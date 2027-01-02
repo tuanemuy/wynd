@@ -14,18 +14,38 @@ const AFTER_ISLAND = /(?<=^(?:八丈|三宅)島)/;
 /** Spaces and characters that show nothing. */
 const withoutSpaces = (text: string) => text.replace(/[\s\p{Cf}]/gu, "");
 
-/** The prefectures, the district and the municipality in an address without spaces. */
-export function areaNamesOf(address: string): readonly string[] {
-  const local = address.replace(BEFORE_MUNICIPALITY, "");
-  return [
-    ...(address.match(PREFECTURE) ?? []),
-    ...municipalityParts(local).flatMap((part) => part.split(AFTER_ISLAND)),
-  ];
-}
+const positionsOf = (text: string) =>
+  Array.from({ length: text.length }, (_, at) => at);
 
-function isWithin(name: string, text: string, at: number): boolean {
-  const start = at === 0 ? -1 : text.lastIndexOf(name, at - 1);
-  return start >= 0 && at < start + name.length;
+/** Where the names in a row go on, when the first one starts at `start`. */
+const insideOf = (names: readonly string[], start: number): number[] =>
+  names.flatMap((name, i) => {
+    const from = start + names.slice(0, i).join("").length;
+    return Array.from({ length: name.length - 1 }, (_, at) => from + at + 1);
+  });
+
+/**
+ * The places within the name of the prefecture, the district and the
+ * municipality that an address without spaces starts with. An address can be
+ * there twice. Elsewhere the same letters are another name, as in 静岡県庁,
+ * 前橋市役所 or 南長野県町.
+ */
+function insideOfAreas(address: string): ReadonlySet<number> {
+  const [before = ""] = BEFORE_MUNICIPALITY.exec(address) ?? [];
+  const prefectures = [...before.matchAll(PREFECTURE)];
+  const municipality = municipalityParts(address.slice(before.length)).flatMap(
+    (part) => part.split(AFTER_ISLAND),
+  );
+  const names = [...(prefectures.at(-1) ?? []), ...municipality];
+  const isWhole = prefectures.length > 0 && municipality.length > 0;
+  const starts = positionsOf(address).filter(
+    (at) => isWhole && address.startsWith(names.join(""), at),
+  );
+  return new Set([
+    ...prefectures.flatMap(({ 0: name, index }) => insideOf([name], index)),
+    ...insideOf(municipality, before.length),
+    ...starts.flatMap((start) => insideOf(names, start)),
+  ]);
 }
 
 /**
@@ -35,10 +55,8 @@ function isWithin(name: string, text: string, at: number): boolean {
 export function isInAddress(term: string, address: string): boolean {
   const text = withoutSpaces(toNameText(address));
   const searched = withoutSpaces(term);
-  const names = areaNamesOf(text);
-  return Array.from({ length: text.length }, (_, at) => at).some(
-    (at) =>
-      text.startsWith(searched, at) &&
-      !names.some((name) => isWithin(name, text, at)),
+  const inside = insideOfAreas(text);
+  return positionsOf(text).some(
+    (at) => text.startsWith(searched, at) && !inside.has(at),
   );
 }
