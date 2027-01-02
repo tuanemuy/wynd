@@ -766,6 +766,21 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       ]);
     });
 
+    it.each([
+      ["鎌ヶ谷市 本町", "千葉県鎌ケ谷市本町"],
+      ["千葉県鎌ヶ谷市本町", "千葉県鎌ケ谷市本町"],
+      ["市ヶ谷", "東京都千代田区市ケ谷駅"],
+      ["茅ケ崎駅", "神奈川県茅ヶ崎市茅ヶ崎駅"],
+      ["茅ケ崎市 駅", "神奈川県茅ヶ崎市茅ヶ崎駅"],
+    ])("TC-ports-placeDirectory-57 finds %j, written with the other ke", async (query, expected) => {
+      const locations = [
+        located("area", "千葉県鎌ケ谷市", "本町", TAKASAKI),
+        located("station", "東京都千代田区", "市ケ谷駅", TAKASAKI),
+        located("station", "神奈川県茅ヶ崎市", "茅ヶ崎駅", TAKASAKI),
+      ];
+      expect(await found(locations, query)).toEqual([expected]);
+    });
+
     it("TC-ports-placeDirectory-53 does not find a town in an address without the municipality", async () => {
       expect(await found(HONCHO, "群馬県本町")).toEqual([]);
     });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toSearchText } from "../searchText";
+import { toNameText, toSearchText } from "../searchText";
 
 describe("toSearchText", () => {
   it.each([
@@ -16,5 +16,11 @@ describe("toSearchText", () => {
   it("does not change a text that is already in the form", () => {
     const text = toSearchText("ｶﾞ ＬＵＮＡ ヴァイオリン");
     expect(toSearchText(text)).toBe(text);
+  });
+});
+
+describe("toNameText", () => {
+  it.each(["市ヶ谷", "市ケ谷", "市け谷"])("turns %s into 市け谷", (text) => {
+    expect(toNameText(text)).toBe("市け谷");
   });
 });

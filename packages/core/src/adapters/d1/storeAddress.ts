@@ -1,5 +1,5 @@
 import { municipalityParts } from "@repo/core/area";
-import { toSearchText } from "@repo/core/lib/searchText";
+import { toNameText } from "@repo/core/lib/searchText";
 import { PREFECTURES } from "./placeText";
 
 /** A postal code or the country, for example. */
@@ -8,7 +8,11 @@ const PREFECTURE = new RegExp(`^(?:${PREFECTURES})`);
 /** 八丈島八丈町 and 三宅島三宅村 have the island before the municipality. */
 const AFTER_ISLAND = /(?<=^(?:八丈|三宅)島)/;
 
-const withoutSpaces = (text: string) => text.replace(/\s/g, "");
+/** What starts an address that is written twice: 東京都東京都 or 東京都府中市〒東京都府中市. */
+const REPEATED = new RegExp(`(${PREFECTURES})(.*?)\\P{L}*(?=\\1\\2)`, "u");
+
+/** Spaces and characters that show nothing. */
+const withoutSpaces = (text: string) => text.replace(/[\s\p{Cf}]/gu, "");
 
 /**
  * What stands before the names, the prefecture, the district and the
@@ -30,7 +34,7 @@ export function addressParts(address: string): readonly string[] {
  * prefecture, a district or a municipality: 京都 is not in 東京都.
  */
 export function isInAddress(term: string, address: string): boolean {
-  const text = withoutSpaces(toSearchText(address));
+  const text = withoutSpaces(toNameText(address)).replace(REPEATED, "");
   const searched = withoutSpaces(term);
   const parts = addressParts(text);
   const starts = parts.map((_, i) => parts.slice(0, i).join("").length);

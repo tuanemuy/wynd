@@ -45,7 +45,7 @@ export interface StoreRepository {
   /**
    * The stores of `Store.isExplorable` whose name or address contains every
    * part of the query between spaces, and whose name contains one at least,
-   * whatever its width, letter case or kana. A part does not start within the
+   * whatever its width, letter case or kana, with ヶ and ケ the same. A part does not start within the
    * name of a prefecture, a district or a municipality of an address. The fifth
    * part is all that is left. The name that is the query comes first, then the
    * names that start with it. Each part is in the order of the distance from

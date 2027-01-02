@@ -128,7 +128,7 @@ pnpm db:apply:production
    cd -
    ```
 
-2. SQLにする。住所の書き方をそろえた形も、ここで一緒に書き込む。そろえ方（`packages/core/src/adapters/d1/placeText.ts`）を変えた版を公開するときは、`addresses`と`places`のSQLを作り直して入れ直す。古い形のままの行は、住所から見つからない。`locations`の列か、値の作り方（`packages/core/src/adapters/d1/`の`locationData.ts`と`locationText.ts`）を変えた版を公開するときは、公開した後に`locations`を取り出し直して入れ直す。それまでは、ある場所が候補に出ず、どこを選んでも半径1kmの範囲になる
+2. SQLにする。住所の書き方をそろえた形も、ここで一緒に書き込む。そろえ方（`packages/core/src/adapters/d1/placeText.ts`）を変えた版を公開するときは、`addresses`と`places`のSQLを作り直して入れ直す。古い形のままの行は、住所から見つからない。`locations`の列か、値の作り方（`packages/core/src/adapters/d1/`の`locationData.ts`と`locationText.ts`、`packages/core/src/lib/searchText.ts`）を変えた版を公開するときは、公開した後に`locations`を取り出し直して入れ直す。それまでは、ある場所が候補に出ず、どこを選んでも半径1kmの範囲になる
 
    ```bash
    node apps/web/scripts/dataSql.ts addresses /tmp/wynd-data/addresses.csv > /tmp/wynd-data/addresses.sql

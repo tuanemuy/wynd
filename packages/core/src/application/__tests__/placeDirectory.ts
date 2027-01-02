@@ -36,12 +36,15 @@ const waysOf = (parts: readonly string[]) =>
     [""],
   );
 
+const sameKe = (text: string) => text.replaceAll("ヶ", "ケ");
+
 /** 0 to 2 for a fit by the name, 3 for one by what it is in, `null` for none. */
 function fitOf(location: LocationCandidate, term: string): number | null {
-  const { kind, area } = location;
+  const { kind } = location;
+  const area = sameKe(location.area);
   const within = rowsOf(area, () => true).flatMap(waysOf);
   const before = rowsOf(area, (isWhole) => isWhole || kind === "station");
-  const written = location.label.replaceAll("大字", "");
+  const written = sameKe(location.label).replaceAll("大字", "");
   const label = written.replace(/^字/, "");
   const isIn = within.includes(term);
   const names = [label, written];
@@ -93,7 +96,7 @@ function findLocations(
   query: string,
   near: GeoPoint | null,
 ): LocationCandidate[] {
-  const terms = query.replaceAll("大字", "").trim().split(/\s+/);
+  const terms = sameKe(query).replaceAll("大字", "").trim().split(/\s+/);
   if (!terms[0]) return [];
   const counts = new Map<string, number>();
   return locations

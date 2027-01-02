@@ -79,3 +79,11 @@ Context: 住所の部分を `area.ts` の表示用の関数と共通の読み方
 Decision: 部分に分ける `addressParts` を `area.ts` から `adapters/d1/storeAddress.ts` に移し、`area.ts` はこの変更の前のままにする。都道府県の一覧は `placeText.ts` と共有する。
 
 Consequences: 表示と検索で、都道府県の読み方が違う。都道府県を省いた「長野市県町」は、検索では分かれ、表示では変更の前と同じになる。
+
+## ADR-011: 「ヶ」と「ケ」は、比べるときに同じ字にする
+
+Context: 「市ヶ谷」「鎌ヶ谷市」は、元のデータでは「ケ」で書かれ、候補に出なかった（差分の読み10の反例1）。`toSearchText` で同じ字にすると、保存した店の `search_name` が行の形の検査と合わなくなり、移行から公開までに保存した店も読めなくなる。
+
+Decision: `toSearchText` は変えず、同じ字にした `toNameText` を足す。地名は取り込むときに、店名は読み出すSQLで、住所と検索の語はアプリで、その形にする。
+
+Consequences: 店名の並びは `toSearchText` の形のままなので、「ケ」で書いた店が「ヶ」で書いた店より先になる。

@@ -15,7 +15,7 @@ import type {
 } from "@repo/core/domain/store/ports/storeRepository";
 import type { ImageKey, LinkKey } from "@repo/core/domain/store/valueObject";
 import { err, ok, type Result } from "@repo/core/lib/result";
-import { toSearchText } from "@repo/core/lib/searchText";
+import { toNameText, toSearchText } from "@repo/core/lib/searchText";
 import {
   and,
   asc,
@@ -35,7 +35,7 @@ import {
 import { distanceFrom } from "../distance";
 import { storeLinks, stores } from "../schema";
 import type { Scope } from "../scope";
-import { searchTermsOf } from "../searchTerms";
+import { asNameText, searchTermsOf } from "../searchTerms";
 import { isInAddress } from "../storeAddress";
 import { after, oldestFirst, toPage } from "./cursor";
 import { limitWithin } from "./limit";
@@ -234,9 +234,10 @@ export function createStoreRepository(scope: Scope): StoreRepository {
 
     searchListedByName: async (query, near, limit) => {
       const count = limitWithin(limit, 20);
-      const whole = toSearchText(query).trim();
+      const whole = toNameText(query).trim();
       const terms = searchTermsOf(query);
       const { id, searchName } = stores;
+      const name = asNameText(searchName);
       const rows = await scope.read((db) => {
         const named = db
           .select()
@@ -244,16 +245,12 @@ export function createStoreRepository(scope: Scope): StoreRepository {
           .where(
             and(
               inArray(stores.status, EXPLORABLE_STATUSES),
-              or(
-                ...terms.map((term) =>
-                  gt(sql`instr(${searchName}, ${term})`, 0),
-                ),
-              ),
+              or(...terms.map((term) => gt(sql`instr(${name}, ${term})`, 0))),
             ),
           )
           .orderBy(
-            desc(eq(searchName, whole)),
-            desc(sql`instr(${searchName}, ${whole}) = 1`),
+            desc(eq(name, whole)),
+            desc(sql`instr(${name}, ${whole}) = 1`),
             ...(near ? [asc(distanceFrom(stores, near))] : []),
             asc(searchName),
             asc(id),
@@ -262,10 +259,11 @@ export function createStoreRepository(scope: Scope): StoreRepository {
       });
       // Addresses are compared here, because the database holds them as written.
       return rows
-        .filter(({ searchName, address }) =>
+        .filter(({ name, address }) =>
           terms.every(
             (term) =>
-              searchName?.includes(term) || isInAddress(term, address ?? ""),
+              toNameText(name ?? "").includes(term) ||
+              isInAddress(term, address ?? ""),
           ),
         )
         .slice(0, count)
@@ -282,7 +280,10 @@ export function createStoreRepository(scope: Scope): StoreRepository {
           .where(
             // A merged store has neither a name nor links.
             or(
-              gt(sql<number>`instr(${stores.searchName}, ${text})`, 0),
+              gt(
+                sql<number>`instr(${asNameText(stores.searchName)}, ${toNameText(query)})`,
+                0,
+              ),
               inArray(
                 stores.id,
                 db
