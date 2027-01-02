@@ -1,5 +1,5 @@
 config:
-  wynd-cf-resources:accountId: REPLACE_WITH_CF_ACCOUNT_ID
+  wynd-cf-resources:accountId: 5ca5e9b7a94fd68cb165f0c9151343b9
   wynd-cf-resources:zoneName: maku-ja.com
   wynd-cf-resources:appHostname: wynd.maku-ja.com
   wynd-cf-resources:appUrl: https://wynd.maku-ja.com
