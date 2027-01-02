@@ -606,6 +606,7 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       ["高崎本町", ["本町"]],
       ["群馬高崎市本町", ["本町"]],
       ["群馬高崎本町", ["本町"]],
+      ["群馬高崎本", []],
     ])("TC-ports-placeDirectory-44 finds %j, written as in an address", async (query, expected) => {
       const other = located("area", "群馬県高崎市", "本町通", TAKASAKI);
       expect(await found([other, ...HONCHO], query)).toEqual(

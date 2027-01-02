@@ -72,8 +72,9 @@ export interface PlaceDirectory {
   /**
    * The locations that every part of the query between spaces fits, by the name
    * of the location, by the whole name of what it is in or by both in a row, and
-   * one part at least by the name of the location. The fifth part is all that is left. The best fit comes first,
-   * then what is near to `near` or large. `limit` is 1 to 10.
+   * one part at least by the name of the location. The fifth part is all that is
+   * left. The best fit comes first, then what is near to `near` or large.
+   * `limit` is 1 to 10.
    */
   searchLocations(
     query: string,

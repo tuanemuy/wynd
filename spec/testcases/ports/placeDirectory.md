@@ -47,7 +47,7 @@
 | TC-ports-placeDirectory-41 | T に町「本町」、T の北 40km と 60km に駅「本町駅」、50km に町「本町」、70km・80km・90km に市「本町市」がある。検索サービスの順は、50km の町、90km・80km・70km の市、60km・40km の駅、T の町 | `searchLocations("本町", T, 10)`、`searchLocations("本町", null, 10)` | 1 つ目は、70km の市、T の町、40km の駅、80km の市、60km の駅、90km の市、50km の町の順。2 つ目は、90km の市、60km の駅、80km の市、40km の駅、70km の市、50km の町、T の町の順 |
 | TC-ports-placeDirectory-42 | 町 H1「本町」（群馬県高崎市）と町 H2「本町」（大阪府大阪市）がある | `searchLocations(q, null, 10)`。q は "高崎 本町"、"本町　高崎市"（全角の空白）、"群馬 高崎 本町"、"群馬高崎 本町" | どれも H1 だけ |
 | TC-ports-placeDirectory-43 | 町 H1「本町」（群馬県高崎市）と町 H2「本町」（大阪府大阪市）、市「高崎市」（群馬県）がある。2 つ目の操作では市がない | `searchLocations("高崎市", null, 10)`、`searchLocations("群馬県 高崎市", null, 10)` | 1 つ目は「高崎市」だけ、2 つ目は `[]` |
-| TC-ports-placeDirectory-44 | 町 H1「本町」（群馬県高崎市）と町 H2「本町」（大阪府大阪市）、町「本町通」（群馬県高崎市）がある | `searchLocations(q, null, 10)`。q は "高崎市本町"、"群馬県高崎市本町"、"高崎本町"、"群馬高崎市本町"、"群馬高崎本町" | "高崎市本町" と "群馬県高崎市本町" は H1、「本町通」の順、残りは H1 だけ |
+| TC-ports-placeDirectory-44 | 町 H1「本町」（群馬県高崎市）と町 H2「本町」（大阪府大阪市）、町「本町通」（群馬県高崎市）がある | `searchLocations(q, null, 10)`。q は "高崎市本町"、"群馬県高崎市本町"、"高崎本町"、"群馬高崎市本町"、"群馬高崎本町"、"群馬高崎本" | "高崎市本町" と "群馬県高崎市本町" は H1、「本町通」の順、"群馬高崎本" は `[]`、残りは H1 だけ |
 | TC-ports-placeDirectory-45 | 市「府中市」（東京都）だけがある | `searchLocations("京都府", null, 10)`、`searchLocations("東京都府中", null, 10)`、`searchLocations("東京府中", null, 10)` | 1 つ目は `[]`、残りは「府中市」 |
 | TC-ports-placeDirectory-46 | 町村「軽井沢町」（長野県北佐久郡）と、その中の町「長倉」がある | `searchLocations(q, null, 10)`。q は "長野県北佐久郡軽井沢町"、"長野県軽井沢町" と、それぞれの後に "長倉"、" 長倉" を続けたもの | 「軽井沢町」までの q は「軽井沢町」だけ、"長倉" まで続けた q は「長倉」だけ |
 | TC-ports-placeDirectory-47 | T に町村「日野町」、T の北 1km に郡「日野郡」、50km と 70km に町村「日野町」、40km と 60km に駅「日野駅」がある | `searchLocations("日野", T, 10)` | T の町村、1km の郡、50km の町村、40km の駅、70km の町村、60km の駅の順 |

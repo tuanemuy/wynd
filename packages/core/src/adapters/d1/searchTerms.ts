@@ -16,7 +16,6 @@ export function searchTermsOf(query: string): string[] {
 }
 
 const withoutSpaces = (text: string) => text.replace(/\s/g, "");
-const POSTAL_CODE = /^〒?[\d\p{Dash}ー]*/u;
 
 /**
  * Whether an address holds a term. It does not start within the name of a
@@ -24,12 +23,15 @@ const POSTAL_CODE = /^〒?[\d\p{Dash}ー]*/u;
  */
 export function isInAddress(term: string, address: string): boolean {
   const text = withoutSpaces(toSearchText(address));
-  const [postalCode = ""] = POSTAL_CODE.exec(text) ?? [];
-  const parts = addressParts(text.slice(postalCode.length));
   const searched = withoutSpaces(term);
-  return (
-    [postalCode, ...parts.slice(-1)].some((part) => part.includes(searched)) ||
-    parts.some((_, start) => parts.slice(start).join("").startsWith(searched))
+  const parts = addressParts(text);
+  const starts = parts.map((_, i) => parts.slice(0, i).join("").length);
+  const [, first = 0] = starts;
+  const rest = starts.at(-1) ?? 0;
+  return Array.from({ length: text.length }, (_, at) => at).some(
+    (at) =>
+      (at < first || at >= rest || starts.includes(at)) &&
+      text.startsWith(searched, at),
   );
 }
 
