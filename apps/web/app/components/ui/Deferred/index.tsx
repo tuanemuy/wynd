@@ -51,16 +51,22 @@ function Resolved<T>({
  * urgent, so React never runs a view transition for them, and one around the
  * content would hold the reconciling commit back until the animation ends.
  *
+ * `animated={false}` leaves that out as well. While a view transition starts,
+ * the browser gives a press to the page and not to the control under it, which
+ * is lost where a reveal follows what the person does all the time.
+ *
  * This is the per-fragment streaming mechanism. For whole-route navigation
  * pending UI, use the router's `defaultPendingComponent` instead.
  */
 export function Deferred<T>({
   promise,
   fallback,
+  animated = true,
   children,
 }: {
   promise: Usable<T>;
   fallback: ReactNode;
+  animated?: boolean;
   children: (value: T) => ReactNode;
 }): ReactNode {
   // Lazy initializer / updater forms: `Usable` admits `Context`, which is
@@ -74,11 +80,12 @@ export function Deferred<T>({
     startTransition(() => setShown(() => promise));
   }, [promise]);
 
-  return (
+  const content = <Resolved promise={shown}>{children}</Resolved>;
+  return animated ? (
     <Suspense fallback={<ViewTransition>{fallback}</ViewTransition>}>
-      <ViewTransition update="none">
-        <Resolved promise={shown}>{children}</Resolved>
-      </ViewTransition>
+      <ViewTransition update="none">{content}</ViewTransition>
     </Suspense>
+  ) : (
+    <Suspense fallback={fallback}>{content}</Suspense>
   );
 }

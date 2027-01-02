@@ -203,7 +203,11 @@ export function Explore({
           onLocateFail={() => setNotice(NOT_LOCATED)}
           onClearFilter={() => filterBy([])}
           onSearch={openSearch}
-          onFail={() => setMapFailed(true)}
+          onFail={() => {
+            setMapFailed(true);
+            // The move that was to lead to a range is gone with the map.
+            setTookOver(false);
+          }}
         />
       ) : shown.range === null ? (
         <div className="mt-4">

@@ -229,9 +229,10 @@ export function MapCanvas({
     () => range !== null && movedTo.current.delete(formatRange(range)),
   );
   const fitRange = useEffectEvent((shown: MapLibreMap, duration: number) => {
-    // This ends a move of the person, which slides on after the hand is off.
-    // Where that one was is not where the map goes.
+    // A move of the person can go on after the hand is off. Where this ends it
+    // is not where the map goes.
     fitting.current = true;
+    shown.stop();
     fit(shown, range, covered, duration);
     fitting.current = false;
     isMoving.current = false;

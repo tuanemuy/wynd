@@ -24,6 +24,7 @@ const { maps, FakeMap } = vi.hoisted(() => {
     keyboard = gesture();
     fitBounds = vi.fn();
     easeTo = vi.fn();
+    stop = vi.fn();
     remove = () => {};
     getContainer = () => ({ clientHeight: 800 });
     getCenter = () => this.camera;
@@ -166,7 +167,7 @@ it.each([
 ])("leaves a slide where it is led elsewhere, without a word about it (the range follows: %s)", (follows) => {
   const { map, update } = show({ follows });
   onMove.mockClear();
-  map.fitBounds.mockImplementation(() => map.fire("moveend", BY_HAND));
+  map.stop.mockImplementation(() => map.fire("moveend", BY_HAND));
   map.fire("movestart", BY_HAND);
   update({ range: STATION, follows });
   expect(map.fitBounds).toHaveBeenCalledTimes(1);

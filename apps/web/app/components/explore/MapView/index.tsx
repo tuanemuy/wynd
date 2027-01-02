@@ -92,7 +92,12 @@ export function MapView({
         return <ChooseLocation onSearch={onSearch} />;
       case "stores":
         return (
-          <Deferred key={shown.placeKey} promise={shown.result} fallback={null}>
+          <Deferred
+            key={shown.placeKey}
+            promise={shown.result}
+            animated={false}
+            fallback={null}
+          >
             {(result) =>
               result === null ? (
                 <LoadFailure onRetry={shown.onRetry} />
@@ -152,6 +157,7 @@ export function MapView({
           <Deferred
             key={shown.requestKey}
             promise={shown.result}
+            animated={false}
             fallback={<Loading />}
           >
             {() => null}

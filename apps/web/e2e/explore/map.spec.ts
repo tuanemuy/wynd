@@ -184,6 +184,15 @@ test("moving the map looks for the stores that it shows", async ({ page }) => {
   const opened = rangeOf(page);
   const requests = recordRequests(page);
 
+  // A press that comes while one starts is lost.
+  await page.evaluate(() => {
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (...change) => {
+      document.body.dataset.transitions = "started";
+      return start(...change);
+    };
+  });
+
   // Nothing is looked for while the map is held.
   await page.mouse.move(200, 250);
   await page.mouse.down();
@@ -199,6 +208,7 @@ test("moving the map looks for the stores that it shows", async ({ page }) => {
   await expect(loading(page)).toHaveCount(0);
   await expect(pins(page)).toHaveCount(5);
   expect(requests).toHaveLength(1);
+  await expect(page.locator("[data-transitions]")).toHaveCount(0);
   // What was visible is the range, so the map stays where it is.
   await page.waitForTimeout(700);
   const after = await pin(page, "喫茶 水音").boundingBox();
@@ -543,6 +553,51 @@ test("a late location does not take back a map that was moved after it", async (
   await location.answer();
   await page.waitForTimeout(700);
   expect(rangeOf(page)).toBe(last);
+});
+
+test("the locate button ends a zoom of the wheel that began before it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await standAt(page, TOWN);
+  await page.goto("/");
+  await expect(pins(page)).toHaveCount(5);
+  await page.waitForTimeout(700);
+  const opened = await viewOf(page);
+  const locate = page.getByRole("button", { name: "現在地に戻る" });
+  // The wheel turns the map for 200 ms, and lets go of it after 200 more.
+  for (const wait of [0, 100, 250, 350]) {
+    await page.mouse.move(200, 250);
+    for (let tick = 0; tick < 3; tick++) await page.mouse.wheel(0, -100);
+    await page.waitForTimeout(wait);
+    await locate.dispatchEvent("click");
+    await page.waitForTimeout(1200);
+    await expectSameView(page, opened);
+  }
+});
+
+test("a map that fails while it is moved leaves the search for the location", async ({
+  page,
+}) => {
+  await standAt(page, TOWN);
+  const location = await holdLocation(page);
+  let fail = () => {};
+  const failing = new Promise<void>((resolve) => {
+    fail = resolve;
+  });
+  await page.route(TILES, async (route) => {
+    await failing;
+    await route.abort();
+  });
+  await page.goto("/");
+  await expect(mapOf(page).locator("canvas")).toBeVisible();
+  await page.mouse.move(200, 250);
+  await page.mouse.down();
+  await page.mouse.move(140, 330, { steps: 6 });
+  fail();
+  await location.answer();
+  await expect(page.getByText(/地図を表示できません/)).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(5);
 });
 
 for (const answer of ["at once", "after the slide"] as const) {

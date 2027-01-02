@@ -21,6 +21,7 @@ E2Eは `e2e/explore/map.spec.ts`、component testは `components/explore/__tests
 | --- | --- |
 | `MapLayer` を使うほかの地図（`SavesMap`、`SurveyMap`、`MapPreview`、`StoreFactsForm`、`AccessMap`） | `onRangeMove` を渡さない。component testと、`e2e/bookmark`・`e2e/admin`・`e2e/store` |
 | ホイール1目盛りの拡大を利用者の動きと数えること（`SurveyMap` も受け取る） | 調査の中心が、見えている地図の中心になる。`MapCanvas.test.tsx` の `knows the person by the gesture …` |
+| `Deferred` を使うほかの画面 | `animated` を渡さず、描くものは前と同じ。E2Eの全件 |
 | `Shown` を使う `StoreList` | `requestKey` のまま。`e2e/explore/nearby.spec.ts` |
 | `range` を受け取る `loadNearbyStores`、`lastRange`、`CategorySheet` | 範囲の形は同じ。`range.test.ts`、`nearby.spec.ts` |
 
@@ -39,15 +40,12 @@ E2Eは `e2e/explore/map.spec.ts`、component testは `components/explore/__tests
 | 現在地が使えない端末で日本全体の地図を動かす | 「Showing nearby places first」 | 期待どおり |
 | その後の再読み込み | 同じ範囲 | 期待どおり |
 | 払って、滑っている間に「現在地に戻る」を押す | 開いたときと同じ範囲と地図 | 期待どおり |
-| 取得中に指を置いたまま現在地が取れる | 地図が現在地へ移り、ピンが5つ出る | 期待どおり |
+| ホイールで拡大した直後に「現在地に戻る」を押す | 開いたときと同じ範囲と地図 | 期待どおり（E2E `the locate button ends a zoom of the wheel …`） |
+| 取得中に指を置き、現在地が取れた0.3秒後か1.5秒後に離す | 地図が現在地へ移り、ピンが5つ出る | 期待どおり |
 
-比べた既存の画面は、`origin/main` の周辺の地図と、Figmaのフレーム44（読み込み中）・52（地図移動）。
-
-地図が現在地へ移っている途中（0.6秒）に指を離すと、地図が途中で止まる。`origin/main` でも同じに起きる。
+比べた既存の画面は、`origin/main` の周辺の地図と、Figmaのフレーム52（地図移動）。検索欄・表示の切り替え・縮尺・現在地のボタン・カードの位置は同じ。違いは、検索欄の下のボタンが無いことと、読み込む間もピンとカードが残ること。「読み込み中」の見た目と位置は `origin/main` と同じ。
 
 ホイールを1目盛りだけ回すと、MapLibreの `moveend` に元のイベントが無く、利用者の動きと数えられなかった。`movestart` のときの操作で見分けるように直した。
-
-4つの幅を同時に動かした3回のうち1回、幅1280で `Transition was aborted because of timeout in DOM update` がコンソールに出た。画面の結果は期待どおりだった。幅1280だけを2つ同時に動かした2回では出なかった。表示の切り替えを持つのは、変えていない `components/ui/Deferred` の `ViewTransition`。
 
 ## 変異
 
@@ -65,4 +63,7 @@ E2E:
 - `shownKey` を範囲から作ると、`the locate button ends a slide … after the slide` が赤
 - `shownKey` から動かした回数を外すと、`a late location does not take back a map …` が赤
 - `tookOver` を外すと、`a late location does not take back a map …` が赤
+- `map.stop()` を外すと、`the locate button ends a zoom of the wheel …` が赤
+- 地図が失敗したときに `tookOver` を戻さないと、`a map that fails while it is moved …` が赤
+- `ViewTransition` が始まる実装（`default="none"`）では、`moving the map looks for …` が赤。`every way to move the map …` は24回のうち4回落ち、外した後は20回とも通る
 - `useVisit` がいつも数えると、`a new range leaves the map to the person …` が赤
