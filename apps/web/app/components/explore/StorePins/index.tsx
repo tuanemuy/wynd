@@ -49,7 +49,7 @@ export function StorePins({
   /** Where the free part of the map ends, in pixels from the top. */
   bottomOf: () => number;
 }) {
-  const { map } = useMap();
+  const { map, isMoved } = useMap();
   const zoom = useCamera((shown) => Math.round(shown.getZoom() * 4) / 4);
   const [listed, setListed] = useState<Pins | null>(null);
 
@@ -78,11 +78,19 @@ export function StorePins({
     ] satisfies [number, number];
     if (by.some((distance) => distance !== 0)) map.panBy(by);
   });
+  const lastSelected = useRef(selectedId);
   useEffect(() => {
-    if (selectedId === null) return;
+    // The pins of a new place come with the store that stays selected.
+    const isChosen = selectedId !== lastSelected.current;
+    lastSelected.current = selectedId;
+    const wasMoved = isMoved();
+    // What the person moved the map to stays, until a store is chosen.
+    if (selectedId === null || (wasMoved && !isChosen)) return;
+
     let frame = 0;
     // On its way to a place the map would stop for the pin.
     const revealAtRest = () => {
+      if (isMoved() && !wasMoved) return;
       if (map.isMoving()) map.once("moveend", waitForRest);
       else reveal(selectedId);
     };
@@ -95,7 +103,7 @@ export function StorePins({
       cancelAnimationFrame(frame);
       map.off("moveend", waitForRest);
     };
-  }, [map, selectedId]);
+  }, [map, isMoved, selectedId]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the store has been chosen
   useEffect(() => {
     // The pin that opened the list can be gone, and the focus with it.

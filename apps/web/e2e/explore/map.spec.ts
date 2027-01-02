@@ -137,7 +137,42 @@ test("a selected pin comes out from under the card", async ({ page }) => {
   expect(requests).toEqual([]);
 });
 
-test("a selected pin stays clear of the card when a filter fits the map again", async ({
+const NORTH_OF_TOWN = { ...TOWN, latitude: 35.0119 };
+const filterBy = async (page: Page, category: string) => {
+  await page.getByRole("button", { name: /カテゴリー/ }).click();
+  const sheet = page.getByRole("dialog", { name: "カテゴリー" });
+  await sheet.getByText(category, { exact: true }).click();
+  await sheet.getByRole("button", { name: /表示/ }).click();
+  await expect(sheet).toHaveCount(0);
+};
+const expectClearOfCard = async (page: Page, name: string) => {
+  const store = pin(page, name);
+  await expect(store).toHaveAttribute("aria-pressed", "true");
+  const shown = await store.boundingBox();
+  const view = await page.getByRole("group", { name: "表示" }).boundingBox();
+  expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThan(view?.y ?? 0);
+};
+for (const [width, height, place] of [
+  [390, 600, TOWN],
+  ...WIDTHS.map((each) => [each, HEIGHT, NORTH_OF_TOWN] as const),
+] as const) {
+  test(`a selected pin stays clear of the card when a filter fits the map again, ${width} by ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await standAt(page, place);
+    await page.goto("/");
+    await expect(pins(page)).toHaveCount(5);
+    await page.waitForTimeout(700);
+    await pin(page, "立ち飲み たかせ").click();
+    await page.waitForTimeout(700);
+    await filterBy(page, "お酒");
+    await page.waitForTimeout(1500);
+    await expectClearOfCard(page, "立ち飲み たかせ");
+  });
+}
+
+test("a selected pin comes out from under the card after one move that follows another", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 600 });
@@ -145,20 +180,78 @@ test("a selected pin stays clear of the card when a filter fits the map again", 
   await page.goto("/");
   await expect(pins(page)).toHaveCount(5);
   await page.waitForTimeout(700);
-  const store = pin(page, "立ち飲み たかせ");
-  await store.click();
+  await pin(page, "立ち飲み たかせ").click();
   await page.waitForTimeout(700);
-  await page.getByRole("button", { name: /カテゴリー/ }).click();
-  const sheet = page.getByRole("dialog", { name: "カテゴリー" });
-  await sheet.getByText("お酒", { exact: true }).click();
-  await sheet.getByRole("button", { name: /表示/ }).click();
-  await expect(sheet).toHaveCount(0);
+  await filterBy(page, "お酒");
+  await page.waitForTimeout(150);
+  await page.getByRole("button", { name: "現在地に戻る" }).click();
   await page.waitForTimeout(1500);
-  await expect(store).toHaveAttribute("aria-pressed", "true");
-  const shown = await store.boundingBox();
-  const view = await page.getByRole("group", { name: "表示" }).boundingBox();
-  expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThan(view?.y ?? 0);
+  await expectClearOfCard(page, "立ち飲み たかせ");
 });
+
+for (const late of [
+  "the location",
+  "the location on the way there",
+  "a filter",
+  "a retry",
+] as const) {
+  test(`the stores of ${late} leave the map where the person moved it with a store selected`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: HEIGHT });
+    await standAt(page, TOWN);
+    await page.goto("/");
+    await expect(pins(page)).toHaveCount(5);
+    await page.waitForTimeout(700);
+    await pin(page, "喫茶 水音").click();
+    await page.waitForTimeout(700);
+    await moveRange(page, () => pushMap(page, 20, 0));
+    await expect(loading(page)).toHaveCount(0);
+
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    if (late === "the location") {
+      await page.route("**/_serverFn/**", async (route) => {
+        await held;
+        await route.continue();
+      });
+      await standAt(page, NORTH_OF_TOWN);
+      await page.getByRole("button", { name: "現在地に戻る" }).click();
+      await page.waitForTimeout(700);
+    }
+    if (late === "the location on the way there") {
+      await standAt(page, NORTH_OF_TOWN);
+      await moveRange(page, () =>
+        page.getByRole("button", { name: "現在地に戻る" }).click(),
+      );
+      // The pins are there before the map is.
+      await page.waitForTimeout(200);
+    }
+    if (late === "a retry") await page.context().setOffline(true);
+    await moveRange(page, async () => {
+      if (late !== "the location on the way there") {
+        return pushMap(page, 0, 260);
+      }
+      // Keys move the map on at once. A hand that lands on it stops it first.
+      await mapOf(page).locator("canvas").focus();
+      for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowUp");
+    });
+    release();
+    if (late === "a filter") await filterBy(page, "カフェ・スイーツ");
+    if (late === "a retry") {
+      await expect(page.getByRole("alert")).toBeVisible();
+      await page.context().setOffline(false);
+      await page.getByRole("button", { name: "再読み込み" }).click();
+    }
+    await page.waitForTimeout(1500);
+    const moved = await viewOf(page);
+    expect(moved.boxes.length).toBeGreaterThan(0);
+    await page.reload();
+    await expectSameView(page, moved);
+  });
+}
 
 test("what is below the map keeps its distance to the navigation", async ({
   page,

@@ -178,6 +178,10 @@ export function MapCanvas({
   const startMove = useEffectEvent(onMoveStart);
   const tap = useEffectEvent(onTap);
   const fail = useEffectEvent(onFail);
+  /** The person is moving the map, or it slides on from that. */
+  const isMoving = useRef(false);
+  /** The person has moved the map since the last fit. */
+  const moved = useRef(false);
 
   useEffect(() => {
     if (!ref.current) return;
@@ -204,6 +208,7 @@ export function MapCanvas({
     provide({
       map,
       createMarker: (element, anchor) => new Marker({ element, anchor }),
+      isMoved: () => moved.current || isMoving.current,
     });
     const fillGaps = () => map.refreshTiles(TILES_SOURCE);
     addEventListener("online", fillGaps);
@@ -217,10 +222,6 @@ export function MapCanvas({
   const map = handle?.map;
   const rangeKey = JSON.stringify(range);
   const fitted = useRef<MapLibreMap>(null);
-  /** The person is moving the map, or it slides on from that. */
-  const isMoving = useRef(false);
-  /** The person has moved the map since the last fit. */
-  const moved = useRef(false);
   // The next move can end before the range of the last one has come back.
   const movedTo = useRef(new Set<string>());
   const fitting = useRef(false);
@@ -286,9 +287,7 @@ export function MapCanvas({
   const coveredKey = JSON.stringify(covered);
   const refit = useEffectEvent((shown: MapLibreMap) => {
     // What the person moved the map to stays.
-    if (!moved.current && !isMoving.current) {
-      fitRange(shown, FIT_MS);
-    }
+    if (!handle?.isMoved()) fitRange(shown, FIT_MS);
   });
   const coveredBy = useRef(coveredKey);
   useEffect(() => {

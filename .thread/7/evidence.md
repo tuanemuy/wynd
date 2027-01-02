@@ -9,8 +9,8 @@ E2Eは `e2e/explore/map.spec.ts`、component testは `components/explore/__tests
 | AC3 | 同上 | E2E `every way to move the map …`、`pins that cover each other …`。ピンチは画面の観測 |
 | AC4 | `Explore` の `tookOver`、`MapView` の `shownKey`、`map/index.tsx` の `onStart` | component test `stops looking once there is a range …`、`stops waiting when the map is led elsewhere`。`goes where it is led while a finger only rests on it`。E2E `a late location does not take back a map …`、`the locate button ends a slide …`、`a hand that holds the map …`、`a screen that turns …`、`a map that fails while it is moved …`、`a map that slides on does not call back …`、`a move / the location that comes before/after the screen of a store …`、`the locate button goes back to the location from a selected store`、`the locate button takes the map out of the hand …` |
 | AC5 | `map/index.tsx` の `isBack` と `fit` | E2E `a range taken from the map comes back as it was …`（4つの幅）、`the range is all that the map shows …` |
-| AC6 | `map/index.tsx` の `isBack` | `MapCanvas.test.tsx` の `stays where the person moved it …`。E2E `a new range leaves the map to the person …` |
-| AC7 | `map/index.tsx` の `onEnd` | `MapCanvas.test.tsx` の `tells where the person moved the map …`、`keeps what the person moved it to …`、`leaves a slide where it is led elsewhere …`、`slides on when something else covers it`。E2E `a selected pin comes out …`、`a filter changes what covers the map …`、`the locate button …` |
+| AC6 | `map/index.tsx` の `isBack`、`StorePins` の `isMoved` | `MapCanvas.test.tsx` の `stays where the person moved it …`。E2E `a new range leaves the map to the person …`、`the stores of … leave the map where the person moved it with a store selected` |
+| AC7 | `map/index.tsx` の `onEnd` | `MapCanvas.test.tsx` の `tells where the person moved the map …`、`keeps what the person moved it to …`、`leaves a slide where it is led elsewhere …`、`slides on when something else covers it`。E2E `a selected pin comes out …`、`a selected pin stays clear of the card when a filter …`（4つの幅と 390×600）、`a filter changes what covers the map …`、`the locate button …` |
 | AC8 | `spec/` | 差分 |
 | AC9 | `Explore` の `useVisit`、`MapView` | E2E `a new range leaves the map to the person …`、`a new range without a connection …`。画面の観測 |
 | AC10 | `map/index.tsx` の `moved` | `MapCanvas.test.tsx` の `tells every move after one of the person …`、`leaves a slide … (the range follows: false)` |
@@ -20,7 +20,7 @@ E2Eは `e2e/explore/map.spec.ts`、component testは `components/explore/__tests
 | 箇所 | 確かめ方 |
 | --- | --- |
 | `MapLayer` を使うほかの地図（`SavesMap`、`SurveyMap`、`MapPreview`、`StoreFactsForm`、`AccessMap`） | `onRangeMove` を渡さない。component testと、`e2e/bookmark`・`e2e/admin`・`e2e/store` |
-| `StorePins` を使う `SavesMap` | `e2e/bookmark/saves.spec.ts` の `the map of the saves opens with the whole pin of the selected store` |
+| `StorePins` を使う `SavesMap` | `e2e/bookmark/saves.spec.ts` の `the map of the saves opens with the whole pin of the selected store`（375・390・768・1280） |
 | ホイール1目盛りの拡大を利用者の動きと数えること（`SurveyMap` も受け取る） | 調査の中心が、見えている地図の中心になる。`MapCanvas.test.tsx` の `knows the person by the gesture …` |
 | `routes/index.tsx` の `onChange`（検索、現在地、カテゴリー、表示の切り替えも通る） | 周辺のURLにいる間は前と同じ。ほかのページにいる間は何も変えない。`map.spec.ts`・`nearby.spec.ts`・`search.spec.ts` |
 | `Deferred` を使うほかの画面 | `animated` を渡さず、描くものは前と同じ。E2Eの全件 |
@@ -75,5 +75,7 @@ E2E:
 - `routes/index.tsx` の場所の確かめを外すと、`a map that slides on does not call back …` が赤
 - `routes/index.tsx` が戻ったときに `Explore` を作り直さないと、`a move that comes before/after the screen of a store …` の2件が赤
 - `StorePins` が地図の止まるのを待たずにピンを動かすと、`the locate button goes back to the location from a selected store` が赤。店を選んだときだけ動かすと、`a selected pin stays clear of the card when a filter …` と `the map of the saves opens with the whole pin …` が赤
+- 利用者が動かした地図でもピンを動かすと、`the stores of the location / a filter / a retry leave the map …` の3件が、待つ間に利用者が動かしたかを見ないと、`the stores of the location on the way there …` が赤
+- 止まった次のフレームを待たないと、`a selected pin comes out from under the card after one move that follows another` が赤
 - 地図の聞き手を `useEffect` で外すと、`a map that fails while it is moved …` が12回のうち5回落ち、`useLayoutEffect` では12回とも通る
 - `useVisit` がいつも数えると、`a new range leaves the map to the person …` が赤
