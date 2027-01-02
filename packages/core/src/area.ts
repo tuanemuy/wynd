@@ -37,15 +37,14 @@ export function municipalityParts(local: string): readonly string[] {
 }
 
 /**
- * The prefecture, the municipality in its parts and what is left. The first is
- * empty for an address without it.
+ * The prefecture, the municipality in its parts and what is left of an address
+ * without a postal code and spaces. The first is empty for one without it.
  */
 export function addressParts(address: string): readonly string[] {
-  const text = address.normalize("NFKC").replace(POSTAL_CODE, "");
-  const [prefecture = ""] = PREFECTURE.exec(text) ?? [];
-  const municipality = municipalityParts(text.slice(prefecture.length));
+  const [prefecture = ""] = PREFECTURE.exec(address) ?? [];
+  const municipality = municipalityParts(address.slice(prefecture.length));
   const parts = [prefecture, ...municipality];
-  return [...parts, text.slice(parts.join("").length)];
+  return [...parts, address.slice(parts.join("").length)];
 }
 
 const withoutPrefecture = (address: string) =>

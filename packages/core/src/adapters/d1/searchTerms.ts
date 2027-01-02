@@ -15,17 +15,21 @@ export function searchTermsOf(query: string): string[] {
   return [...terms.slice(0, MAX_TERMS - 1), ...(rest ? [rest] : [])];
 }
 
+const withoutSpaces = (text: string) => text.replace(/\s/g, "");
+const POSTAL_CODE = /^〒?[\d\p{Dash}ー]*/u;
+
 /**
  * Whether an address holds a term. It does not start within the name of a
- * prefecture or a municipality: 京都 is not in 東京都.
+ * prefecture, a district or a municipality: 京都 is not in 東京都.
  */
 export function isInAddress(term: string, address: string): boolean {
-  const parts = addressParts(toSearchText(address));
+  const text = withoutSpaces(toSearchText(address));
+  const [postalCode = ""] = POSTAL_CODE.exec(text) ?? [];
+  const parts = addressParts(text.slice(postalCode.length));
+  const searched = withoutSpaces(term);
   return (
-    parts.at(-1)?.includes(term) ||
-    parts.some((_, start) =>
-      parts.slice(start).join("").trimStart().startsWith(term),
-    )
+    [postalCode, ...parts.slice(-1)].some((part) => part.includes(searched)) ||
+    parts.some((_, start) => parts.slice(start).join("").startsWith(searched))
   );
 }
 

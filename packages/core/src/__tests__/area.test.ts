@@ -67,7 +67,7 @@ it("reads each municipality of Japan, whatever its town is called", () => {
 
 describe("addressParts", () => {
   it.each([
-    ["〒602-0001 京都府京都市上京区1-2", ["京都府", "京都市", "上京区", "1-2"]],
+    ["京都府京都市上京区1-2", ["京都府", "京都市", "上京区", "1-2"]],
     ["長野県北佐久郡軽井沢町長倉", ["長野県", "北佐久郡", "軽井沢町", "長倉"]],
     ["渋谷区神南1", ["", "渋谷区", "神南1"]],
     ["somewhere", ["", "somewhere"]],

@@ -36,15 +36,38 @@ const from = (parts: readonly string[]) =>
 const upTo = (parts: readonly string[]) =>
   parts.map((_, last) => parts.slice(0, last + 1));
 
-/** 群馬県高崎市 is 群馬高崎市, 群馬県高崎 and 群馬高崎 as well. */
+/** 群馬県高崎市 as it is, then as 群馬県高崎, 群馬高崎市 and 群馬高崎. */
 const writtenAs = (parts: readonly string[]): string[] =>
   parts.reduce(
     (starts, part) =>
       starts.flatMap((start) =>
-        [part, part.replace(AREA_END, "")].map((each) => `${start}${each}`),
+        unique([part, part.replace(AREA_END, "")]).map(
+          (each) => `${start}${each}`,
+        ),
       ),
     [""],
   );
+
+/**
+ * The names as an address leads to them over `parts`. Where the end of a part is
+ * left out, a space marks the line, because it only fits as a whole: 岡山市 is
+ * not the start of 岡山県 and 市岡駅.
+ */
+function addressesOf(
+  kind: string,
+  parts: readonly string[],
+  names: readonly string[],
+): string[] {
+  const [whole, ...shorts] = writtenAs(parts);
+  const ends =
+    kind === "municipality"
+      ? names.flatMap((name) => writtenAs([name]))
+      : names;
+  return [
+    ...names.map((name) => `${whole}${name}`),
+    ...shorts.flatMap((short) => ends.map((name) => ` ${short}${name}`)),
+  ];
+}
 
 /** Each between line breaks, which tell where one starts and ends. */
 const lines = (texts: readonly string[]) => `\n${unique(texts).join("\n")}\n`;
@@ -67,10 +90,9 @@ function toValues(line: string, number: number): string {
   }
   const parts = (area ?? "").split(" ");
   const ways = [parts, withoutDistrict(parts)];
-  const within = ways.flatMap(upTo).flatMap(from).flatMap(writtenAs);
+  const within = ways.flatMap(upTo).flatMap(from);
   // For a station the prefecture is enough.
-  const before =
-    kind === "station" ? within : ways.flatMap(from).flatMap(writtenAs);
+  const before = kind === "station" ? within : ways.flatMap(from);
   const written = toLocationText(label);
   // 字 is a part of other names as well, so it only goes from the start.
   const name = written.replace(/^字/, "");
@@ -78,11 +100,13 @@ function toValues(line: string, number: number): string {
     name,
     reading ?? "",
     lines([
-      ...within,
+      ...within.flatMap(writtenAs),
       ...(areaReading ?? "").split(" ").flatMap((part) => writtenAs([part])),
     ]),
     lines([
-      ...before.flatMap((start) => [`${start}${name}`, `${start}${written}`]),
+      ...before.flatMap((each) =>
+        addressesOf(kind ?? "", each, unique([name, written])),
+      ),
       written,
     ]),
   ].map(toLocationText);

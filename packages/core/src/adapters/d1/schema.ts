@@ -190,9 +190,9 @@ export const locations = sqliteTable("locations", {
   // All in the form of `toLocationText`. Empty where unknown.
   searchLabel: text("search_label").notNull(),
   searchReading: text("search_reading").notNull(),
-  /** A line for each way to write a part of it. See `locationData.ts`. */
+  /** A line for each way to write its parts, one or several in a row. */
   searchArea: text("search_area").notNull().default(""),
-  /** A line for each way to write it in an address. */
+  /** A line for each way to write it in an address. See `addressesOf`. */
   searchAddress: text("search_address").notNull().default(""),
   lat: real("lat").notNull(),
   lng: real("lng").notNull(),

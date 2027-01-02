@@ -85,10 +85,14 @@ function fitOf(term: SQL) {
     sql`(substr(${text}, 1, length(${term})) = ${term} AND substr(${text}, length(${term}) + 1) IN ${oneOf(suffixes)})`;
   const lineStart = sql`char(10) || ${term}`;
   const isArea = has(searchArea, sql`${lineStart} || char(10)`);
+  const isAddress = anyOf([
+    has(searchAddress, lineStart),
+    has(searchAddress, sql`char(10) || ' ' || ${term} || char(10)`),
+  ]);
   // The term leads from what the location is in to its name. That it holds the
   // start of the name is quick to tell, and spares most of the long texts.
   const reaches = sql`(instr(${term}, substr(${searchLabel}, 1, 1)) > 0 OR instr(${term}, '字') > 0)`;
-  const leads = sql`(${reaches} AND NOT ${has(searchLabel)} AND ${has(searchAddress, lineStart)} AND NOT ${has(searchArea, lineStart)})`;
+  const leads = sql`(${reaches} AND ${isAddress} AND NOT ${has(searchArea, lineStart)})`;
   const isSame = anyOf([
     sql`${term} IN (${searchLabel}, ${searchReading})`,
     sql`(${kind} <> 'area' AND ${anyOf([

@@ -757,6 +757,18 @@ describe("StoreRepository.searchListedByName", () => {
     expect(await search("中1 Luna")).toEqual([1]);
     expect(await search("大津市 Luna")).toEqual([2]);
     expect(await search("渋谷 Luna")).toEqual([3]);
+    expect(await search("渋谷区神南 Luna")).toEqual([3]);
+    expect(await search("520-0001 Luna")).toEqual([2]);
+  });
+
+  it.each([
+    "〒520−0001 大阪府 大阪市東住吉区駒川1-1",
+    "〒 520 - 0001 大阪府 大阪市 東住吉区駒川1-1",
+  ])("TC-ports-storeRepository-116 tells the parts of %j apart", async (address) => {
+    await placed(1, "Luna", 35, address);
+    expect(await search("大阪 Luna")).toEqual([1]);
+    expect(await search("東住吉区 Luna")).toEqual([1]);
+    expect(await search("住吉区 Luna")).toEqual([]);
   });
 
   it("finds a store behind more of its name than the limit", async () => {

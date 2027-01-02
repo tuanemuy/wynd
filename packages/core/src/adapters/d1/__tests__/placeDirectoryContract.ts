@@ -601,17 +601,16 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
     });
 
     it.each([
-      "高崎市本町",
-      "群馬県高崎市本町",
-      "高崎本町",
-      "群馬高崎市本町",
-      "群馬高崎本町",
-    ])("TC-ports-placeDirectory-44 finds %j, written as in an address", async (query) => {
+      ["高崎市本町", ["本町", "本町通"]],
+      ["群馬県高崎市本町", ["本町", "本町通"]],
+      ["高崎本町", ["本町"]],
+      ["群馬高崎市本町", ["本町"]],
+      ["群馬高崎本町", ["本町"]],
+    ])("TC-ports-placeDirectory-44 finds %j, written as in an address", async (query, expected) => {
       const other = located("area", "群馬県高崎市", "本町通", TAKASAKI);
-      expect(await found([other, ...HONCHO], query)).toEqual([
-        "群馬県高崎市本町",
-        "群馬県高崎市本町通",
-      ]);
+      expect(await found([other, ...HONCHO], query)).toEqual(
+        expected.map((label) => `群馬県高崎市${label}`),
+      );
     });
 
     it("TC-ports-placeDirectory-46 finds an address with and without the district", async () => {
@@ -750,6 +749,22 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       expect(await found(locations, query)).toEqual([expected]);
     });
 
+    it("TC-ports-placeDirectory-56 does not take the end of a part from the name after it", async () => {
+      const locations = [
+        located("station", "岡山県新見市", "市岡駅", TAKASAKI),
+        located("station", "岡山県岡山市", "岡山駅", TAKASAKI),
+        located("municipality", "岡山県", "市原市", TAKASAKI),
+        located("municipality", "岡山県", "岡山市", TAKASAKI),
+      ];
+      expect(await found(locations, "岡山市")).toEqual(["岡山県岡山市"]);
+      expect(await found(locations, "岡山市 駅")).toEqual([
+        "岡山県岡山市岡山駅",
+      ]);
+      expect(await found(locations, "岡山市岡駅")).toEqual([
+        "岡山県新見市市岡駅",
+      ]);
+    });
+
     it("TC-ports-placeDirectory-53 does not find a town in an address without the municipality", async () => {
       expect(await found(HONCHO, "群馬県本町")).toEqual([]);
     });
@@ -758,6 +773,7 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       const FUCHU = located("municipality", "東京都", "府中市", TAKASAKI);
       expect(await found([FUCHU], "京都府")).toEqual([]);
       expect(await found([FUCHU], "東京都府中")).toEqual(["東京都府中市"]);
+      expect(await found([FUCHU], "東京府中")).toEqual(["東京都府中市"]);
     });
 
     it.each([0, 1.5])("refuses a limit of %s", async (limit) => {

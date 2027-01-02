@@ -18,41 +18,46 @@ export const areaParts = (area: string) =>
 const withoutDistrict = (parts: readonly string[]) =>
   parts.filter((part) => !part.endsWith("郡"));
 
-/** The ways to write the parts in a row that `isTaken` takes. */
-const waysOf = (area: string, isTaken: (isWhole: boolean) => boolean) =>
-  [areaParts(area), withoutDistrict(areaParts(area))]
-    .flatMap((parts) =>
-      parts.flatMap((_, start) =>
-        parts
-          .map((_, last) => parts.slice(start, last + 1))
-          .filter((_, last) => last >= start && isTaken(!parts[last + 1])),
-      ),
-    )
-    .flatMap((parts) =>
-      parts.reduce(
-        (starts, part) =>
-          starts.flatMap((start) => [
-            start + part,
-            start + part.replace(/[都道府県市区町村]$/, ""),
-          ]),
-        [""],
-      ),
-    );
+/** The parts in a row that `isTaken` takes, from each one on. */
+const rowsOf = (area: string, isTaken: (isWhole: boolean) => boolean) =>
+  [areaParts(area), withoutDistrict(areaParts(area))].flatMap((parts) =>
+    parts.flatMap((_, start) =>
+      parts
+        .map((_, last) => parts.slice(start, last + 1))
+        .filter((_, last) => last >= start && isTaken(!parts[last + 1])),
+    ),
+  );
+const END = /[都道府県市区町村]$/;
+/** As they are, and with the end of any part left out. */
+const waysOf = (parts: readonly string[]) =>
+  parts.reduce(
+    (starts, part) =>
+      starts.flatMap((start) => [start + part, start + part.replace(END, "")]),
+    [""],
+  );
 
 /** 0 to 2 for a fit by the name, 3 for one by what it is in, `null` for none. */
 function fitOf(location: LocationCandidate, term: string): number | null {
   const { kind, area } = location;
-  const within = waysOf(area, () => true);
-  const before = waysOf(area, (isWhole) => isWhole || kind === "station");
+  const within = rowsOf(area, () => true).flatMap(waysOf);
+  const before = rowsOf(area, (isWhole) => isWhole || kind === "station");
   const written = location.label.replaceAll("大字", "");
   const label = written.replace(/^字/, "");
   const isIn = within.includes(term);
+  const names = [label, written];
+  const shortNames =
+    kind === "municipality" ? names.flatMap((name) => waysOf([name])) : names;
   const leads =
     !within.some((each) => each.startsWith(term)) &&
-    !label.includes(term) &&
-    ["", ...before]
-      .flatMap((each) => [`${each}${label}`, `${each}${written}`])
-      .some((address) => address.startsWith(term));
+    [[], ...before].some(
+      (parts) =>
+        names.some((name) => `${parts.join("")}${name}`.startsWith(term)) ||
+        waysOf(parts).some(
+          (way) =>
+            way !== parts.join("") &&
+            shortNames.some((name) => `${way}${name}` === term),
+        ),
+    );
   const isSame =
     label === term ||
     (kind !== "area" && label.replace(SUFFIX, "") === term) ||
