@@ -232,7 +232,9 @@ export function MapCanvas({
     // A move of the person can go on after the hand is off. Where this ends it
     // is not where the map goes.
     fitting.current = true;
-    shown.stop();
+    // A fit ends a slide, but not a zoom of the wheel. A hand that holds the map
+    // would lose it.
+    if (shown.scrollZoom.isActive()) shown.stop();
     fit(shown, range, covered, duration);
     fitting.current = false;
     isMoving.current = false;
@@ -252,8 +254,12 @@ export function MapCanvas({
     const onStart = (event: MoveEvent) => {
       if (fitting.current) return;
       // A single tick of a wheel comes without its event.
-      isMoving.current = isByPerson(event) || map.scrollZoom.isActive();
-      if (isMoving.current) startMove();
+      if (isByPerson(event) || map.scrollZoom.isActive()) {
+        isMoving.current = true;
+        startMove();
+      }
+      // Any other start leaves a move of the person one: a new size of the map
+      // ends it with a move of its own.
     };
     const onEnd = (event: MoveEvent) => {
       if (fitting.current) return;

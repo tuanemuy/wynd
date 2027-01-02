@@ -159,6 +159,18 @@ it("goes where it is led while a finger only rests on it", () => {
   expect(map.fitBounds).toHaveBeenCalledTimes(1);
   map.move(A, {});
   expect(onRangeMove).not.toHaveBeenCalled();
+  // That would take the map out of the hand.
+  expect(map.stop).not.toHaveBeenCalled();
+});
+
+it("tells where a move was when a new size of the map ends it", () => {
+  const { map } = show({ onMoveStart });
+  map.fire("movestart", BY_HAND);
+  map.move(A, {});
+  expect(onMoveStart).toHaveBeenCalledTimes(1);
+  expect(onRangeMove).toHaveBeenCalledTimes(1);
+  map.move(B, {});
+  expect(onRangeMove).toHaveBeenCalledTimes(1);
 });
 
 it.each([
@@ -167,13 +179,27 @@ it.each([
 ])("leaves a slide where it is led elsewhere, without a word about it (the range follows: %s)", (follows) => {
   const { map, update } = show({ follows });
   onMove.mockClear();
-  map.stop.mockImplementation(() => map.fire("moveend", BY_HAND));
+  map.fitBounds.mockImplementation(() => map.fire("moveend", BY_HAND));
   map.fire("movestart", BY_HAND);
   update({ range: STATION, follows });
   expect(map.fitBounds).toHaveBeenCalledTimes(1);
   map.move(A, {});
   expect(onRangeMove).not.toHaveBeenCalled();
   expect(onMove.mock.calls).toEqual(follows ? [] : [[null]]);
+});
+
+it("ends a zoom of the wheel before it goes where it is led", () => {
+  const { map, update } = show();
+  map.scrollZoom.isActive = () => true;
+  map.fire("movestart");
+  map.stop.mockImplementation(() => {
+    expect(map.fitBounds).not.toHaveBeenCalled();
+    map.fire("moveend", BY_HAND);
+  });
+  update({ range: STATION });
+  expect(map.stop).toHaveBeenCalledTimes(1);
+  expect(map.fitBounds).toHaveBeenCalledTimes(1);
+  expect(onRangeMove).not.toHaveBeenCalled();
 });
 
 it("slides on when something else covers it", () => {

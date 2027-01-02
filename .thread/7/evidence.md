@@ -7,7 +7,7 @@ E2Eは `e2e/explore/map.spec.ts`、component testは `components/explore/__tests
 | AC1 | `MapView` | `grep -r "ここを中心に" apps/web/app spec` が0件。画面の観測 |
 | AC2 | `map/index.tsx` の `onEnd`、`Explore` の `onRangeMove` | E2E `moving the map looks for …`、`the range is all that the map shows …`、`without a location, the map can be moved …`。0件は画面の観測 |
 | AC3 | 同上 | E2E `every way to move the map …`、`pins that cover each other …`。ピンチは画面の観測 |
-| AC4 | `Explore` の `tookOver`、`MapView` の `shownKey`、`map/index.tsx` の `onStart` | component test `stops looking once there is a range …`、`stops waiting when the map is led elsewhere`。`goes where it is led while a finger only rests on it`。E2E `a late location does not take back a map …`、`the locate button ends a slide …` |
+| AC4 | `Explore` の `tookOver`、`MapView` の `shownKey`、`map/index.tsx` の `onStart` | component test `stops looking once there is a range …`、`stops waiting when the map is led elsewhere`。`goes where it is led while a finger only rests on it`。E2E `a late location does not take back a map …`、`the locate button ends a slide …`、`a hand that holds the map …`、`a screen that turns …` |
 | AC5 | `map/index.tsx` の `isBack` と `fit` | E2E `a range taken from the map comes back as it was …`（4つの幅）、`the range is all that the map shows …` |
 | AC6 | `map/index.tsx` の `isBack` | `MapCanvas.test.tsx` の `stays where the person moved it …`。E2E `a new range leaves the map to the person …` |
 | AC7 | `map/index.tsx` の `onEnd` | `MapCanvas.test.tsx` の `tells where the person moved the map …`、`keeps what the person moved it to …`、`leaves a slide where it is led elsewhere …`、`slides on when something else covers it`。E2E `a selected pin comes out …`、`a filter changes what covers the map …`、`the locate button …` |
@@ -41,9 +41,11 @@ E2Eは `e2e/explore/map.spec.ts`、component testは `components/explore/__tests
 | その後の再読み込み | 同じ範囲 | 期待どおり |
 | 払って、滑っている間に「現在地に戻る」を押す | 開いたときと同じ範囲と地図 | 期待どおり |
 | ホイールで拡大した直後に「現在地に戻る」を押す | 開いたときと同じ範囲と地図 | 期待どおり（E2E `the locate button ends a zoom of the wheel …`） |
-| 取得中に指を置き、現在地が取れた0.3秒後か1.5秒後に離す | 地図が現在地へ移り、ピンが5つ出る | 期待どおり |
+| 取得中に指を置き、現在地が取れた1.5秒後に離す | 地図が現在地へ移り、ピンが5つ出る | 期待どおり |
 
 比べた既存の画面は、`origin/main` の周辺の地図と、Figmaのフレーム52（地図移動）。検索欄・表示の切り替え・縮尺・現在地のボタン・カードの位置は同じ。違いは、検索欄の下のボタンが無いことと、読み込む間もピンとカードが残ること。「読み込み中」の見た目と位置は `origin/main` と同じ。
+
+地図が現在地へ移っている途中（0.6秒）に指を離すと、地図が途中で止まる。`origin/main` でも同じに起きる（両方をビルドして実測）。
 
 ホイールを1目盛りだけ回すと、MapLibreの `moveend` に元のイベントが無く、利用者の動きと数えられなかった。`movestart` のときの操作で見分けるように直した。
 
@@ -55,6 +57,7 @@ component test（`MapCanvas.test.tsx`）:
 - 合わせている間の `moveend` を数えると、`leaves a slide where it is led elsewhere …` の2件が赤
 - 滑っている間の判定（`isMoving`）を外すと、`slides on when something else covers it` が赤
 - `movedTo` を空にする行を消すと、`goes to a range that it was once moved to …` が赤
+- 利用者の動きの途中で、ほかの `movestart` が `isMoving` を戻すと、`tells where a move was when a new size …` と E2E `a screen that turns …` が赤
 - ホイール1目盛りの判定を外すと、`knows the person by the gesture …` が赤
 - アプリの動きでも `onMoveStart` を呼ぶと、`tells where the person moved the map …` が赤
 
@@ -63,7 +66,7 @@ E2E:
 - `shownKey` を範囲から作ると、`the locate button ends a slide … after the slide` が赤
 - `shownKey` から動かした回数を外すと、`a late location does not take back a map …` が赤
 - `tookOver` を外すと、`a late location does not take back a map …` が赤
-- `map.stop()` を外すと、`the locate button ends a zoom of the wheel …` が赤
+- `map.stop()` をいつも呼ぶと `a hand that holds the map …` が、外すと `the locate button ends a zoom of the wheel …` が赤
 - 地図が失敗したときに `tookOver` を戻さないと、`a map that fails while it is moved …` が赤
 - `ViewTransition` が始まる実装（`default="none"`）では、`moving the map looks for …` が赤。`every way to move the map …` は24回のうち4回落ち、外した後は20回とも通る
 - `useVisit` がいつも数えると、`a new range leaves the map to the person …` が赤

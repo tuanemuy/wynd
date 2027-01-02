@@ -555,6 +555,44 @@ test("a late location does not take back a map that was moved after it", async (
   expect(rangeOf(page)).toBe(last);
 });
 
+test("a hand that holds the map while the location comes can still move it", async ({
+  page,
+}) => {
+  await standAt(page, TOWN);
+  const location = await holdLocation(page);
+  await page.goto("/");
+  await expect(page.getByText("架空の見本の地図")).toBeVisible();
+  await page.mouse.move(200, 250);
+  await page.mouse.down();
+  await location.answer();
+  await expect(pins(page)).toHaveCount(5);
+  await page.waitForTimeout(700);
+  await moveRange(page, async () => {
+    await page.mouse.move(260, 290, { steps: 6 });
+    await page.mouse.up();
+  });
+  await expect(page.getByText("選んだ範囲")).toBeVisible();
+});
+
+test("a screen that turns while the map is moved still leads to a range", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await standAt(page, TOWN);
+  const location = await holdLocation(page);
+  await page.goto("/");
+  await expect(page.getByText("架空の見本の地図")).toBeVisible();
+  await page.mouse.move(200, 250);
+  await page.mouse.down();
+  await page.mouse.move(140, 330, { steps: 6 });
+  await moveRange(page, () =>
+    page.setViewportSize({ width: HEIGHT, height: 390 }),
+  );
+  await page.mouse.up();
+  await location.answer();
+  await expect(page.getByText("選んだ範囲")).toBeVisible();
+});
+
 test("the locate button ends a zoom of the wheel that began before it", async ({
   page,
 }) => {
