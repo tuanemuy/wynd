@@ -216,12 +216,13 @@ describe.each([
     const { MAILER, LINK_PROFILE_SOURCE, OWNER_IDENTITY_PROVIDER } =
       config.vars;
     const selected = [MAILER, LINK_PROFILE_SOURCE, OWNER_IDENTITY_PROVIDER];
-    expect(selected).toEqual(
-      stage === "local"
-        ? ["sample", "sample", "sample"]
-        : // Until the app of Meta exists. See docs/meta_app.md.
-          ["cloudflare", "none", "none"],
-    );
+    // What is "none" waits for the app of Meta. See docs/meta_app.md.
+    const expected = {
+      local: ["sample", "sample", "sample"],
+      staging: ["cloudflare", "none", "none"],
+      production: ["cloudflare", "instagram", "none"],
+    };
+    expect(selected).toEqual(expected[stage]);
   });
 
   if (stage === "local") return;

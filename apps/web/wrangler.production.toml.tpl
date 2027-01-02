@@ -32,7 +32,7 @@ binding = "ASSETS"
 APP_URL = "${APP_URL}"
 # "none" asks no service. "instagram" needs the app of Meta (docs/meta_app.md)
 # and its secrets, which go into `[secrets]` below.
-LINK_PROFILE_SOURCE = "none"
+LINK_PROFILE_SOURCE = "instagram"
 # "none" lets no owner in. "instagram" needs the same app.
 OWNER_IDENTITY_PROVIDER = "none"
 MAILER = "cloudflare"
@@ -43,7 +43,7 @@ MAIL_FROM = "noreply@maku-ja.com"
 # "INSTAGRAM_USER_ID", "INSTAGRAM_ACCESS_TOKEN" (LINK_PROFILE_SOURCE)
 # "META_APP_ID", "META_APP_SECRET", "META_LOGIN_CONFIG_ID" (OWNER_IDENTITY_PROVIDER)
 [secrets]
-required = []
+required = ["INSTAGRAM_USER_ID", "INSTAGRAM_ACCESS_TOKEN"]
 
 # Sends the mails with the login links.
 [[send_email]]

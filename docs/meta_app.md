@@ -5,17 +5,29 @@ wyndは、Metaのアプリを2つのことに使う。
 - 店の人の本人確認。店の人が店のInstagramのプロアカウントでログインする（[Instagram API with Unified Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started)）
 - 店のプロフィールの取得。お店のURLから、店名・紹介文・アイコンを取る（[Business Discovery](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/business-discovery)）
 
-「確かめたこと」は、2026-12-29までにMetaの公開文書で読んだこと。**実際のアプリでは、まだどれも試していない。** 文書に無く、こちらで見込んでいることは「[見込み](#見込み文書で確かめられなかったこと)」に分けた。画面の名前は変わることがある。
+公開文書で確かめたことは、2027-01-02までにMetaの文書で読んだこと。**実際のアプリでは、まだどれも試していない。** 文書に無く、こちらで見込んでいることは「[見込み](#見込み文書で確かめられなかったこと)」に分けた。画面の名前は変わることがある。
 
-用意ができるまでは、本番は `OWNER_IDENTITY_PROVIDER` と `LINK_PROFILE_SOURCE` を `none` にして動かす。店の人は本人確認できず、URLから追加した店は管理者が情報を入れて登録する。
+## どこまで用意するか
+
+2つは別々に使い始められる。**プロフィールの取得だけなら、ビジネス認証もアプリレビューも要らない見込み。** 自分が持つアカウントだけで使うアプリは「スタンダードアクセス」で足り、審査は要らない（[概要](https://developers.facebook.com/documentation/instagram-platform/overview)、[App Review](https://developers.facebook.com/documentation/instagram-platform/app-review)）。
+
+| 使うもの | 設定 | 手順 | 審査 |
+| --- | --- | --- | --- |
+| 店のプロフィールの取得 | `LINK_PROFILE_SOURCE` | 1、3、4 | 要らない見込み。手順3の終わりで確かめる |
+| 店の人の本人確認 | `OWNER_IDENTITY_PROVIDER` | 1、2、4、5、6 | ビジネス認証とアプリレビューが要る |
+
+本番は、プロフィールの取得を `instagram`、本人確認を `none` にしている。`none` のあいだ、店の人は本人確認できない。プロフィールの取得も `none` にすると、URLから追加した店は管理者が情報を入れて登録する。
 
 ## 用意するもの
 
 - 2段階認証を設定したFacebookのアカウント
-- 事業者のビジネスポートフォリオ（[Metaビジネススイート](https://business.facebook.com/)で作る）。アプリの持ち主になる
-- 事業者を確かめる書類。ビジネス認証に使う
+- ビジネスポートフォリオ（[Metaビジネススイート](https://business.facebook.com/)で作る）。アプリの持ち主になる
 - wyndのInstagramのプロアカウントと、それにつないだFacebookページ。プロフィールの取得に使う。無ければ作り、Instagramの設定でプロアカウントに切り替える
-- 公開したプライバシーポリシーのURL（`https://wynd.maku-ja.com/privacy`）。今の本文はInstagramとの連携に触れていない。[設定に入れる](#4-設定に入れる)ときに書き足す
+
+本人確認を使うときは、次も要る。
+
+- 事業者を確かめる書類。ビジネス認証に使う
+- プライバシーポリシーのURL（`https://wynd.maku-ja.com/privacy`）。今の本文はプロフィールの取得だけに触れている。[設定に入れる](#4-設定に入れる)ときに、本人確認の分を書き足す
 - 正方形のアプリのアイコン
 
 ## 1. アプリを作る
@@ -23,8 +35,11 @@ wyndは、Metaのアプリを2つのことに使う。
 1. [アプリの管理画面](https://developers.facebook.com/apps/)で「アプリを作成」を選ぶ
 2. ユースケースに「Manage messaging & content on Instagram」を選ぶ（[文書](https://developers.facebook.com/documentation/development/create-an-app/instagram-use-case.md)）
 3. アプリの持ち主に、用意したビジネスポートフォリオを選ぶ
-4. 「アプリの設定」の「ベーシック」で、アイコン、プライバシーポリシーのURL、カテゴリー、アプリのドメイン `maku-ja.com` を入れる
-5. 同じ画面の「アプリID」と「app secret」を控える
+
+本人確認を使うときは、続けて次もする。
+
+1. 「アプリの設定」の「ベーシック」で、アイコン、プライバシーポリシーのURL、カテゴリー、アプリのドメイン `maku-ja.com` を入れる
+2. 同じ画面の「アプリID」と「app secret」を控える
 
 控えた値は、[設定に入れる](#4-設定に入れる)の `META_APP_ID` と `META_APP_SECRET` になる。
 
@@ -53,9 +68,23 @@ wyndは、Metaのアプリを2つのことに使う。
 ## 3. プロフィールの取得を用意する
 
 1. ビジネスポートフォリオに、wyndのFacebookページとInstagramのプロアカウントを足す
-2. ビジネスの設定の「システムユーザー」で、システムユーザーを1つ作り、上のアプリ、ページ、Instagramのアカウントを割り当てる
-3. そのシステムユーザーで、アプリのアクセストークンを作る。権限は `instagram_basic`、`instagram_manage_insights`、`pages_read_engagement` の3つ。控えた値が `INSTAGRAM_ACCESS_TOKEN` になる
-4. [グラフAPIエクスプローラ](https://developers.facebook.com/tools/explorer/)でそのトークンを使い、`me/accounts?fields=instagram_business_account` を開く。`instagram_business_account` の `id` が `INSTAGRAM_USER_ID` になる
+2. [ビジネスの設定](https://business.facebook.com/settings/)の「システムユーザー」で、システムユーザーを1つ作る。「アセットを割り当て」で、上のアプリ（アプリの管理）、ページ、Instagramのアカウントを割り当てる
+3. 「トークンを生成」で上のアプリを選び、期限は「なし」、権限は次の5つにする。控えた値が `INSTAGRAM_ACCESS_TOKEN` になる
+
+   | 権限 | 使う所 |
+   | --- | --- |
+   | `instagram_basic`、`instagram_manage_insights`、`pages_read_engagement` | 店のプロフィールを読む |
+   | `ads_read` | 同じ。ページをビジネスポートフォリオから割り当てたときに要る（[文書](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/business_discovery)）。広告は使わない |
+   | `pages_show_list` | 次の手順でアカウントのIDを調べる |
+
+4. [グラフAPIエクスプローラ](https://developers.facebook.com/tools/explorer/)にそのトークンを入れ、`me/accounts?fields=instagram_business_account` を開く。`instagram_business_account` の `id` が `INSTAGRAM_USER_ID` になる
+5. 同じ画面で次を開く。`<ID>` は手順4の値に替える
+
+   ```text
+   <ID>?fields=business_discovery.username(bluebottle){name,biography}
+   ```
+
+   `name` が返れば、審査なしで他人の店のプロフィールを読めている。番号10や200のエラーが返ったら、権限か割り当てが足りないか、審査が要る
 
 トークンはパスワードと同じように扱い、チャットやIssueに貼らない。
 
@@ -66,7 +95,7 @@ wyndは、Metaのアプリを2つのことに使う。
 次のコマンドで、表の値を1つずつ入れる。コマンドが値をたずねる。
 
 ```bash
-pnpm --filter @repo/web exec wrangler secret put META_APP_ID --config wrangler.production.toml
+pnpm --filter @repo/web exec wrangler secret put INSTAGRAM_USER_ID --config wrangler.production.toml
 ```
 
 | 設定名 | 入れる値 | 使う所 |
@@ -137,8 +166,8 @@ pnpm --filter @repo/web exec wrangler secret put META_APP_ID --config wrangler.p
 - 個人アカウントの人がどこで断られるか。文書に専用のエラーは無い。Metaの画面で止まれば、wyndには「やめた」として戻る
 - 期限の切れた認可コードへの返事が、`OAuthException` の番号100であること。ほかの番号なら、wyndは「Instagramにつながらない」と示す
 - 店の人のアカウントの `id` が、ログインのたびに同じであること。違えば、同じ人が「別のアカウント」とみなされる。手順5で同じアカウントから2回ログインして確かめる
-- プロフィールの取得を自社のアカウントだけで使うのに、アプリレビューが要るか。取る相手は他人の店なので、要るとみておく
-
+- プロフィールの取得に、アプリレビューが要らないこと。文書は「自分が持つアカウントだけで使うアプリ」に審査は要らないとするが、読む相手が他人の店のときのことは書いていない。手順3の5で確かめる
+- プロフィールの取得を1時間に何回まで呼べるか。ほかのInstagramのAPIと違い、グラフAPI全体の制限（Platform Rate Limits）がかかるが、回数は公開されていない。超えると、その店はプロアカウントかどうか分からないまま確認待ちになる。同じ範囲をもう一度調査すると、判定し直す
 - 手順1・3・5の、「ベーシック」「役割」「システムユーザー」などの画面の名前と場所。英語の管理画面を引用した所（Use cases、Customize、Edit permissionsなど）は文書のとおり
 - システムユーザーのトークンに期限を付けないで作れること。期限を付けたら、切れる前に作り直す
 
