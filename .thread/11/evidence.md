@@ -19,7 +19,7 @@
 
 ## 変異
 
-`placeDirectory.ts`・`searchTerms.ts`・`storeRepository.ts`・`locationData.ts`・`Explore`・`StorePins`・`SearchPanel` に条件反転・境界±1・ガード削除・並びの入れ替え・一覧からの1字の削除を入れた。入れたもののうち、結果が変わるものはすべてテストが赤くなった。
+`placeDirectory.ts`・`area.ts` の `addressParts`・`searchTerms.ts`・`storeRepository.ts`・`locationData.ts`・`Explore`・`StorePins`・`SearchPanel` に条件反転・境界±1・ガード削除・並びの入れ替え・一覧からの1字の削除を入れた。入れたもののうち、結果が変わるものはすべてテストが赤くなった。
 
 ## 変更が届く箇所
 

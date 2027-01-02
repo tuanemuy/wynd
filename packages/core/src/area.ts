@@ -1,6 +1,6 @@
 /** What an address tells of where a store is, for the screens and the preview images. */
 
-const POSTAL_CODE = /^〒?\s*\d{3}\s*[-‐‑–—−ー]?\s*\d{4}\s*/;
+const POSTAL_CODE = /^〒?\s*\d{3}-?\d{4}\s*/;
 const PREFECTURE = /^(?:東京都|北海道|(?:京都|大阪)府|.{2,3}県)/;
 
 /** Cities with wards. */
@@ -36,16 +36,20 @@ export function municipalityParts(local: string): readonly string[] {
   );
 }
 
+/** A postal code, for example, however it is written. */
+const BEFORE_NAMES = /^(?:\P{L}|ー)*/u;
+
 /**
- * The postal code, the prefecture, the municipality in its parts and what is
- * left of an address without spaces. The first two are empty where it has none.
+ * What stands before the names, the prefecture, the municipality in its parts
+ * and what is left of an address without spaces. The first two are empty where
+ * it has none.
  */
 export function addressParts(address: string): readonly string[] {
-  const [postalCode = ""] = POSTAL_CODE.exec(address) ?? [];
-  const local = address.slice(postalCode.length);
+  const [start = ""] = BEFORE_NAMES.exec(address) ?? [];
+  const local = address.slice(start.length);
   const [prefecture = ""] = PREFECTURE.exec(local) ?? [];
   const municipality = municipalityParts(local.slice(prefecture.length));
-  const parts = [postalCode, prefecture, ...municipality];
+  const parts = [start, prefecture, ...municipality];
   return [...parts, address.slice(parts.join("").length)];
 }
 
