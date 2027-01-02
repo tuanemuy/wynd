@@ -83,6 +83,34 @@ DELETE FROM divisions WHERE kind = 'municipality' AND rowid NOT IN (
   SELECT arg_max(rowid, (population, -rowid)) FROM divisions WHERE kind = 'municipality' GROUP BY prefecture, municipality, label
 );
 
+-- The borders tell the ward and the district of what comes without or with
+-- another one.
+CREATE TABLE borders AS
+SELECT subtype, locality(names."primary") AS label, bbox, geometry
+FROM read_parquet(getvariable('source') || '/theme=divisions/type=division_area/*.parquet')
+WHERE country = 'JP' AND subtype IN ('locality', 'macrohood')
+  AND bbox.xmax >= getvariable('west') AND bbox.xmin <= getvariable('east')
+  AND bbox.ymax >= getvariable('south') AND bbox.ymin <= getvariable('north');
+
+UPDATE divisions SET ward = borders.label FROM borders
+WHERE kind = 'area' AND ward = '' AND municipality <> '' AND borders.subtype = 'macrohood'
+  AND regexp_matches(borders.label, '[^地]区$')
+  AND lng BETWEEN borders.bbox.xmin AND borders.bbox.xmax
+  AND lat BETWEEN borders.bbox.ymin AND borders.bbox.ymax
+  AND st_contains(borders.geometry, st_point(lng, lat));
+UPDATE divisions SET district = found.label FROM (
+  SELECT divisions.prefecture, divisions.label AS municipality, any_value(borders.label) AS label
+  FROM divisions JOIN borders
+    ON lng BETWEEN borders.bbox.xmin AND borders.bbox.xmax
+    AND lat BETWEEN borders.bbox.ymin AND borders.bbox.ymax
+    AND st_contains(borders.geometry, st_point(lng, lat))
+  WHERE divisions.kind = 'municipality' AND regexp_matches(divisions.label, '[町村]$')
+    AND borders.label LIKE '%郡'
+  GROUP BY ALL
+) AS found
+WHERE kind <> 'prefecture' AND divisions.prefecture = found.prefecture
+  AND CASE kind WHEN 'area' THEN divisions.municipality ELSE divisions.label END = found.municipality;
+
 CREATE TABLE towns AS SELECT * FROM divisions WHERE kind = 'area';
 
 -- People are where the towns are, so these tell where the middle of a
@@ -128,13 +156,6 @@ SELECT
     WHEN 'municipality' THEN least(30000, greatest(1000, coalesce(radius, 1000)))
     ELSE 1000 END AS radius
 FROM divisions LEFT JOIN extents USING (kind, prefecture, district, municipality, label);
-
-CREATE TABLE borders AS
-SELECT locality(names."primary") AS label, bbox, geometry
-FROM read_parquet(getvariable('source') || '/theme=divisions/type=division_area/*.parquet')
-WHERE country = 'JP' AND subtype IN ('locality', 'macrohood')
-  AND bbox.xmax >= getvariable('west') AND bbox.xmin <= getvariable('east')
-  AND bbox.ymax >= getvariable('south') AND bbox.ymin <= getvariable('north');
 
 CREATE TABLE stations AS
 WITH named AS (
@@ -204,28 +225,25 @@ WHERE regexp_matches(label, '[ぁ-んァ-ヶ一-龠]')
 
 COPY (
   -- The stations of several lines at one place are one, and so are a town and
-  -- the part of it with the same name. Such a station can be in two
-  -- municipalities, and is where most of it is.
+  -- the part of it with the same name. What is on a border stays in each
+  -- municipality, so that it is found by all of them.
   WITH placed AS (
     SELECT named.*, min(other.id) AS place
-    FROM named JOIN named AS other USING (kind, label)
-    WHERE (kind = 'station' OR named.area = other.area)
-      AND distance(named.lat, named.lng, other.lat, other.lng) < 1500
+    FROM named JOIN named AS other USING (kind, label, area)
+    WHERE distance(named.lat, named.lng, other.lat, other.lng) < 1500
     GROUP BY ALL
   ), merged AS (
-    SELECT kind, label, max(reading) AS reading,
-      mode({'area': area, 'area_reading': area_reading}) AS within,
-      list({'area': area, 'town': town}) AS towns, max(weight) AS weight, count(*) AS size,
+    SELECT kind, label, max(reading) AS reading, area, any_value(area_reading) AS area_reading,
+      min(town) AS town, max(weight) AS weight, count(*) AS size,
       avg(lat) AS lat, avg(lng) AS lng, max(radius) AS radius
     FROM placed
-    GROUP BY kind, label, place
+    GROUP BY kind, label, area, place
   )
   SELECT kind, label, reading,
     -- Two stations of one name in one municipality are told apart by the town.
-    within.area || CASE WHEN kind = 'station' AND count(*) OVER (PARTITION BY kind, label, within.area) > 1
-      THEN ' ' || list_min(list_transform(list_filter(towns, lambda each: each.area = within.area), lambda each: each.town))
-      ELSE '' END AS area,
-    within.area_reading AS area_reading,
+    area || CASE WHEN kind = 'station' AND count(*) OVER (PARTITION BY kind, label, area) > 1
+      THEN ' ' || town ELSE '' END AS area,
+    area_reading,
     round(lat, 5) AS lat, round(lng, 5) AS lng, CAST(round(radius) AS INTEGER) AS radius
   FROM merged
   ORDER BY CASE kind WHEN 'prefecture' THEN 0 WHEN 'municipality' THEN 1 WHEN 'station' THEN 2 ELSE 3 END,

@@ -204,15 +204,16 @@ export function createD1PlaceDirectory(
       sql`row_number() OVER (PARTITION BY ${fitting.rank}, ${column}, ${isNear} ORDER BY ${fitting.distance}, ${fitting.id})`;
     const number = numberOf(fitting.size);
     const isNearest = sql`${numberOf(fitting.kind)} = 1`;
-    const isAlone = sql`max(${isNear}) OVER (PARTITION BY ${fitting.rank}, ${fitting.size}) = 0`;
-    const isOfLarge = sql`min(${fitting.size}) OVER (PARTITION BY ${fitting.rank}) = 0`;
+    const isNoStationNear = sql`max(${isNear}) OVER (PARTITION BY ${fitting.rank}, ${fitting.size}) = 0`;
+    // `NULL` where nothing large fits.
+    const isLargeFar = sql`max(CASE WHEN ${fitting.size} = 0 THEN ${isNear} END) OVER (PARTITION BY ${fitting.rank}) = 0`;
     // What is large is meant from far away as well, if none is near, and then so
     // is the station of the name. The others and the stations take turns, so that
     // many of one name leave room for the station.
     const group = sql`CASE
       WHEN ${isNear} AND ${fitting.size} < 2 THEN ${fitting.size}
-      WHEN ${fitting.size} = 0 AND ${isNearest} AND ${isAlone} THEN 2
-      WHEN ${fitting.size} = 1 AND ${isNearest} AND ${isAlone} AND ${isOfLarge} THEN 3
+      WHEN ${fitting.size} = 0 AND ${isNearest} AND ${isLargeFar} THEN 2
+      WHEN ${fitting.size} = 1 AND ${isNearest} AND ${isNoStationNear} AND ${isLargeFar} THEN 3
       WHEN ${isNear} THEN 4
       WHEN ${fitting.size} < 2 THEN 5
       ELSE 6 END`;

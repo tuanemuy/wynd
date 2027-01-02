@@ -83,17 +83,16 @@ type Standing = Readonly<{
   isNear: boolean;
   /** Of its kind, among the near or the far ones. */
   isNearest: boolean;
-  /** None of the size is near. */
-  isAlone: boolean;
-  /** A prefecture or a municipality fits as well. */
-  isOfLarge: boolean;
+  isStationNear: boolean;
+  /** A prefecture or a municipality fits, and none that is near. */
+  isLargeFar: boolean;
 }>;
 
 function groupOf(standing: Standing): number {
-  const { size, isNear, isNearest, isAlone, isOfLarge } = standing;
+  const { size, isNear, isNearest, isStationNear, isLargeFar } = standing;
   if (isNear && size < 2) return size;
-  if (size === 0 && isNearest && isAlone) return 2;
-  if (size === 1 && isNearest && isAlone && isOfLarge) return 3;
+  if (size === 0 && isNearest && isLargeFar) return 2;
+  if (size === 1 && isNearest && !isStationNear && isLargeFar) return 3;
   if (isNear) return 4;
   return size < 2 ? 5 : 6;
 }
@@ -127,8 +126,10 @@ function findLocations(
         size,
         isNear,
         isNearest: count(`${rank}/${location.kind}/${isNear}`) === 1,
-        isAlone: !counts.has(`${rank}/${size}/true`),
-        isOfLarge: all.some((other) => other.rank === rank && other.size === 0),
+        isStationNear: counts.has(`${rank}/1/true`),
+        isLargeFar:
+          !counts.has(`${rank}/0/true`) &&
+          all.some((other) => other.rank === rank && other.size === 0),
       });
       const order = [rank, group, number, size];
       return { location, order };

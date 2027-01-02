@@ -1,10 +1,10 @@
 # 根拠
 
-「実データ」は、Overture Maps 2026-12-16.0 の日本全体から `scripts/overture/locations.sql` で作った139,475行。
+「実データ」は、Overture Maps 2026-12-16.0 の日本全体から `scripts/overture/locations.sql` で作った139,479行。
 
 | AC | 満たす箇所 | 確かめた結果 |
 | --- | --- | --- |
-| AC1 | `placeDirectory.ts` の `search`、`storeRepository.ts` の `searchListedByName` | `TC-ports-placeDirectory-38`・`40`・`41`・`47`・`52`・`59`・`60`、`TC-ports-storeRepository-110`・`111`、`TC-store-searchDestinations-05`。実データで、高崎からの「本町」の1件目が高崎市の本町、高崎からの「三島」が三島市、三島駅の順。東京からの「福岡」は福岡県・福岡市・福岡駅、「鎌倉」は鎌倉市・鎌倉駅が先頭 |
+| AC1 | `placeDirectory.ts` の `search`、`storeRepository.ts` の `searchListedByName` | `TC-ports-placeDirectory-38`・`40`・`41`・`47`・`52`・`59`〜`62`、`TC-ports-storeRepository-110`・`111`、`TC-store-searchDestinations-05`。実データで、高崎からの「本町」の1件目が高崎市の本町、高崎からの「三島」が三島市、三島駅の順。東京からの「福岡」は福岡県・福岡市・福岡駅、「鎌倉」は鎌倉市・鎌倉駅が先頭 |
 | AC2 | `searchTerms.ts`、`fitOf`、`storeAddress.ts` | `TC-ports-placeDirectory-42`・`43`・`55`〜`57`、`TC-ports-storeRepository-112`・`113`・`114`〜`118`・`120`、`finds a store behind more …`、`leaves out what is over the limit for a query of two parts`、`searches for a query of many parts`。実データで「高崎 本町」「本町 高崎」は高崎市の本町だけ、「高崎市」は高崎市だけ、「岡山市 駅」は岡山市の場所だけ、「京都 府中駅」は京都府宮津市の府中駅だけ。「市ヶ谷」で市ケ谷駅、「鎌ヶ谷市」で鎌ケ谷市、「茅ケ崎」で茅ヶ崎市と茅ヶ崎駅が先頭 |
 | AC3 | `fitOf` の `leads`、`locationData.ts` の `toValues` | `TC-ports-placeDirectory-44`・`45`・`46`・`48`〜`51`・`53`・`54`・`58`、`takes an address from the start of each part on`。実データで「高崎市本町」「群馬県高崎市本町」「高崎本町」は高崎市の本町だけ、「八百津町八百津」は八百津町の八百津だけ、高崎からの「長野県軽井沢町軽井沢」は軽井沢町の軽井沢が先頭、「長野県軽井沢町長倉」は軽井沢町の大字長倉だけ、「群馬吉岡町」は吉岡町だけ、「群馬高崎市本町」は高崎市の本町だけ、「東京新宿区西新宿」は新宿区の西新宿だけ、「兵庫県尼崎駅」は尼崎駅の2件、「尼崎市尼崎駅」は尼崎駅の2件。「横浜市中区錦町」は横浜市中区の錦町、「大阪市北区 梅田」は梅田駅、「横浜市西区」は西区だけ |
 | AC4 | `SearchPanel` の `caption`、`locations.sql` | `SearchPanel.test.tsx` の `tells where a … is`。実データで「府中駅」は東京都府中市・京都府宮津市・徳島県徳島市・広島県府中市、「尼崎駅」は尼崎市潮江・尼崎市神田中通。名前と2行目がどちらも同じ駅は0組。「磐梯町駅」は福島県耶麻郡磐梯町、「志木駅」は埼玉県新座市 |
@@ -31,7 +31,7 @@
 | `goTo` を使う現在地と最初の範囲 | `useFirstRange.test.tsx`、`e2e/explore/nearby.spec.ts`・`map.spec.ts` |
 | `place` を作る `fixtures.ts` を使うテスト | 住所の既定値は同じ。`pnpm test:integration` |
 | `asNameText` を使う管理者の店の検索（`searchForAdmin`） | `TC-ports-storeRepository-119` と、ほかの `searchForAdmin` のテスト |
-| `locations.sql` の駅の境界 | 前の結果と比べ、251駅の市区町村だけが変わり、行数は同じ |
+| `locations.sql` の境界 | 前の結果と比べた。約250駅の市区町村、45の町村の郡、72の町の区が変わり、市区町村の行は減らない |
 | `locationStatements` を使う `dataSql.ts` と `db:seed` | 実データの取り込み、E2Eの準備 |
 
 ## 画面の観測

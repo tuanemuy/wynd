@@ -585,6 +585,34 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       ]);
     });
 
+    it("TC-ports-placeDirectory-61 puts the near towns before a station far away where a municipality is near", async () => {
+      const locations = [
+        located("station", "遠", "緑駅", north(40_000)),
+        located("municipality", "近", "緑区", north(1000)),
+        located("area", "近", "緑", TAKASAKI),
+      ];
+      expect(await found(locations, "緑", TAKASAKI)).toEqual([
+        "近緑区",
+        "近緑",
+        "遠緑駅",
+      ]);
+    });
+
+    it("TC-ports-placeDirectory-62 puts the near towns before a station far away where a station is near", async () => {
+      const locations = [
+        located("station", "遠", "旭駅", north(40_000)),
+        located("municipality", "遠", "旭市", north(40_000)),
+        located("station", "近", "旭駅", north(1000)),
+        located("area", "近", "旭", TAKASAKI),
+      ];
+      expect(await found(locations, "旭", TAKASAKI)).toEqual([
+        "近旭駅",
+        "遠旭市",
+        "近旭",
+        "遠旭駅",
+      ]);
+    });
+
     it("TC-ports-placeDirectory-60 puts the near towns before a station far away alone", async () => {
       const locations = [
         located("station", "遠", "本町駅", north(40_000)),
@@ -610,8 +638,8 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       expect(await found(locations, "日野", TAKASAKI)).toEqual([
         "近日野町",
         "近日野郡",
-        "遠日野駅",
         "遠日野町",
+        "遠日野駅",
         "先日野町",
         "先日野駅",
       ]);
