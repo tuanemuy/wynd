@@ -85,16 +85,18 @@ export function Explore({
   const categories = parseCategories(search.categories) ?? [];
   const filtered = categories.length > 0;
 
-  const goTo = (shown: Range, { name, store }: Partial<Destination> = {}) => {
+  const goTo = (shown: Range, destination?: Destination) => {
+    const store = destination?.store;
     const next = formatRange(shown);
     const hidden = store && filtered && !categories.includes(store.category);
     setNotice(null);
-    setSelectedId(store?.id ?? null);
+    // The way back to the location keeps the store.
+    if (destination) setSelectedId(store?.id ?? null);
     // The map can have been moved away from the same range.
     if (next === search.range) setFitRequest((request) => request + 1);
     onChange({
       range: next,
-      place: name,
+      place: destination?.name,
       ...(hidden ? { categories: undefined } : {}),
     });
   };

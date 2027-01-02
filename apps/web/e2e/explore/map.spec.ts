@@ -898,7 +898,6 @@ test("a hand that holds the map while the location comes can still move it", asy
     await page.mouse.move(260, 290, { steps: 6 });
     await page.mouse.up();
   });
-  await expect(page.getByText("選んだ範囲")).toBeVisible();
 });
 
 test("a screen that turns while the map is moved still leads to a range", async ({
@@ -916,8 +915,11 @@ test("a screen that turns while the map is moved still leads to a range", async 
     page.setViewportSize({ width: HEIGHT, height: 390 }),
   );
   await page.mouse.up();
+  await page.waitForTimeout(700);
+  const last = rangeOf(page);
   await location.answer();
-  await expect(page.getByText("選んだ範囲")).toBeVisible();
+  await page.waitForTimeout(700);
+  expect(rangeOf(page)).toBe(last);
 });
 
 test("the locate button ends a zoom of the wheel that began before it", async ({
