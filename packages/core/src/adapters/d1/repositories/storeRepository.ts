@@ -35,7 +35,8 @@ import {
 import { distanceFrom } from "../distance";
 import { storeLinks, stores } from "../schema";
 import type { Scope } from "../scope";
-import { isInAddress, searchTermsOf } from "../searchTerms";
+import { searchTermsOf } from "../searchTerms";
+import { isInAddress } from "../storeAddress";
 import { after, oldestFirst, toPage } from "./cursor";
 import { limitWithin } from "./limit";
 import { type StoreRow, toStore, toStoreRow } from "./storeRow";

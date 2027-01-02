@@ -1,10 +1,7 @@
 /** What an address tells of where a store is, for the screens and the preview images. */
 
 const POSTAL_CODE = /^〒?\s*\d{3}-?\d{4}\s*/;
-/** For a regular expression. */
-export const PREFECTURES =
-  "北海道|(?:青森|岩手|宮城|秋田|山形|福島|茨城|栃木|群馬|埼玉|千葉|神奈川|新潟|富山|石川|福井|山梨|長野|岐阜|静岡|愛知|三重|滋賀|兵庫|奈良|和歌山|鳥取|島根|岡山|広島|山口|徳島|香川|愛媛|高知|福岡|佐賀|長崎|熊本|大分|宮崎|鹿児島|沖縄)県|東京都|京都府|大阪府";
-const PREFECTURE = new RegExp(`^(?:${PREFECTURES})`);
+const PREFECTURE = /^(?:東京都|北海道|(?:京都|大阪)府|.{2,3}県)/;
 
 /** Cities with wards. */
 const DESIGNATED =
@@ -37,27 +34,6 @@ export function municipalityParts(local: string): readonly string[] {
   return [city, ward, only, district, town].filter(
     (part) => part !== undefined,
   );
-}
-
-/** 八丈島八丈町 and 三宅島三宅村 have the island before the municipality. */
-const AFTER_ISLAND = /(?<=^(?:八丈|三宅)島)/;
-/** A postal code, for example, however it is written. */
-const BEFORE_NAMES = /^(?:\P{L}|ー)*/u;
-
-/**
- * What stands before the names, the prefecture, the municipality in its parts
- * and what is left of an address without spaces. The first two are empty where
- * it has none.
- */
-export function addressParts(address: string): readonly string[] {
-  const [start = ""] = BEFORE_NAMES.exec(address) ?? [];
-  const local = address.slice(start.length);
-  const [prefecture = ""] = PREFECTURE.exec(local) ?? [];
-  const municipality = municipalityParts(
-    local.slice(prefecture.length),
-  ).flatMap((part) => part.split(AFTER_ISLAND));
-  const parts = [start, prefecture, ...municipality];
-  return [...parts, address.slice(parts.join("").length)];
 }
 
 const withoutPrefecture = (address: string) =>

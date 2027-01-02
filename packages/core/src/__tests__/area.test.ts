@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressParts, areaOf, municipalityParts, placeNameOf } from "../area";
+import { areaOf, municipalityParts, placeNameOf } from "../area";
 import { MUNICIPALITIES } from "./municipalities";
 
 describe("areaOf", () => {
@@ -63,39 +63,4 @@ it("reads each municipality of Japan, whatever its town is called", () => {
     }
   }
   expect(wrong).toEqual([]);
-});
-
-describe("addressParts", () => {
-  it.each([
-    [
-      "〒602-0001京都府京都市上京区1-2",
-      ["〒602-0001", "京都府", "京都市", "上京区", "1-2"],
-    ],
-    [
-      "長野県北佐久郡軽井沢町長倉",
-      ["", "長野県", "北佐久郡", "軽井沢町", "長倉"],
-    ],
-    ["渋谷区神南1", ["", "", "渋谷区", "神南1"]],
-    ["長野市県町484", ["", "", "長野市", "県町484"]],
-    ["北諸県郡三股町樺山1", ["", "", "北諸県郡", "三股町", "樺山1"]],
-    ["福島県郡山市駅前1", ["", "福島県", "郡山市", "駅前1"]],
-    [
-      "東京都八丈島八丈町大賀郷1",
-      ["", "東京都", "八丈島", "八丈町", "大賀郷1"],
-    ],
-    ["somewhere", ["", "", "somewhere"]],
-  ])("splits %j", (address, parts) => {
-    expect(addressParts(address)).toEqual(parts);
-  });
-
-  it("splits each municipality like `municipalityParts`, without its prefecture as well", () => {
-    for (const name of Object.values(MUNICIPALITIES).join(" ").split(" ")) {
-      expect(addressParts(`${name}本町1`)).toEqual([
-        "",
-        "",
-        ...municipalityParts(name),
-        "本町1",
-      ]);
-    }
-  });
 });
