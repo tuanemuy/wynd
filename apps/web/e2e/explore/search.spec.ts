@@ -35,6 +35,18 @@ test("a station moves the range, from the map to the map", async ({ page }) => {
   await page.reload();
   await expect(page.getByText("梅田駅")).toBeVisible();
   await expect(pins(page)).toHaveCount(3);
+
+  // Clearing it takes the name away, and not the stores.
+  const found = new URL(page.url()).searchParams.get("range");
+  await expect(page.getByText("地名・駅名・店名で検索")).toHaveCount(0);
+  await page.getByRole("button", { name: "検索をクリア" }).press("Enter");
+  await expect(page.getByText("梅田駅")).toHaveCount(0);
+  await expect(page.getByText("地名・駅名・店名で検索")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /地名・駅名・店名で検索/ }),
+  ).toBeFocused();
+  expect(new URL(page.url()).searchParams.get("range")).toBe(found);
+  await expect(pins(page)).toHaveCount(3);
 });
 
 test("a store moves the range to itself, from the list to the list", async ({

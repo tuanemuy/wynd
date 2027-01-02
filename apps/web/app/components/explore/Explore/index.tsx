@@ -104,14 +104,10 @@ export function Explore({
         };
 
   const place =
-    shown.kind === "finding"
-      ? "現在地を取得中"
-      : shown.kind === "unavailable"
-        ? "日本全国"
-        : (search.place ??
-          (location && search.range === formatRange(rangeAround(location))
-            ? "現在地の周辺"
-            : "選んだ範囲"));
+    search.place ??
+    (location && search.range === formatRange(rangeAround(location))
+      ? "現在地の周辺"
+      : "選んだ範囲");
 
   const view = mapFailed ? "list" : (search.view ?? DEFAULT_VIEW);
   const showView = (next: View) => {
@@ -174,9 +170,10 @@ export function Explore({
       <h1 className="sr-only">周辺のお店</h1>
       <div className="pointer-events-none relative z-10">
         <TopBar
-          place={place}
+          place={search.place}
           categoryCount={categories.length}
           onSearch={openSearch}
+          onClear={() => onChange({ place: undefined })}
           onFilter={() => setPanel("categories")}
         />
         {view === "map" ? chips : null}

@@ -22,7 +22,7 @@ async function failThenRetry(page: Page): Promise<void> {
 type User = Parameters<typeof enterAs>[1];
 const CASES: readonly (readonly [string, string, User | null, string])[] = [
   ["/?view=list&categories=stay", "絞り込みを外す", null, "喫茶 水音"],
-  ["/?view=map&categories=stay", "絞り込みを外す", null, "現在地の周辺"],
+  ["/?view=map&categories=stay", "絞り込みを外す", null, ""],
   ["/?view=list&categories=cafe", "カフェ・スイーツを外す", null, "5件"],
   ["/saves?categories=stay", "絞り込みを外す", "sample-regular", "水音"],
   ["/saves?categories=cafe", "カフェ・スイーツを外す", "sample-regular", ""],

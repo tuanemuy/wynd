@@ -82,7 +82,6 @@ test("opening the app shows the stores around the location on a map", async ({
   await page.goto("/");
   await expect(pins(page)).toHaveText(["01", "02", "03", "04", "05"]);
   await expect(page.getByRole("img", { name: "現在地" })).toBeVisible();
-  await expect(page.getByText("現在地の周辺")).toBeVisible();
   // The streets come from the archive, and so does their source.
   await expect(page.getByText("架空の見本の地図")).toBeVisible();
   await expect.poll(() => riverPixels(page)).toBeGreaterThan(1000);
@@ -195,7 +194,6 @@ test("moving the map looks for the stores that it shows", async ({ page }) => {
 
   await page.mouse.up();
   await expect.poll(() => rangeOf(page)).not.toBe(opened);
-  await expect(page.getByText("選んだ範囲")).toBeVisible();
   await expect(loading(page)).toHaveCount(0);
   await expect(pins(page)).toHaveCount(5);
   expect(requests).toHaveLength(1);
@@ -322,7 +320,6 @@ for (const width of WIDTHS) {
     await expect(pins(page)).toHaveCount(5);
     await page.waitForTimeout(700);
     await moveRange(page, () => pushMap(page, -20, 10));
-    await expect(page.getByText("選んだ範囲")).toBeVisible();
     await expect(pins(page)).toHaveCount(5);
     await page.waitForTimeout(700);
     const taken = await viewOf(page);
@@ -369,7 +366,6 @@ for (const [width, down] of [
 
     // The stores at the edge stay, and so does the map.
     await moveRange(page, () => pushMap(page, 0, down));
-    await expect(page.getByText("選んだ範囲")).toBeVisible();
     await expect(loading(page)).toHaveCount(0);
     await expect(pins(page)).toHaveCount(5);
     const taken = await viewOf(page);
@@ -576,7 +572,6 @@ test("without a location, Japan can be searched, moved and located again", async
   await expect(
     page.getByRole("heading", { name: "Choose a location" }),
   ).toBeVisible();
-  await expect(page.getByText("日本全国")).toBeVisible();
   await page.getByRole("button", { name: "場所を検索" }).click();
   await expect(page.getByRole("textbox")).toBeFocused();
   await page.keyboard.press("Escape");
