@@ -485,37 +485,94 @@ test("a late location does not take back a place that was chosen after it", asyn
   await expect(page.getByText("梅田駅", { exact: true })).toBeVisible();
 });
 
+/** Keeps every answer about the location back until `answer`. */
+const holdLocation = async (page: Page) => {
+  await page.addInitScript(() => {
+    const { geolocation } = navigator;
+    const ask = geolocation.getCurrentPosition.bind(geolocation);
+    let isHeld = true;
+    const waiting: (() => void)[] = [];
+    geolocation.getCurrentPosition = (...request) => {
+      if (isHeld) waiting.push(() => ask(...request));
+      else ask(...request);
+    };
+    Object.assign(window, {
+      holdLocation: (hold: boolean) => {
+        isHeld = hold;
+        for (const go of hold ? [] : waiting.splice(0)) go();
+      },
+    });
+  });
+  const hold = (on: boolean) =>
+    page.evaluate((isOn) => Reflect.get(window, "holdLocation")(isOn), on);
+  return { hold: () => hold(true), answer: () => hold(false) };
+};
+/** Lets go of the map while it is pushed, so that it slides on. */
+const flickMap = async (page: Page) => {
+  await page.mouse.move(200, 250);
+  await page.mouse.down();
+  await page.mouse.move(350, 450, { steps: 5 });
+  await page.mouse.up();
+};
+
 test("a late location does not take back a map that was moved after it", async ({
   page,
 }) => {
   await standAt(page, TOWN);
-  await page.addInitScript(() => {
-    const { geolocation } = navigator;
-    const ask = geolocation.getCurrentPosition.bind(geolocation);
-    geolocation.getCurrentPosition = (...request) => {
-      setTimeout(() => ask(...request), 2000);
-    };
-  });
+  const location = await holdLocation(page);
   await page.goto("/");
   await expect(page.getByText("Finding your location…")).toBeVisible();
   await expect(page.getByText("架空の見本の地図")).toBeVisible();
-  // Held until after the location has come.
   await page.mouse.move(200, 250);
   await page.mouse.down();
   await page.mouse.move(140, 330, { steps: 6 });
-  await expect.poll(() => rangeOf(page)).not.toBeNull();
+  await location.answer();
   await page.waitForTimeout(300);
+  expect(rangeOf(page)).toBeNull();
   await moveRange(page, () => page.mouse.up());
-  const chosen = rangeOf(page);
-  const zoom = Number((chosen ?? "").split(",")[6]);
+  const zoom = Number((rangeOf(page) ?? "").split(",")[6]);
   expect(zoom).toBeLessThan(8);
 
-  await page.getByRole("button", { name: "現在地に戻る" }).click();
+  await location.hold();
+  const locate = page.getByRole("button", { name: "現在地に戻る" });
+  await locate.click();
+  await expect(locate).toHaveAttribute("aria-busy", "true");
   await moveRange(page, () => dragMap(page));
+  await expect(locate).toHaveAttribute("aria-busy", "false");
   const last = rangeOf(page);
-  await page.waitForTimeout(2500);
+  await location.answer();
+  await page.waitForTimeout(700);
   expect(rangeOf(page)).toBe(last);
 });
+
+for (const answer of ["at once", "after the slide"] as const) {
+  test(`the locate button ends a slide that began before it, answered ${answer}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: HEIGHT });
+    await standAt(page, TOWN);
+    const location = await holdLocation(page);
+    await page.goto("/");
+    await location.answer();
+    await expect(pins(page)).toHaveCount(5);
+    await page.waitForTimeout(700);
+    const opened = await viewOf(page);
+    const locate = page.getByRole("button", { name: "現在地に戻る" });
+    if (answer === "after the slide") await location.hold();
+    const before = rangeOf(page);
+    await flickMap(page);
+    // Without the wait of Playwright for a control that stands still.
+    await locate.dispatchEvent("click");
+    if (answer === "after the slide") {
+      await expect.poll(() => rangeOf(page)).not.toBe(before);
+      await expect(locate).toHaveAttribute("aria-busy", "true");
+      await location.answer();
+    }
+    await expect(locate).toHaveAttribute("aria-busy", "false");
+    await page.waitForTimeout(1200);
+    await expectSameView(page, opened);
+  });
+}
 
 test("the place of the range can be chosen again after the map was moved", async ({
   page,

@@ -14,7 +14,7 @@ import { ChooseLocation, FindingLocation } from "../LocationCards";
 import { MapLayer } from "../MapLayer";
 import { MapContext, type MapHandle } from "../mapHandle";
 import { type NearbyStores, useNearbySaves } from "../nearbySaves";
-import { formatRange, type Location, type Range } from "../range";
+import type { Location, Range } from "../range";
 import { ScaleBar } from "../ScaleBar";
 import { MoreStores, NoStores } from "../StoreCards";
 import { type PinnedStore, StorePins } from "../StorePins";
@@ -49,6 +49,8 @@ export function MapView({
   viewSwitch,
   toast,
   fitRequest,
+  visit,
+  onMoveStart,
   onRangeMove,
   onLocateStart,
   onLocate,
@@ -63,6 +65,10 @@ export function MapView({
   toast: ReactNode;
   /** Fits the range into the map again when it changes. */
   fitRequest: number;
+  /** Counts the places that the app led the map to. */
+  visit: number;
+  /** The person starts to move the map. */
+  onMoveStart: () => void;
   /** The person moved the map to this range. */
   onRangeMove: (range: Range) => void;
   onLocateStart: () => void;
@@ -74,6 +80,7 @@ export function MapView({
 }) {
   const location = useCurrentLocation();
   const [handle, setHandle] = useState<MapHandle | null>(null);
+  const [moves, setMoves] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
@@ -126,6 +133,10 @@ export function MapView({
           location={location}
           handle={handle}
           onHandle={setHandle}
+          onMoveStart={() => {
+            setMoves((count) => count + 1);
+            onMoveStart();
+          }}
           onRangeMove={onRangeMove}
           onTap={() => setSelectedId(null)}
           onFail={onFail}
@@ -160,7 +171,7 @@ export function MapView({
             {handle && shown.range ? <ScaleBar /> : null}
             <div className="ml-auto">
               <LocateButton
-                shownKey={`${shown.range && formatRange(shown.range)}/${fitRequest}`}
+                shownKey={`${visit}/${fitRequest}/${moves}`}
                 onStart={onLocateStart}
                 onLocate={onLocate}
                 onFail={onLocateFail}
