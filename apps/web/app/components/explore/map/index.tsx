@@ -212,15 +212,13 @@ export function MapCanvas({
     });
     const fillGaps = () => map.refreshTiles(TILES_SOURCE);
     addEventListener("online", fillGaps);
-    // MapLibre only hears of a button that is released on the map.
+    // MapLibre only hears of a button that is released on its canvas.
+    const canvas = map.getCanvasContainer();
     const release = (event: MouseEvent) => {
       const { target } = event;
-      const isOnMap =
-        target instanceof Node && map.getContainer().contains(target);
-      if (!isOnMap && map.dragPan.isActive()) {
-        map
-          .getCanvasContainer()
-          .dispatchEvent(new MouseEvent("mouseup", event));
+      const isHeard = target instanceof Node && canvas.contains(target);
+      if (!isHeard && map.dragPan.isActive()) {
+        canvas.dispatchEvent(new MouseEvent("mouseup", event));
       }
     };
     addEventListener("mouseup", release);

@@ -278,23 +278,30 @@ test("a map that is moved right after a store is chosen stays there", async ({
   await expectSameView(page, moved);
 });
 
-test("a map that is let go beside it is searched at once", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: HEIGHT });
-  await standAt(page, TOWN);
-  await page.goto("/");
-  await expect(pins(page)).toHaveCount(5);
-  await page.waitForTimeout(700);
-  await pin(page, "喫茶 水音").click();
-  await page.waitForTimeout(700);
-  const card = await page.getByRole("article").boundingBox();
-  if (!card) throw new Error("No card");
-  await moveRange(page, async () => {
-    await page.mouse.move(60, 250);
-    await page.mouse.down();
-    await page.mouse.move(card.x + 60, card.y + 20, { steps: 10 });
-    await page.mouse.up();
+for (const [beside, spot] of [
+  ["the card", (page: Page) => page.getByRole("article")],
+  ["the credits", (page: Page) => page.getByText("架空の見本の地図")],
+] as const) {
+  test(`a map that is let go on ${beside} is searched at once`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: HEIGHT });
+    await standAt(page, TOWN);
+    await page.goto("/");
+    await expect(pins(page)).toHaveCount(5);
+    await page.waitForTimeout(700);
+    await pin(page, "喫茶 水音").click();
+    await page.waitForTimeout(700);
+    const box = await spot(page).boundingBox();
+    if (!box) throw new Error(`${beside} is not there`);
+    await moveRange(page, async () => {
+      await page.mouse.move(60, 250);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 20, box.y + box.height / 2, { steps: 10 });
+      await page.mouse.up();
+    });
   });
-});
+}
 
 test("what is below the map keeps its distance to the navigation", async ({
   page,
