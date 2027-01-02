@@ -4,9 +4,9 @@
 
 | AC | 満たす箇所 | 確かめた結果 |
 | --- | --- | --- |
-| AC1 | `placeDirectory.ts` の `search`、`storeRepository.ts` の `searchListedByName` | `TC-ports-placeDirectory-38`・`40`・`41`、`TC-ports-storeRepository-110`・`111`、`TC-store-searchDestinations-05`。実データで、高崎からの「本町」の1件目が高崎市の本町、高崎からの「三島」が三島市、三島駅の順 |
-| AC2 | `searchTerms.ts`、`fitOf` | `TC-ports-placeDirectory-42`・`43`、`TC-ports-storeRepository-112`・`113`・`114`、`finds a store behind more …`、`searches for a query of many parts`。実データで「高崎 本町」「本町 高崎」は高崎市の本町だけ、「高崎市」は高崎市だけ |
-| AC3 | `fitOf` の `leads`、`locationData.ts` の `addressesOf` | `TC-ports-placeDirectory-44`・`45`・`46`、`takes an address from after …`。実データで「高崎市本町」「群馬県高崎市本町」「高崎本町」は高崎市の本町だけ、「八百津町八百津」は八百津町の八百津だけ、「長野県軽井沢町軽井沢」は軽井沢町の軽井沢が先頭 |
+| AC1 | `placeDirectory.ts` の `search`、`storeRepository.ts` の `searchListedByName` | `TC-ports-placeDirectory-38`・`40`・`41`・`47`、`TC-ports-storeRepository-110`・`111`、`TC-store-searchDestinations-05`。実データで、高崎からの「本町」の1件目が高崎市の本町、高崎からの「三島」が三島市、三島駅の順 |
+| AC2 | `searchTerms.ts`、`fitOf` | `TC-ports-placeDirectory-42`・`43`、`TC-ports-storeRepository-112`・`113`・`114`、`finds a store behind more …`、`leaves out what is over the limit for a query of two parts`、`searches for a query of many parts`。実データで「高崎 本町」「本町 高崎」は高崎市の本町だけ、「高崎市」は高崎市だけ |
+| AC3 | `fitOf` の `leads`、`locationData.ts` の `addressesOf` | `TC-ports-placeDirectory-44`・`45`・`46`・`48`〜`50`、`takes an address from the start of each part on`。実データで「高崎市本町」「群馬県高崎市本町」「高崎本町」は高崎市の本町だけ、「八百津町八百津」は八百津町の八百津だけ、「長野県軽井沢町軽井沢」は軽井沢町の軽井沢が先頭、「長野県軽井沢町長倉」は軽井沢町の大字長倉だけ、「群馬吉岡町」は吉岡町だけ、「尼崎市尼崎駅」は尼崎駅の2件 |
 | AC4 | `SearchPanel` の `caption`、`locations.sql` | `SearchPanel.test.tsx` の `tells where a … is`。実データで「府中駅」は東京都府中市・京都府宮津市・徳島県徳島市・広島県府中市、「尼崎駅」は尼崎市潮江・尼崎市神田中通。名前と2行目がどちらも同じ駅は0組 |
 | AC5 | `fitOf` の `isSame` | `TC-ports-placeDirectory-39`、`takes a name without … for the same`、`finds a location by the reading of …`。実データで「高崎」「たかさき」とも、高崎・東京のどちらからも高崎市、高崎駅の順 |
 | AC6 | `locations.sql` | 実データで「群馬」「ぐんま」「群馬県」の1件目が群馬県。都道府県は47行で、すべて読みを持つ |
@@ -19,7 +19,7 @@
 
 ## 変異
 
-`placeDirectory.ts`・`searchTerms.ts`・`storeRepository.ts`・`locationData.ts`・`Explore`・`StorePins`・`SearchPanel` に条件反転・境界±1・ガード削除・並びの入れ替え・一覧からの1字の削除を入れ、どれでもテストが赤くなった。
+`placeDirectory.ts`・`searchTerms.ts`・`storeRepository.ts`・`locationData.ts`・`Explore`・`StorePins`・`SearchPanel` に条件反転・境界±1・ガード削除・並びの入れ替え・一覧からの1字の削除を入れ、結果が変わるものは、どれでもテストが赤くなった。
 
 ## 変更が届く箇所
 

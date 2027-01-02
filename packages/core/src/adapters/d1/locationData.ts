@@ -3,6 +3,7 @@ import {
   quoted,
   replaceStatements,
 } from "@repo/core/adapters/d1/loadStatements";
+import { withoutSection } from "@repo/core/adapters/d1/placeText";
 import { LOCATION_KINDS } from "@repo/core/domain/store/ports/placeDirectory";
 import { toSearchText } from "@repo/core/lib/searchText";
 
@@ -26,22 +27,35 @@ const COLUMNS = [
 
 const isDistrict = (part: string) => part.endsWith("郡");
 
+const withoutDistrict = (parts: readonly string[]) =>
+  parts.filter((part) => !isDistrict(part));
+const unique = (texts: readonly string[]) => [...new Set(texts)];
+
 /**
- * The names of an area from the largest on, all of them and without the
- * district, which addresses often leave out.
+ * The parts of an area, all of them and without those that addresses leave out:
+ * the district, and the town that tells two stations of one name apart.
  */
-function areasOf(parts: readonly string[]): string[] {
-  const full = parts.join("");
-  const short = parts.filter((part) => !isDistrict(part)).join("");
-  return [...new Set([full, short])];
+function areasOf(
+  kind: string,
+  parts: readonly string[],
+): (readonly string[])[] {
+  const hasTown = kind === "station" && withoutDistrict(parts).length > 2;
+  const areas = hasTown ? [parts, parts.slice(0, -1)] : [parts];
+  return [...areas, ...areas.map(withoutDistrict)];
 }
 
 /**
- * A location in each area, whose last letter may be left out: 高崎市本町 is
- * 高崎本町 as well.
+ * The names as an address leads to them from each part of an area on. Its last
+ * letter may be left out: 高崎市本町 is 高崎本町 as well.
  */
-const addressesOf = (areas: readonly string[], label: string) =>
-  areas.flatMap((area) => [`${area}${label}`, `${area.slice(0, -1)}${label}`]);
+const addressesOf = (
+  areas: readonly (readonly string[])[],
+  names: readonly string[],
+) =>
+  areas
+    .flatMap((parts) => parts.map((_, start) => parts.slice(start).join("")))
+    .flatMap((area) => [area, area.slice(0, -1)])
+    .flatMap((area) => names.map((name) => `${area}${name}`));
 
 function toValues(line: string, number: number): string {
   const [kind, label, reading, area, areaReading, ...numbers] = line.split(",");
@@ -60,12 +74,21 @@ function toValues(line: string, number: number): string {
     throw new Error(`Line ${number} is not a location: ${line}`);
   }
   const parts = (area ?? "").split(" ");
-  const areas = areasOf(parts);
+  const areas = areasOf(kind ?? "", parts);
+  const written = withoutSection(label);
+  // 字 is a part of other names as well, so it only goes from the start.
+  const name = written.replace(/^字(?=.)/, "");
   const searched = [
-    label,
+    name,
     reading ?? "",
-    areas.join("\n"),
-    addressesOf(areas, label).join("\n"),
+    unique(areas.map((each) => each.join(""))).join("\n"),
+    // Each after a line break, which tells where one starts.
+    unique([
+      ...addressesOf(areas, unique([name, written])),
+      ...(written === name ? [] : [written]),
+    ])
+      .map((address) => `\n${address}`)
+      .join(""),
     areaReading ?? "",
   ].map(toSearchText);
   const texts = [kind ?? "", label, parts.join(""), ...searched].map(quoted);

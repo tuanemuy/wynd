@@ -1,6 +1,9 @@
 import { env } from "cloudflare:test";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
-import { createFakePlaceDirectory } from "@repo/core/application/__tests__/placeDirectory";
+import {
+  areaParts,
+  createFakePlaceDirectory,
+} from "@repo/core/application/__tests__/placeDirectory";
 import { Circle, EARTH_RADIUS_METERS } from "@repo/core/domain/shared/geo";
 import type { LocationCandidate } from "@repo/core/domain/store/ports/placeDirectory";
 import { Address } from "@repo/core/domain/store/valueObject";
@@ -60,18 +63,12 @@ const failing = (message: string) =>
     logger,
   );
 
-/** 群馬県高崎市 as the data has it: 群馬県 高崎市. */
-const partsOf = (area: string) =>
-  area
-    .replace(/^(.{2,3}[都道府県])(.+郡)?(.*)$/, "$1 $2 $3")
-    .replace(/ +$| (?= )/g, "");
-
 describePlaceDirectory("D1", {
   holding: async (locations: readonly LocationCandidate[]) => {
     await load(
       locations.map(
         ({ kind, label, area, location, radiusMeters }) =>
-          `${kind},${label},,${partsOf(area)},,${location.lat},${location.lng},${radiusMeters}`,
+          `${kind},${label},,${areaParts(area).join(" ")},,${location.lat},${location.lng},${radiusMeters}`,
       ),
     );
     return directory;
@@ -172,19 +169,12 @@ describe("createD1PlaceDirectory", () => {
     expect(await labels("かわ")).toEqual(ordered);
   });
 
-  it.each([
-    "都",
-    "道",
-    "府",
-    "県",
-    "郡",
-    "市",
-    "区",
-    "町",
-    "村",
-  ])("takes an address from after %s on", async (unit) => {
-    await load([`area,本町,,山${unit} 川市,,36,139,1000`]);
-    expect(await labels("川市本町")).toEqual(["本町"]);
+  it("takes an address from the start of each part on", async () => {
+    await load(["area,本町,,福島県 郡山市,,36,139,1000"]);
+    expect(await labels("福島県郡山市本町")).toEqual(["本町"]);
+    expect(await labels("郡山本町")).toEqual(["本町"]);
+    expect(await labels("山市本町")).toEqual([]);
+    expect(await labels("福島県本町")).toEqual([]);
   });
 
   it("finds a location by the reading of what it is in", async () => {

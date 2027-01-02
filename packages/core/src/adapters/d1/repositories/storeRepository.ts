@@ -235,16 +235,14 @@ export function createStoreRepository(scope: Scope): StoreRepository {
       const count = limitWithin(limit, 20);
       const whole = toSearchText(query).trim();
       const terms = searchTermsOf(query);
-      const { id, searchName, address } = stores;
-      // Checked both times: a store can change in between.
-      const isExplorable = inArray(stores.status, EXPLORABLE_STATUSES);
-      const named = await scope.read((db) => {
-        const all = db
-          .select({ id, searchName, address })
+      const { id, searchName } = stores;
+      const rows = await scope.read((db) => {
+        const named = db
+          .select()
           .from(stores)
           .where(
             and(
-              isExplorable,
+              inArray(stores.status, EXPLORABLE_STATUSES),
               or(
                 ...terms.map((term) =>
                   gt(sql`instr(${searchName}, ${term})`, 0),
@@ -259,10 +257,10 @@ export function createStoreRepository(scope: Scope): StoreRepository {
             asc(searchName),
             asc(id),
           );
-        return terms.length > 1 ? all : all.limit(count);
+        return terms.length > 1 ? named : named.limit(count);
       });
       // Addresses are compared here, because the database holds them as written.
-      const ids = named
+      return rows
         .filter((row) => {
           const texts = [row.searchName ?? "", toSearchText(row.address ?? "")];
           return terms.every((term) =>
@@ -270,15 +268,6 @@ export function createStoreRepository(scope: Scope): StoreRepository {
           );
         })
         .slice(0, count)
-        .map((row) => row.id);
-      const rows = await scope.read((db) =>
-        db
-          .select()
-          .from(stores)
-          .where(and(isExplorable, inArray(id, ids))),
-      );
-      return rows
-        .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
         .map(toPublishedStore);
     },
 

@@ -44,6 +44,7 @@ import {
   mentionsAddress,
   nameKey,
   prefectureOf,
+  withoutSection,
 } from "./placeText";
 import { limitWithin } from "./repositories/limit";
 import { valid } from "./repositories/rehydrate";
@@ -63,11 +64,9 @@ const ADDRESS_METERS = [100, 1000];
 
 /** What is farther away is not where a user of the nearby screen is. */
 const NEARBY_METERS = 30_000;
-/** What the parts of an address end with. */
-const UNITS = ["都", "道", "府", "県", "郡", "市", "区", "町", "村"];
 /** What a name ends with that is left out in a search. */
 const SUFFIXES = {
-  label: [...UNITS, "駅"],
+  label: ["都", "道", "府", "県", "郡", "市", "区", "町", "村", "駅"],
   reading: [
     ...["と", "どう", "ふ", "けん", "ぐん", "し", "く"],
     ...["まち", "ちょう", "むら", "そん", "えき"],
@@ -92,10 +91,8 @@ function fitOf(term: SQL) {
   const has = (text: SQLWrapper) => sql`instr(${text}, ${term}) > 0`;
   const isWithout = (suffixes: readonly string[], text: SQLWrapper) =>
     sql`(substr(${text}, 1, length(${term})) = ${term} AND substr(${text}, length(${term}) + 1) IN ${oneOf(suffixes)})`;
-  // The term leads from what the location is in to its name, and starts where a
-  // part of the address does.
-  const at = sql`instr(${searchAddress}, ${term})`;
-  const leads = sql`(NOT ${has(searchArea)} AND NOT ${has(searchLabel)} AND (${at} = 1 OR substr(${searchAddress}, ${at} - 1, 1) IN ${oneOf([...UNITS, "\n"])}) AND ${at} > 0)`;
+  // The term leads from what the location is in to its name.
+  const leads = sql`(NOT ${has(searchArea)} AND NOT ${has(searchLabel)} AND instr(${searchAddress}, char(10) || ${term}) > 0)`;
   const isSame = anyOf([
     sql`${term} IN (${searchLabel}, ${searchReading})`,
     sql`(${kind} <> 'area' AND ${anyOf([
@@ -183,7 +180,7 @@ export function createD1PlaceDirectory(
     near: GeoPoint | null,
     limit: number,
   ) => {
-    const terms = boundTexts(searchTermsOf(query));
+    const terms = boundTexts(searchTermsOf(withoutSection(query)));
     const fits = terms.columns.map(fitOf);
     const rank = sql`min(${sql.join(
       [...fits.map(({ rank }) => rank), sql`${NO_RANK}`],
@@ -193,13 +190,14 @@ export function createD1PlaceDirectory(
     const size = sql`CASE WHEN ${inArray(kind, ["prefecture", "municipality"])} THEN 0 WHEN ${eq(kind, "station")} THEN 1 ELSE 2 END`;
     const distance = near ? distanceFrom(locations, near) : sql`0`;
     const isNear = near ? sql`${distance} <= ${NEARBY_METERS}` : sql`0`;
-    const number = sql`row_number() OVER (PARTITION BY ${rank}, ${size} ORDER BY ${distance}, ${id})`;
-    // What is large is meant from far away as well. After the first one, those
+    const number = sql`row_number() OVER (PARTITION BY ${rank}, ${size}, ${isNear} ORDER BY ${distance}, ${id})`;
+    const isAlone = sql`max(${isNear}) OVER (PARTITION BY ${rank}, ${size}) = 0`;
+    // What is large is meant from far away as well, if none is near. The others
     // and the stations take turns, so that many of one name leave room for the
     // station.
     const group = sql`CASE
       WHEN ${isNear} AND ${size} < 2 THEN ${size}
-      WHEN ${size} = 0 AND ${number} = 1 THEN 2
+      WHEN ${size} = 0 AND ${number} = 1 AND ${isAlone} THEN 2
       WHEN ${isNear} THEN 3
       WHEN ${size} < 2 THEN 4
       ELSE 5 END`;

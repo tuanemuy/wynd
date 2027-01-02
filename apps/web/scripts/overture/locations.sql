@@ -32,8 +32,7 @@ WITH named AS (
     bbox.ymin AS lat,
     bbox.xmin AS lng
   FROM (
-    -- Only a municipality has a population.
-    SELECT * REPLACE (CASE WHEN subtype = 'locality' AND population > 0
+    SELECT * REPLACE (CASE WHEN subtype = 'locality'
       THEN struct_update(names, "primary" := locality(names."primary")) ELSE names END AS names)
     FROM read_parquet(getvariable('source') || '/theme=divisions/type=division/*.parquet')
   )

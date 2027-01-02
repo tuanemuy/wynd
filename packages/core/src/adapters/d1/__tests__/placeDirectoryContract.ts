@@ -564,6 +564,25 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       ]);
     });
 
+    it("TC-ports-placeDirectory-47 counts what is far away apart from what is near", async () => {
+      const locations = [
+        located("municipality", "遠", "日野町", north(50_000)),
+        located("municipality", "先", "日野町", north(70_000)),
+        located("station", "遠", "日野駅", north(40_000)),
+        located("station", "先", "日野駅", north(60_000)),
+        located("municipality", "近", "日野郡", north(1000)),
+        located("municipality", "近", "日野町", TAKASAKI),
+      ];
+      expect(await found(locations, "日野", TAKASAKI)).toEqual([
+        "近日野町",
+        "近日野郡",
+        "遠日野町",
+        "遠日野駅",
+        "先日野町",
+        "先日野駅",
+      ]);
+    });
+
     it.each([
       "高崎 本町",
       "本町　高崎市",
@@ -608,6 +627,68 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
           ).toEqual(["長野県北佐久郡軽井沢町長倉"]);
         }
       }
+    });
+
+    it("TC-ports-placeDirectory-48 finds an address whose start is in the name of the district", async () => {
+      const area = "群馬県北群馬郡";
+      const locations = [
+        located("municipality", area, "吉岡町", TAKASAKI),
+        located("area", `${area}吉岡町`, "漆原", TAKASAKI),
+      ];
+      for (const query of ["群馬吉岡町", "群馬県吉岡町"]) {
+        expect(await found(locations, query)).toEqual([`${area}吉岡町`]);
+      }
+    });
+
+    it("TC-ports-placeDirectory-49 finds a town with and without 大字 or 字", async () => {
+      const KARUIZAWA = "長野県北佐久郡軽井沢町";
+      const locations = [
+        located("area", KARUIZAWA, "長倉山", TAKASAKI),
+        located("area", KARUIZAWA, "大字長倉", TAKASAKI),
+        located("area", "北海道川上郡弟子屈町", "字熊牛原野", TAKASAKI),
+        located("area", "愛知県名古屋市", "天白町大字植田", TAKASAKI),
+      ];
+      for (const start of ["長野県軽井沢町", "軽井沢町", "軽井沢町 ", ""]) {
+        for (const town of ["長倉", "大字長倉"]) {
+          expect(await found(locations, `${start}${town}`)).toEqual([
+            `${KARUIZAWA}大字長倉`,
+            `${KARUIZAWA}長倉山`,
+          ]);
+        }
+      }
+      for (const query of [
+        "弟子屈町熊牛原野",
+        "弟子屈町字熊牛原野",
+        "字熊牛原野",
+        "熊牛原野",
+      ]) {
+        expect(await found(locations, query)).toEqual([
+          "北海道川上郡弟子屈町字熊牛原野",
+        ]);
+      }
+      for (const query of ["名古屋市天白町植田", "天白町大字植田"]) {
+        expect(await found(locations, query)).toEqual([
+          "愛知県名古屋市天白町大字植田",
+        ]);
+      }
+      expect(await found(locations, "大字")).toEqual([]);
+    });
+
+    it("TC-ports-placeDirectory-50 finds a station in an address without the town", async () => {
+      const locations = [
+        located("station", "兵庫県尼崎市潮江", "尼崎駅", TAKASAKI),
+        located("area", "京都府京都市中京区", "六角通", TAKASAKI),
+      ];
+      for (const query of [
+        "尼崎市尼崎駅",
+        "兵庫県尼崎市尼崎駅",
+        "兵庫県尼崎市潮江尼崎駅",
+      ]) {
+        expect(await found(locations, query)).toEqual([
+          "兵庫県尼崎市潮江尼崎駅",
+        ]);
+      }
+      expect(await found(locations, "京都市六角通")).toEqual([]);
     });
 
     it("TC-ports-placeDirectory-45 does not take a part of a name for an address", async () => {

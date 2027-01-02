@@ -8,28 +8,38 @@ import type {
 import { Address } from "@repo/core/domain/store/valueObject";
 import { err, ok } from "@repo/core/lib/result";
 
-const UNIT = /[都道府県郡市区町村]$/;
 const SUFFIX = /[都道府県郡市区町村駅]$/;
-/** `長野県北佐久郡軽井沢町` without the district. */
-const withoutDistrict = (area: string) =>
-  area.replace(/^(.{2,3}[都道府県]).+?郡(?=.+[町村]$|$)/, "$1");
+const AREA = /^(.{2,3}[都道府県])?(.+郡)?(.+市(?=.))?(.*)$/;
+/** `長野県`, `北佐久郡` and `軽井沢町` of `長野県北佐久郡軽井沢町`. */
+export const areaParts = (area: string) =>
+  (AREA.exec(area) ?? []).slice(1).filter((part) => part);
+
+/** With and without the district, and the town of a station. */
+function areasOf({ kind, area }: LocationCandidate): string[][] {
+  const parts = areaParts(area);
+  const town = kind === "station" && parts[1]?.endsWith("市") ? parts[2] : null;
+  const areas = [parts, parts.filter((part) => part !== town)];
+  return [
+    ...areas,
+    ...areas.map((each) => each.filter((part) => !part.endsWith("郡"))),
+  ];
+}
 
 /** 0 to 2 for a fit by the name, 3 for one by what it is in, `null` for none. */
-function fitOf(
-  { kind, label, area }: LocationCandidate,
-  term: string,
-): number | null {
-  const areas = [area, withoutDistrict(area)];
-  const isIn = areas.some((each) => each.includes(term));
+function fitOf(location: LocationCandidate, term: string): number | null {
+  const { kind } = location;
+  const written = location.label.replace(/大字(?=.)/g, "");
+  const label = written.replace(/^字(?=.)/, "");
+  const areas = areasOf(location);
+  const isIn = areas.some((each) => each.join("").includes(term));
   const leads =
     !isIn &&
     !label.includes(term) &&
-    areas
+    [[""], ...areas]
+      .flatMap((parts) => parts.map((_, i) => parts.slice(i).join("")))
       .flatMap((each) => [each, each.slice(0, -1)])
-      .some((start) => {
-        const at = `${start}${label}`.indexOf(term);
-        return at === 0 || (at > 0 && UNIT.test(start.slice(0, at)));
-      });
+      .flatMap((each) => [`${each}${label}`, `${each}${written}`])
+      .some((address) => address.startsWith(term));
   const isSame =
     label === term ||
     (kind !== "area" && label.replace(SUFFIX, "") === term) ||
@@ -43,10 +53,18 @@ function fitOf(
 const sizeOf = ({ kind }: LocationCandidate) =>
   kind === "station" ? 1 : kind === "area" ? 2 : 0;
 
-/** `number` counts those of one size from the nearest on. */
-function groupOf(size: number, isNear: boolean, number: number): number {
+/**
+ * `number` counts those of one size, near or far, from the nearest on. `isAlone`
+ * says that none of the size is near.
+ */
+function groupOf(
+  size: number,
+  isNear: boolean,
+  number: number,
+  isAlone: boolean,
+): number {
   if (isNear && size < 2) return size;
-  if (size === 0 && number === 1) return 2;
+  if (size === 0 && number === 1 && isAlone) return 2;
   if (isNear) return 3;
   return size < 2 ? 4 : 5;
 }
@@ -57,7 +75,10 @@ function findLocations(
   query: string,
   near: GeoPoint | null,
 ): LocationCandidate[] {
-  const terms = query.trim().split(/\s+/);
+  const terms = query
+    .replace(/大字(?=.)/g, "")
+    .trim()
+    .split(/\s+/);
   const counts = new Map<string, number>();
   return locations
     .flatMap((location) => {
@@ -69,10 +90,13 @@ function findLocations(
     })
     .sort((a, b) => a.distance - b.distance)
     .map(({ location, rank, size, distance }) => {
-      const number = (counts.get(`${rank}/${size}`) ?? 0) + 1;
-      counts.set(`${rank}/${size}`, number);
       const isNear = near !== null && distance <= 30_000;
-      const order = [rank, groupOf(size, isNear, number), number, size];
+      const key = `${rank}/${size}/${isNear}`;
+      const number = (counts.get(key) ?? 0) + 1;
+      counts.set(key, number);
+      const isAlone = !counts.has(`${rank}/${size}/true`);
+      const group = groupOf(size, isNear, number, isAlone);
+      const order = [rank, group, number, size];
       return { location, order };
     })
     .sort((a, b) => {

@@ -752,6 +752,11 @@ describe("StoreRepository.searchListedByName", () => {
     expect(await search("Luna 高崎")).toEqual([21]);
   });
 
+  it("leaves out what is over the limit for a query of two parts", async () => {
+    await addNumbered(21);
+    expect(await search("Luna 東京")).toEqual(oneTo(20));
+  });
+
   it("finds a store behind more closed ones than the limit", async () => {
     for (let n = 1; n <= 20; n++) await named(n, "Luna", CLOSED);
     await named(21, "Luna 21");
