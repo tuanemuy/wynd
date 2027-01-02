@@ -731,10 +731,31 @@ describe("StoreRepository.searchListedByName", () => {
     expect(await search("カフェ ルナ 大阪")).toEqual([]);
   });
 
+  it.each([
+    ["東京都渋谷区千駄ヶ谷1-2-3", "千駄ヶ谷"],
+    ["山梨県南アルプス市飯野1", "南アルプス市"],
+    ["東京都港区芝１－２ Ａビル", "芝1-2 aビル"],
+  ])("TC-ports-storeRepository-114 finds the address %j by %j, however it is written", async (address, part) => {
+    await placed(1, "カフェ ルナ", 35, address);
+    expect(await search(`${part} カフェ`)).toEqual([1]);
+  });
+
   it("TC-ports-storeRepository-113 does not find a store by its address alone", async () => {
     await placed(1, "Luna", 35, "群馬県高崎市本町1");
     expect(await search("高崎")).toEqual([]);
     expect(await search("高崎 本町")).toEqual([]);
+  });
+
+  it("finds a store behind more of its name than the limit", async () => {
+    await addNumbered(20);
+    await placed(21, "Luna 21", 35, "群馬県高崎市本町1");
+    expect(await search("Luna 高崎")).toEqual([21]);
+  });
+
+  it("finds a store behind more closed ones than the limit", async () => {
+    for (let n = 1; n <= 20; n++) await named(n, "Luna", CLOSED);
+    await named(21, "Luna 21");
+    expect(await search("Luna")).toEqual([21]);
   });
 
   it("finds a store by its new name only", async () => {

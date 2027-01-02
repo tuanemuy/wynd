@@ -509,37 +509,58 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
       ]);
     });
 
-    it("TC-ports-placeDirectory-40 orders by the kind and by what is near", async () => {
+    it("TC-ports-placeDirectory-40 orders by what is near and by the kind", async () => {
       const locations = [
         located("area", "遠", "本町", north(30_100)),
         located("station", "遠", "本町駅", north(30_050)),
         located("area", "近", "本町", north(29_950)),
         located("area", "隣", "本町", TAKASAKI),
+        located("station", "並", "本町駅", north(29_940)),
         located("station", "近", "本町駅", north(29_900)),
         located("municipality", "遠", "本町市", OSAKA),
+        located("municipality", "近", "本町市", north(29_800)),
         located("prefecture", "", "本町県", TAKASAKI),
       ];
       expect(await found(locations, "本町", TAKASAKI)).toEqual([
         "本町県",
-        "遠本町市",
+        "近本町市",
         "近本町駅",
+        "並本町駅",
         "隣本町",
         "近本町",
+        "遠本町市",
         "遠本町駅",
         "遠本町",
       ]);
     });
 
-    it("TC-ports-placeDirectory-41 orders by the kind alone without a place to be near to", async () => {
+    it("TC-ports-placeDirectory-41 takes turns with what is far away", async () => {
       const locations = [
-        located("area", "群馬県高崎市", "本町", TAKASAKI),
-        located("station", "大阪府大阪市", "本町駅", OSAKA),
-        located("municipality", "三重県", "本町市", OSAKA),
+        located("area", "遠", "本町", north(50_000)),
+        located("municipality", "三", "本町市", north(90_000)),
+        located("municipality", "二", "本町市", north(80_000)),
+        located("municipality", "一", "本町市", north(70_000)),
+        located("station", "二", "本町駅", north(60_000)),
+        located("station", "一", "本町駅", north(40_000)),
+        located("area", "近", "本町", TAKASAKI),
       ];
+      expect(await found(locations, "本町", TAKASAKI)).toEqual([
+        "一本町市",
+        "近本町",
+        "一本町駅",
+        "二本町市",
+        "二本町駅",
+        "三本町市",
+        "遠本町",
+      ]);
       expect(await found(locations, "本町")).toEqual([
-        "三重県本町市",
-        "大阪府大阪市本町駅",
-        "群馬県高崎市本町",
+        "三本町市",
+        "二本町駅",
+        "二本町市",
+        "一本町駅",
+        "一本町市",
+        "遠本町",
+        "近本町",
       ]);
     });
 
@@ -569,6 +590,24 @@ export function describePlaceDirectory(name: string, setup: Setup): void {
         "群馬県高崎市本町",
         "群馬県高崎市本町通",
       ]);
+    });
+
+    it("TC-ports-placeDirectory-46 finds an address with and without the district", async () => {
+      const area = "長野県北佐久郡";
+      const locations = [
+        located("municipality", area, "軽井沢町", TAKASAKI),
+        located("area", `${area}軽井沢町`, "長倉", TAKASAKI),
+      ];
+      for (const start of ["長野県北佐久郡", "長野県"]) {
+        expect(await found(locations, `${start}軽井沢町`)).toEqual([
+          "長野県北佐久郡軽井沢町",
+        ]);
+        for (const space of ["", " "]) {
+          expect(
+            await found(locations, `${start}軽井沢町${space}長倉`),
+          ).toEqual(["長野県北佐久郡軽井沢町長倉"]);
+        }
+      }
     });
 
     it("TC-ports-placeDirectory-45 does not take a part of a name for an address", async () => {

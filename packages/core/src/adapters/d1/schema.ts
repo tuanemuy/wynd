@@ -190,7 +190,10 @@ export const locations = sqliteTable("locations", {
   // All in the form of `toSearchText`. Empty where unknown.
   searchLabel: text("search_label").notNull(),
   searchReading: text("search_reading").notNull(),
+  /** With and without the district (郡), a line each. */
   searchArea: text("search_area").notNull().default(""),
+  /** Written as in an address. See `addressesOf` in `locationData.ts`. */
+  searchAddress: text("search_address").notNull().default(""),
   searchAreaReading: text("search_area_reading").notNull().default(""),
   lat: real("lat").notNull(),
   lng: real("lng").notNull(),

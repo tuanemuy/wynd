@@ -17,11 +17,31 @@ const COLUMNS = [
   "search_label",
   "search_reading",
   "search_area",
+  "search_address",
   "search_area_reading",
   "lat",
   "lng",
   "radius_meters",
 ];
+
+const isDistrict = (part: string) => part.endsWith("郡");
+
+/**
+ * The names of an area from the largest on, all of them and without the
+ * district, which addresses often leave out.
+ */
+function areasOf(parts: readonly string[]): string[] {
+  const full = parts.join("");
+  const short = parts.filter((part) => !isDistrict(part)).join("");
+  return [...new Set([full, short])];
+}
+
+/**
+ * A location in each area, whose last letter may be left out: 高崎市本町 is
+ * 高崎本町 as well.
+ */
+const addressesOf = (areas: readonly string[], label: string) =>
+  areas.flatMap((area) => [`${area}${label}`, `${area.slice(0, -1)}${label}`]);
 
 function toValues(line: string, number: number): string {
   const [kind, label, reading, area, areaReading, ...numbers] = line.split(",");
@@ -39,10 +59,16 @@ function toValues(line: string, number: number): string {
   ) {
     throw new Error(`Line ${number} is not a location: ${line}`);
   }
-  const searched = [label, reading, area, areaReading].map((text = "") =>
-    toSearchText(text),
-  );
-  const texts = [kind ?? "", label, area ?? "", ...searched].map(quoted);
+  const parts = (area ?? "").split(" ");
+  const areas = areasOf(parts);
+  const searched = [
+    label,
+    reading ?? "",
+    areas.join("\n"),
+    addressesOf(areas, label).join("\n"),
+    areaReading ?? "",
+  ].map(toSearchText);
+  const texts = [kind ?? "", label, parts.join(""), ...searched].map(quoted);
   return `(${[number - 1, ...texts, lat, lng, radius].join(", ")})`;
 }
 

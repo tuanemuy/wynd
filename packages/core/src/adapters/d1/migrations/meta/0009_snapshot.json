@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "dbadc014-2878-4ebe-82de-96a129eccf59",
+  "id": "0c4aa7dc-d5bd-4bbf-af38-7fddae52f301",
   "prevId": "6aec7a86-c05e-4612-85b0-2bd84e1173f2",
   "tables": {
     "addresses": {
@@ -121,6 +121,14 @@
         },
         "search_area": {
           "name": "search_area",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "search_address": {
+          "name": "search_address",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

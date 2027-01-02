@@ -63,9 +63,11 @@ const ADDRESS_METERS = [100, 1000];
 
 /** What is farther away is not where a user of the nearby screen is. */
 const NEARBY_METERS = 30_000;
+/** What the parts of an address end with. */
+const UNITS = ["都", "道", "府", "県", "郡", "市", "区", "町", "村"];
 /** What a name ends with that is left out in a search. */
 const SUFFIXES = {
-  label: ["都", "道", "府", "県", "郡", "市", "区", "町", "村", "駅"],
+  label: [...UNITS, "駅"],
   reading: [
     ...["と", "どう", "ふ", "けん", "ぐん", "し", "く"],
     ...["まち", "ちょう", "むら", "そん", "えき"],
@@ -74,23 +76,26 @@ const SUFFIXES = {
 /** Of a term that fits no name. */
 const NO_RANK = 3;
 
+const oneOf = (texts: readonly string[]) =>
+  sql.raw(`(${texts.map((text) => `'${text}'`).join(", ")})`);
+
 /** How a term fits a location: by what, and how well by the name. */
 function fitOf(term: SQL) {
-  const { kind, searchLabel, searchReading, searchArea, searchAreaReading } =
-    locations;
+  const {
+    kind,
+    searchLabel,
+    searchReading,
+    searchArea,
+    searchAreaReading,
+    searchAddress,
+  } = locations;
   const has = (text: SQLWrapper) => sql`instr(${text}, ${term}) > 0`;
   const isWithout = (suffixes: readonly string[], text: SQLWrapper) =>
-    sql`${text} IN (${sql.join(
-      suffixes.map((suffix) => sql`${term} || ${sql.raw(`'${suffix}'`)}`),
-      sql`, `,
-    )})`;
-  // A term can lead from what a location is in, whose last letter may be left
-  // out, to its name: 「高崎市本町」 and 「高崎本町」.
-  const addresses = [
-    sql`(${searchArea} || ${searchLabel})`,
-    sql`(substr(${searchArea}, 1, length(${searchArea}) - 1) || ${searchLabel})`,
-  ];
-  const leads = sql`(NOT ${has(searchArea)} AND NOT ${has(searchLabel)} AND ${anyOf(addresses.map((address) => startsPart(address, term)))})`;
+    sql`(substr(${text}, 1, length(${term})) = ${term} AND substr(${text}, length(${term}) + 1) IN ${oneOf(suffixes)})`;
+  // The term leads from what the location is in to its name, and starts where a
+  // part of the address does.
+  const at = sql`instr(${searchAddress}, ${term})`;
+  const leads = sql`(NOT ${has(searchArea)} AND NOT ${has(searchLabel)} AND (${at} = 1 OR substr(${searchAddress}, ${at} - 1, 1) IN ${oneOf([...UNITS, "\n"])}) AND ${at} > 0)`;
   const isSame = anyOf([
     sql`${term} IN (${searchLabel}, ${searchReading})`,
     sql`(${kind} <> 'area' AND ${anyOf([
@@ -111,10 +116,6 @@ function fitOf(term: SQL) {
     rank: sql`CASE WHEN ${isSame} THEN 0 WHEN ${isStart} THEN 1 WHEN ${inName} THEN 2 ELSE ${NO_RANK} END`,
   };
 }
-
-/** Whether the text has the term, and it starts where a part of an address does. */
-const startsPart = (text: SQL, term: SQL) =>
-  sql`(instr(${text}, ${term}) = 1 OR (instr(${text}, ${term}) > 1 AND substr(${text}, instr(${text}, ${term}) - 1, 1) IN ('都', '道', '府', '県', '郡', '市', '区', '町', '村')))`;
 
 const degreesOf = (meters: number) =>
   (meters / EARTH_RADIUS_METERS) * (180 / Math.PI);
@@ -188,23 +189,26 @@ export function createD1PlaceDirectory(
       [...fits.map(({ rank }) => rank), sql`${NO_RANK}`],
       sql`, `,
     )})`;
-    const { kind } = locations;
-    const isWide = inArray(kind, ["prefecture", "municipality"]);
-    const isStation = eq(kind, "station");
-    const byKind = near
-      ? sql`CASE WHEN ${isWide} THEN 0 ELSE 2 * (${distanceFrom(locations, near)} > ${NEARBY_METERS}) + iif(${isStation}, 1, 2) END`
-      : sql`CASE WHEN ${isWide} THEN 0 WHEN ${isStation} THEN 1 ELSE 2 END`;
+    const { kind, id } = locations;
+    const size = sql`CASE WHEN ${inArray(kind, ["prefecture", "municipality"])} THEN 0 WHEN ${eq(kind, "station")} THEN 1 ELSE 2 END`;
+    const distance = near ? distanceFrom(locations, near) : sql`0`;
+    const isNear = near ? sql`${distance} <= ${NEARBY_METERS}` : sql`0`;
+    const number = sql`row_number() OVER (PARTITION BY ${rank}, ${size} ORDER BY ${distance}, ${id})`;
+    // What is large is meant from far away as well. After the first one, those
+    // and the stations take turns, so that many of one name leave room for the
+    // station.
+    const group = sql`CASE
+      WHEN ${isNear} AND ${size} < 2 THEN ${size}
+      WHEN ${size} = 0 AND ${number} = 1 THEN 2
+      WHEN ${isNear} THEN 3
+      WHEN ${size} < 2 THEN 4
+      ELSE 5 END`;
     return db
       .select(getTableColumns(locations))
       .from(locations)
       .innerJoin(terms.row, sql`true`)
       .where(and(...fits.map(({ found }) => found), lt(rank, NO_RANK)))
-      .orderBy(
-        asc(rank),
-        asc(byKind),
-        ...(near ? [asc(distanceFrom(locations, near))] : []),
-        asc(locations.id),
-      )
+      .orderBy(asc(rank), asc(group), asc(number), asc(size))
       .limit(limit);
   };
 

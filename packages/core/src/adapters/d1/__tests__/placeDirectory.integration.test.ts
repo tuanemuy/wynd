@@ -60,12 +60,18 @@ const failing = (message: string) =>
     logger,
   );
 
+/** 群馬県高崎市 as the data has it: 群馬県 高崎市. */
+const partsOf = (area: string) =>
+  area
+    .replace(/^(.{2,3}[都道府県])(.+郡)?(.*)$/, "$1 $2 $3")
+    .replace(/ +$| (?= )/g, "");
+
 describePlaceDirectory("D1", {
   holding: async (locations: readonly LocationCandidate[]) => {
     await load(
       locations.map(
         ({ kind, label, area, location, radiusMeters }) =>
-          `${kind},${label},,${area},,${location.lat},${location.lng},${radiusMeters}`,
+          `${kind},${label},,${partsOf(area)},,${location.lat},${location.lng},${radiusMeters}`,
       ),
     );
     return directory;
@@ -137,16 +143,54 @@ describe("createD1PlaceDirectory", () => {
   it("finds a location by the reading of its name without the last part", async () => {
     await load([
       "municipality,高崎台市,たかさきだいし,,,36,139,1000",
-      "station,高崎駅,たかさきえき,群馬県高崎市,ぐんまけんたかさきし,36,139,1000",
+      "station,高崎駅,たかさきえき,群馬県 高崎市,ぐんまけんたかさきし,36,139,1000",
       "municipality,高崎市,たかさきし,群馬県,ぐんまけん,36,139,8209",
     ]);
     expect(await labels("たかさき")).toEqual(["高崎市", "高崎駅", "高崎台市"]);
   });
 
+  it.each([
+    ["都", "と"],
+    ["道", "どう"],
+    ["府", "ふ"],
+    ["県", "けん"],
+    ["郡", "ぐん"],
+    ["市", "し"],
+    ["区", "く"],
+    ["町", "まち"],
+    ["町", "ちょう"],
+    ["村", "むら"],
+    ["村", "そん"],
+    ["駅", "えき"],
+  ])("takes a name without %s (%s) for the same", async (suffix, reading) => {
+    await load([
+      "municipality,川内市,かわうちし,,,36,139,1000",
+      `station,川${suffix},かわ${reading},,,36,139,1000`,
+    ]);
+    const ordered = [`川${suffix}`, "川内市"];
+    expect(await labels("川")).toEqual(ordered);
+    expect(await labels("かわ")).toEqual(ordered);
+  });
+
+  it.each([
+    "都",
+    "道",
+    "府",
+    "県",
+    "郡",
+    "市",
+    "区",
+    "町",
+    "村",
+  ])("takes an address from after %s on", async (unit) => {
+    await load([`area,本町,,山${unit} 川市,,36,139,1000`]);
+    expect(await labels("川市本町")).toEqual(["本町"]);
+  });
+
   it("finds a location by the reading of what it is in", async () => {
     await load([
-      "area,本町,,群馬県高崎市,ぐんまけんたかさきし,36,139,1000",
-      "area,本町,,大阪府大阪市,おおさかふおおさかし,34,135,1000",
+      "area,本町,,群馬県 高崎市,ぐんまけんたかさきし,36,139,1000",
+      "area,本町,,大阪府 大阪市,おおさかふおおさかし,34,135,1000",
     ]);
     expect(await labels("タカサキ 本町")).toEqual(["本町"]);
     expect(await labels("たかさき")).toEqual([]);

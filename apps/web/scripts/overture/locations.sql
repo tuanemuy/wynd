@@ -10,8 +10,10 @@ CREATE MACRO distance(lat1, lng1, lat2, lng2) AS 2 * 6371008.8 * asin(sqrt(least
 CREATE MACRO cell(degrees) AS CAST(floor(degrees * 10) AS INTEGER);
 -- 上川郡(十勝国) is one of several districts with the name.
 CREATE MACRO plain(name) AS regexp_replace(name, '郡\(.*\)$', '郡');
+-- The only municipality whose name comes without what it is.
+CREATE MACRO locality(name) AS CASE name WHEN '箱根' THEN '箱根町' ELSE plain(name) END;
 CREATE MACRO levels(hierarchy, wanted) AS
-  list_transform(list_filter(hierarchy, lambda each: each.subtype = wanted), lambda each: plain(each.name));
+  list_transform(list_filter(hierarchy, lambda each: each.subtype = wanted), lambda each: locality(each.name));
 
 CREATE TABLE divisions AS
 WITH named AS (
@@ -29,12 +31,18 @@ WITH named AS (
     coalesce(population, 0) AS population,
     bbox.ymin AS lat,
     bbox.xmin AS lng
-  FROM read_parquet(getvariable('source') || '/theme=divisions/type=division/*.parquet')
+  FROM (
+    -- Only a municipality has a population.
+    SELECT * REPLACE (CASE WHEN subtype = 'locality' AND population > 0
+      THEN struct_update(names, "primary" := locality(names."primary")) ELSE names END AS names)
+    FROM read_parquet(getvariable('source') || '/theme=divisions/type=division/*.parquet')
+  )
   WHERE is_inside(bbox) AND country = 'JP'
     AND subtype IN ('region', 'locality', 'macrohood', 'neighborhood', 'microhood')
 )
 SELECT kind, label,
-  CASE WHEN kind = 'prefecture' AND label LIKE '%都' THEN regexp_replace(reading, 'と$', '') || 'と' ELSE reading END AS reading,
+  CASE WHEN kind = 'prefecture' AND label LIKE '%都' THEN regexp_replace(reading, 'と$', '') || 'と'
+    WHEN kind = 'municipality' AND label = '箱根町' THEN 'はこねまち' ELSE reading END AS reading,
   prefecture,
   -- Some have the district (郡) after the municipality, or in one.
   CASE WHEN label LIKE '%郡' AND kind = 'municipality' THEN '' ELSE coalesce(list_filter(within, lambda each: each LIKE '%郡')[1], '') END AS district,
@@ -102,7 +110,7 @@ SELECT
   kind,
   label,
   reading,
-  CASE kind WHEN 'prefecture' THEN '' ELSE prefecture || district || municipality END AS area,
+  CASE kind WHEN 'prefecture' THEN '' ELSE concat_ws(' ', prefecture, nullif(district, ''), nullif(municipality, '')) END AS area,
   CASE kind WHEN 'prefecture' THEN '' ELSE reading_of(prefecture, prefecture)
     || reading_of(prefecture, district) || reading_of(prefecture, municipality) END AS area_reading,
   population AS weight,
@@ -167,7 +175,8 @@ SELECT row_number() OVER (ORDER BY lat, lng, reading DESC) AS id, * FROM (
   FROM stations
 )
 WHERE regexp_matches(label, '[ぁ-んァ-ヶ一-龠]')
-  AND NOT regexp_matches(label || reading || area || area_reading || town, '[,"\s]');
+  AND NOT regexp_matches(label || reading || area_reading || town, '[,"\s]')
+  AND NOT contains(area, ',');
 
 COPY (
   -- The stations of several lines at one place are one, and so are a town and
@@ -187,7 +196,7 @@ COPY (
   SELECT kind, label, reading,
     -- Two stations of one name in one municipality are told apart by the town.
     area || CASE WHEN kind = 'station' AND count(*) OVER (PARTITION BY kind, label, area) > 1
-      THEN town ELSE '' END AS area,
+      THEN ' ' || town ELSE '' END AS area,
     area_reading,
     round(lat, 5) AS lat, round(lng, 5) AS lng, CAST(round(radius) AS INTEGER) AS radius
   FROM merged

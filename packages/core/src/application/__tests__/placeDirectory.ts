@@ -8,34 +8,47 @@ import type {
 import { Address } from "@repo/core/domain/store/valueObject";
 import { err, ok } from "@repo/core/lib/result";
 
-const UNIT = /[都道府県郡市区町村駅]$/;
+const UNIT = /[都道府県郡市区町村]$/;
+const SUFFIX = /[都道府県郡市区町村駅]$/;
+/** `長野県北佐久郡軽井沢町` without the district. */
+const withoutDistrict = (area: string) =>
+  area.replace(/^(.{2,3}[都道府県]).+?郡(?=.+[町村]$|$)/, "$1");
 
 /** 0 to 2 for a fit by the name, 3 for one by what it is in, `null` for none. */
 function fitOf(
   { kind, label, area }: LocationCandidate,
   term: string,
 ): number | null {
+  const areas = [area, withoutDistrict(area)];
+  const isIn = areas.some((each) => each.includes(term));
   const leads =
-    !area.includes(term) &&
+    !isIn &&
     !label.includes(term) &&
-    [area, area.slice(0, -1)].some((start) => {
-      const at = `${start}${label}`.indexOf(term);
-      return at === 0 || (at > 0 && UNIT.test(start.slice(0, at)));
-    });
+    areas
+      .flatMap((each) => [each, each.slice(0, -1)])
+      .some((start) => {
+        const at = `${start}${label}`.indexOf(term);
+        return at === 0 || (at > 0 && UNIT.test(start.slice(0, at)));
+      });
   const isSame =
     label === term ||
-    (kind !== "area" && label.replace(UNIT, "") === term) ||
+    (kind !== "area" && label.replace(SUFFIX, "") === term) ||
     (leads && term.endsWith(label));
   if (isSame) return 0;
   if (leads || label.startsWith(term)) return 1;
   if (label.includes(term)) return 2;
-  return area.includes(term) ? 3 : null;
+  return isIn ? 3 : null;
 }
 
-function groupOf({ kind }: LocationCandidate, distance: number | null): number {
-  if (kind === "prefecture" || kind === "municipality") return 0;
-  const isFar = distance !== null && distance > 30_000;
-  return (kind === "station" ? 1 : 2) + (isFar ? 2 : 0);
+const sizeOf = ({ kind }: LocationCandidate) =>
+  kind === "station" ? 1 : kind === "area" ? 2 : 0;
+
+/** `number` counts those of one size from the nearest on. */
+function groupOf(size: number, isNear: boolean, number: number): number {
+  if (isNear && size < 2) return size;
+  if (size === 0 && number === 1) return 2;
+  if (isNear) return 3;
+  return size < 2 ? 4 : 5;
 }
 
 /** In the order of `PlaceDirectory.searchLocations`. */
@@ -45,20 +58,27 @@ function findLocations(
   near: GeoPoint | null,
 ): LocationCandidate[] {
   const terms = query.trim().split(/\s+/);
+  const counts = new Map<string, number>();
   return locations
     .flatMap((location) => {
       const fits = terms.flatMap((term) => fitOf(location, term) ?? []);
       const rank = Math.min(...fits);
       if (fits.length < terms.length || rank > 2) return [];
-      const distance = near && GeoPoint.distance(location.location, near);
-      return [{ location, rank, group: groupOf(location, distance), distance }];
+      const distance = near ? GeoPoint.distance(location.location, near) : 0;
+      return [{ location, rank, size: sizeOf(location), distance }];
     })
-    .sort(
-      (a, b) =>
-        a.rank - b.rank ||
-        a.group - b.group ||
-        (a.distance ?? 0) - (b.distance ?? 0),
-    )
+    .sort((a, b) => a.distance - b.distance)
+    .map(({ location, rank, size, distance }) => {
+      const number = (counts.get(`${rank}/${size}`) ?? 0) + 1;
+      counts.set(`${rank}/${size}`, number);
+      const isNear = near !== null && distance <= 30_000;
+      const order = [rank, groupOf(size, isNear, number), number, size];
+      return { location, order };
+    })
+    .sort((a, b) => {
+      const at = a.order.findIndex((value, i) => value !== b.order[i]);
+      return (a.order[at] ?? 0) - (b.order[at] ?? 0);
+    })
     .map(({ location }) => location);
 }
 

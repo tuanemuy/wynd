@@ -45,7 +45,8 @@ export interface StoreRepository {
   /**
    * The stores of `Store.isExplorable` whose name or address contains every
    * part of the query between spaces, and whose name contains one at least,
-   * whatever its width, letter case or kana. The name that is the query comes
+   * whatever its width, letter case or kana. The fifth part is all that is left.
+   * The name that is the query comes
    * first, then the names that start with it. Each part is in the order of the
    * distance from `near`, if given, then of the name, then of the id. `limit`
    * is 1 to 20.

@@ -106,3 +106,4 @@
 | TC-ports-storeRepository-111 | 同じ位置に、掲載中の店 1（"Luna B"）・店 2（"Luna A"）・店 3（"Luna A"）を `save` してある | `searchListedByName("Luna", (35.5, 139), 20)` | `[2, 3, 1]` |
 | TC-ports-storeRepository-112 | 掲載中の店 1（"カフェ ルナ"、東京都台東区谷中1-2）・店 2（"カフェ ルナ"、群馬県高崎市本町1）・店 3（"本町珈琲"、群馬県高崎市本町1）を `save` してある | `searchListedByName("高崎 ルナ", null, 20)`、`searchListedByName("ルナ　カフェ", null, 20)`、`searchListedByName("カフェ ルナ 大阪", null, 20)` | 順に `[2]`、`[1, 2]`、`[]` |
 | TC-ports-storeRepository-113 | 掲載中の店 1（"Luna"、群馬県高崎市本町1）を `save` してある | `searchListedByName("高崎", null, 20)`、`searchListedByName("高崎 本町", null, 20)` | どちらも `[]` |
+| TC-ports-storeRepository-114 | 掲載中の店 1（"カフェ ルナ"）を、住所 "東京都渋谷区千駄ヶ谷1-2-3"、"山梨県南アルプス市飯野1"、"東京都港区芝１－２ Ａビル" のどれかで `save` してある | それぞれ `searchListedByName("千駄ヶ谷 カフェ", null, 20)`、`searchListedByName("南アルプス市 カフェ", null, 20)`、`searchListedByName("芝1-2 aビル カフェ", null, 20)` | どれも `[1]` |
