@@ -161,17 +161,22 @@ describe("Store", () => {
     };
 
     it("lists a waiting store from the second saver on", () => {
-      expect(Store.reconsider(waiting, 1)).toBe(waiting);
-      expect(Store.reconsider(waiting, 2)).toEqual(published);
-      expect(Store.reconsider(waiting, 3)).toEqual(published);
+      expect(Store.reconsider(waiting, 1, null)).toBe(waiting);
+      expect(Store.reconsider(waiting, 2, null)).toEqual(published);
+      expect(Store.reconsider(waiting, 3, null)).toEqual(published);
     });
 
     it("lists a favored one without savers", () => {
       const favored = { ...waiting, favored: true };
-      expect(Store.reconsider(favored, 0)).toEqual({
+      expect(Store.reconsider(favored, 0, null)).toEqual({
         ...published,
         favored: true,
       });
+    });
+
+    it("lists one that a survey found without savers", () => {
+      expect(Store.reconsider(waiting, 0, "survey")).toEqual(published);
+      expect(Store.reconsider(waiting, 0, "admin")).toBe(waiting);
     });
 
     it("leaves every other store as it is", () => {
@@ -182,7 +187,7 @@ describe("Store", () => {
         { ...waiting, name: null },
         { ...draft, name: name("港") },
       ]) {
-        expect(Store.reconsider(store, 9)).toBe(store);
+        expect(Store.reconsider(store, 9, "survey")).toBe(store);
       }
     });
   });
@@ -356,10 +361,17 @@ describe("the sources of a store", () => {
     });
   });
 
+  it("lists a new store that a survey found for review", () => {
+    expect(create({ favored: false }, "survey")).toMatchObject({
+      kind: "published",
+      favored: false,
+      status: { kind: "listed", review: "awaitingReview" },
+    });
+  });
+
   it.each([
     "userSave",
     "admin",
-    "survey",
   ] as const)("makes any other new store wait (%s)", (origin) => {
     const { place: at, ...rest } = facts;
     expect(create({ favored: false }, origin)).toEqual({
@@ -374,6 +386,10 @@ describe("the sources of a store", () => {
   });
 
   it("makes a new store without a place wait for its address", () => {
-    expect(create({ place: null }).status).toEqual({ kind: "awaitingAddress" });
+    for (const origin of ["userSave", "survey"] as const) {
+      expect(create({ place: null }, origin).status).toEqual({
+        kind: "awaitingAddress",
+      });
+    }
   });
 });

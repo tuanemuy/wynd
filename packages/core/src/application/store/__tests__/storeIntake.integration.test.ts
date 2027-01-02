@@ -54,7 +54,7 @@ it("lists a store that awaits confirmation when the new link favors it", async (
     favored: true,
   };
   const { store } = await unitsOfWork.store.run((tx) =>
-    StoreIntake.accept(tx, site, { kind: "new", facts }, "survey", {
+    StoreIntake.accept(tx, site, { kind: "new", facts }, "admin", {
       id: storeId(9),
       now: new Date(),
     }),

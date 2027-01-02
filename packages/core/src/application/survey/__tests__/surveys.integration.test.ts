@@ -120,7 +120,7 @@ describe("cancelSurvey", () => {
     const X1 = await addStore(
       draftStore(
         1,
-        { kind: "awaitingConfirmation", place: place() },
+        { kind: "rejected", place: place() },
         { name: storeName("X1") },
       ),
     );

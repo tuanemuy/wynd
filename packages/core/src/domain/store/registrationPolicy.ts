@@ -4,7 +4,7 @@ type Facts = Readonly<{ name: StoreName | null; place: Place | null }>;
 
 const SAVERS_TO_LIST = 2;
 
-/** Who makes a store under the registration policy. */
+/** What brings a store, or more about one, under the registration policy. */
 export type IntakeOrigin = "userSave" | "admin" | "survey";
 
 /** Decides whether a store is listed without an admin. */
@@ -15,12 +15,14 @@ export const RegistrationPolicy = {
   ): facts is T & { name: StoreName; place: Place } =>
     facts.name !== null && facts.place !== null,
 
+  /** `origin` is null when nothing is taken in. */
   decide: (
     facts: Facts & Readonly<{ favored: boolean }>,
     saverCount: number,
+    origin: IntakeOrigin | null,
   ): "listed" | "awaitingConfirmation" | "awaitingAddress" =>
     RegistrationPolicy.hasListingFacts(facts) &&
-    (facts.favored || saverCount >= SAVERS_TO_LIST)
+    (facts.favored || saverCount >= SAVERS_TO_LIST || origin === "survey")
       ? "listed"
       : RegistrationPolicy.waiting(facts.place),
 

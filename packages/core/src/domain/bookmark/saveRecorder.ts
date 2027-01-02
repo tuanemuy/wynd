@@ -28,7 +28,7 @@ export const SaveRecorder = {
     if (!Store.isSavable(store)) return err({ kind: "NotSavable" });
     const inserted = await tx.saves.insert(save);
     return inserted.ok
-      ? ok(await RegistrationReview.apply(tx, store))
+      ? ok(await RegistrationReview.apply(tx, store, null))
       : inserted;
   },
 };

@@ -3,6 +3,7 @@ import {
   AWAITING_REVIEW,
   addStore,
   draftStore,
+  guest,
   instagram,
   linkKey,
   place,
@@ -10,10 +11,12 @@ import {
   point,
   publishedStore,
   repositories,
+  save,
   storeName,
   survey,
   surveyId,
   unwrap,
+  unwrapVoid,
   WITHDRAWN,
   website,
 } from "@repo/core/adapters/d1/__tests__/fixtures";
@@ -177,7 +180,7 @@ describe("runSurveySteps", () => {
 
   const three = [TEL, SITE, "https://www.instagram.com/Kissa_Tsuki/?hl=ja"];
 
-  it("TC-survey-runSurveySteps-03 lets an unknown store wait", async () => {
+  it("TC-survey-runSurveySteps-03 lists a store that no one knows yet", async () => {
     await addSurvey();
     await run(world({ "pg-1": pageOf([P1(three)]) }));
     const made = await stores.findByLinkKey(KISSA_KEY);
@@ -185,7 +188,9 @@ describe("runSurveySteps", () => {
       name: "喫茶ツキ",
       placeRef: "pr-1",
       category: "cafe",
-      status: { kind: "awaitingConfirmation", place: P1_PLACE },
+      place: P1_PLACE,
+      favored: false,
+      ...AWAITING_REVIEW,
     });
     expect(made?.links.map(({ key }) => key)).toEqual([KISSA_KEY, SITE_KEY]);
     expect(await countStores()).toBe(1);
@@ -194,9 +199,10 @@ describe("runSurveySteps", () => {
   it("TC-survey-runSurveySteps-04 lists the store of a professional account", async () => {
     await addSurvey();
     await run(world({ "pg-1": pageOf([P1(three)]) }, ["kissa_tsuki"]));
-    expect(await stores.findByLinkKey(KISSA_KEY)).toMatchObject(
-      AWAITING_REVIEW,
-    );
+    expect(await stores.findByLinkKey(KISSA_KEY)).toMatchObject({
+      favored: true,
+      ...AWAITING_REVIEW,
+    });
   });
 
   it("TC-survey-runSurveySteps-05 makes no store without a link", async () => {
@@ -209,21 +215,22 @@ describe("runSurveySteps", () => {
   it("TC-survey-runSurveySteps-06 adds a link to the store of an earlier survey", async () => {
     await surveys.insert(survey(2, { status: { kind: "failed" } }));
     const X = await addStore(
-      draftStore(
+      publishedStore(
         1,
-        { kind: "awaitingConfirmation", place: P1_PLACE },
+        "喫茶ツキ",
         {
-          name: storeName("喫茶ツキ"),
+          place: P1_PLACE,
           links: [instagram("another")],
           placeRef: placeRef("pr-1"),
         },
+        AWAITING_REVIEW,
       ),
     );
     await addSurvey();
     await run(world({ "pg-1": pageOf([P1([SITE])]) }));
     expect(await countStores()).toBe(1);
     const extended = await stores.findByLinkKey(SITE_KEY);
-    expect(extended?.id).toBe(X.id);
+    expect(extended).toMatchObject({ id: X.id, ...AWAITING_REVIEW });
     expect(extended?.links.map(({ key }) => key)).toEqual([
       "instagram:another",
       SITE_KEY,
@@ -380,7 +387,7 @@ describe("runSurveySteps", () => {
     expect(await stateOf()).toEqual(ON_PAGE_2);
   });
 
-  it("TC-survey-runSurveySteps-16 completes a store that had no address", async () => {
+  it("TC-survey-runSurveySteps-16 completes and lists a store that had no address", async () => {
     const W2 = await addStore(
       draftStore(
         2,
@@ -402,7 +409,45 @@ describe("runSurveySteps", () => {
     expect(await countStores()).toBe(1);
     expect(await stores.findById(W2.id)).toMatchObject({
       name: "ノープレイス",
-      status: { kind: "awaitingConfirmation", place: P8.place },
+      place: P8.place,
+      ...AWAITING_REVIEW,
+    });
+  });
+
+  it("TC-survey-runSurveySteps-17 lists a store that one person saved", async () => {
+    const W3 = await addStore(
+      draftStore(
+        3,
+        { kind: "awaitingConfirmation", place: P1_PLACE },
+        {
+          name: storeName("喫茶ツキ"),
+          links: [instagram("kissa_tsuki")],
+          favored: false,
+        },
+      ),
+    );
+    unwrapVoid(await repositories.users.insert(guest(1)));
+    unwrapVoid(await repositories.saves.insert(save(1, 3)));
+    await addSurvey();
+    await run(world({ "pg-1": pageOf([P1()]) }));
+    expect(await countStores()).toBe(1);
+    expect(await stores.findById(W3.id)).toMatchObject(AWAITING_REVIEW);
+  });
+
+  it("TC-survey-runSurveySteps-18 leaves a rejected store rejected", async () => {
+    const R = await addStore(
+      draftStore(
+        4,
+        { kind: "rejected", place: P1_PLACE },
+        { name: storeName("喫茶ツキ"), links: [instagram("kissa_tsuki")] },
+      ),
+    );
+    await addSurvey();
+    await run(world({ "pg-1": pageOf([P1()]) }));
+    expect(await countStores()).toBe(1);
+    expect(await stores.findById(R.id)).toMatchObject({
+      kind: "draft",
+      status: R.status,
     });
   });
 

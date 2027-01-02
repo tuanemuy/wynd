@@ -66,8 +66,9 @@ test("an admin has an area searched, and finds its stores", async ({
     .getByRole("textbox", { name: "店名・リンクで検索" })
     .fill("minatomachi.example");
   await expect(page.getByText("1件", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: /^港町珈琲 確認待ち/ }).click();
+  await page.getByRole("link", { name: /^港町珈琲 掲載中/ }).click();
   await expect(page.getByText("長崎市出島町1-1")).toBeVisible();
+  await expect(page.getByText("掲載中 · レビュー待ち")).toBeVisible();
 
   await page.goto("/admin?q=リンクのない店");
   await expect(page.getByText("No matching places")).toBeVisible();

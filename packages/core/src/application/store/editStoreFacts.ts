@@ -46,7 +46,7 @@ export async function editStoreFacts({
         (current) => Store.editFacts(current, facts.value, manager),
       );
       if (!edited.ok) return edited.error;
-      await RegistrationReview.apply(tx, edited.value);
+      await RegistrationReview.apply(tx, edited.value, null);
       return { kind: "Updated" };
     },
   );
